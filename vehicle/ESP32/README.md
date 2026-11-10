@@ -17,6 +17,7 @@ RC카의 모터·서보·엔코더를 맡는 ESP32 DevKitC V4 펌웨어다. 게�
 xenova_esp32/                 Arduino 스케치 폴더 (폴더 이름과 .ino 이름이 같아야 한다)
   xenova_esp32.ino            시리얼·시계·엔코더·타이머를 통신 처리에 잇는다
   src/device_config.h         HELLO_ACK 로 알리는 설치 설정 (capability, encoder_bits, config digest)
+  src/quadrature.h            엔코더 A·B 4체배 해석
   src/feedback3/wire.*        프레임 층
   src/feedback3/payloads.*    payload 9종 배치
   src/feedback3/codes.h       계약이 정한 값 (capability bit, reason 등)
@@ -26,6 +27,7 @@ test/host/                    PC 호스트 시험 (ESP32 없이)
   CMakeLists.txt
   test_feedback3.c            프레임·payload 를 고정 vector 와 대조
   test_link.c                 세션·시각 설치·cutoff (가짜 시계·엔코더·alarm)
+  test_quadrature.c           엔코더 해석
   sim_link.c                  통신 처리를 PC 에서 돌리는 대역 (점검 도구용)
   analyze_unpack.c            unpack 정적 분석 (gcc -fanalyzer, 컴파일만)
   check.h                     시험이 같이 쓰는 검사 매크로
@@ -61,7 +63,7 @@ arduino-cli compile --fqbn esp32:esp32:esp32 vehicle/ESP32/xenova_esp32
 ### 프레임별 동작
 
 - **HELLO**: 버전 3 만 받는다. 등록 config digest 가 같아야 session 을 맺는다. 다르면 이쪽 digest 를 담은 HELLO_ACK 는 보내지만 session 은 맺지 않아서, 뒤따르는 프레임에 답하지 않는다. 같은 `pi_session` 의 HELLO 가 다시 오면 상태를 그대로 두고 같은 HELLO_ACK 를 보낸다. 새 `pi_session` 이면 앞 session 의 probe 기록과 lease 를 버리고 타이머도 푼다.
-- **CLOCK_PROBE**: 현재 session 의 것만 받는다. `probe_sequence` 는 앞서 답한 것보다 커야 한다. 프레임을 받은 뒤에 양쪽 엔코더 누계와 시각을 인터럽트를 막고 한 번에 읽어 그 표본으로 답한다. `d2` 는 프레임의 끝을 읽은 시각, `d3` 는 응답을 묶기 직전 시각이다. `source_sample` 은 부팅 뒤 1 부터 늘고 session 이 바뀌어도 이어진다. 조향 센서가 없어 quality 는 1, 조향 값과 오차는 0 이다.
+- **CLOCK_PROBE**: 현재 session 의 것만 받는다. `probe_sequence` 는 앞서 답한 것보다 커야 한다. 프레임을 받은 뒤에 양쪽 엔코더 누계와 시각을 인터럽트를 막고 한 번에 읽어 그 표본으로 답한다. `d2` 는 프레임의 끝을 읽은 시각, `d3` 는 응답을 묶기 직전 시각이다. `source_sample` 은 부팅 뒤 1 부터 늘고 session 이 바뀌어도 이어진다. 엔코더 누계는 켜질 때 0 이고, 해석은 그때 읽은 A·B 상태에서 시작한다. 조향 센서가 없어 quality 는 1, 조향 값과 오차는 0 이다.
 - **CLOCK_INSTALL**: 아래 검사를 통과하고 기한을 타이머에 건 뒤에만 INSTALLED 로 답한다. 이미 설치한 lease 와 같은 바이트가 다시 오면 처음 보낸 CLOCK_ACK 를 그대로 다시 보내고 타이머는 건드리지 않는다.
 - lease 는 두 칸이다. 세 번째가 오면 `clock_sequence` 가 가장 작은 것을 밀어낸다. 명령이 쓰고 있는 lease 를 밀어내지 않는 규칙은 명령 처리와 함께 넣는다.
 - 다른 종류의 프레임에는 답하지 않는다.
@@ -86,7 +88,7 @@ CLOCK_INSTALL 을 거절할 때(status 3)의 reason 이다. session 이 다르�
 - 장치 시계와 타이머가 같은 카운터다. GPTimer 하나를 1 µs 단위 64비트로 돌리고, `cutoff_device_us` 를 변환 없이 alarm 값으로 쓴다.
 - lease 를 설치할 때 가장 이른 기한에 alarm 을 맞춘다. 맞춘 뒤 시각을 다시 읽어 아직 기한 전일 때만 INSTALLED 로 답한다.
 - alarm 인터럽트가 기한이 지난 lease 를 만료로 바꾸고 다음 기한에 alarm 을 다시 맞춘다. 메인 루프가 멈춰 있어도 된다.
-- 기한을 1 ms 넘기도록 만료 처리가 안 됐으면 타이머 고장으로 본다. 그 뒤로는 다시 켤 때까지 새 lease 를 받지 않는다(DEVICE_FAULT).
+- 기한을 1 ms 넘기도록 만료 처리가 안 된 lease 가 있으면 alarm 이 울리지 않은 것이므로 타이머 고장으로 본다. lease 를 조회하거나 바꾸거나 지울 때마다 걸려 있는 기한을 모두 검사한다. 한 번 고장으로 굳으면 남은 lease 도 쓸 수 없고, session 이 바뀌어도 다시 켤 때까지 새 lease 를 받지 않는다(DEVICE_FAULT).
 - 지금은 만료 때 끊을 출력이 없다. 출력 차단과 `J_cutoff`·`J_apply` 실측은 명령 처리 작업에서 한다.
 
 ### digest 제안
@@ -112,6 +114,7 @@ ASan 을 쓸 수 없는 환경(Windows 등)에서는 configure 에 `-DFB3_SANITI
 
 - `esp32_feedback3`: 고정 vector 의 제품 프레임 20개(payload·raw·wire 바이트, 묶기·풀기, 한 바이트씩 넣은 스트림 분리, 필드 값), 손상 프레임 6개의 거절 이유와 그 뒤 회복, CRC 기준값, COBS 경계, payload 240 B 상한
 - `esp32_link`: 세션·시각 설치의 정상 응답과 위 거절 경우, 같은 바이트 재전송, 새 `pi_session`, lease 두 칸, 기한에 맞춘 만료, 타이머 고장. 고정 vector 의 HELLO → CLOCK_PROBE → CLOCK_INSTALL 을 넣으면 vector 의 HELLO_ACK·CLOCK_REPLY·CLOCK_ACK 와 같은 바이트가 나오는지도 본다
+- `esp32_quadrature`: 엔코더 해석이 조립 안내서 단계 K 의 bench 스케치와 같은지, 네 가지 A·B 상태 어디서 켜져도 첫 움직임의 방향이 맞는지
 - `esp32_link_bench`: 아래 `link_bench.py` 를 `sim_link` 에 돌린다. 실보드에서 쓰는 것과 같은 도구다
 - gcc 12 이상이면 `analyze_unpack.c` 를 `-fanalyzer` 로 컴파일해, 출력 구조체를 초기화하지 않고 unpack 해도 그 값을 읽지 않는지 본다
 
@@ -151,7 +154,7 @@ python vehicle/ESP32/tools/pi_link_check.py --platform <platform 폴더> --sim <
 
 | 날짜 | 범위 | 결과 |
 |---|---|---|
-| 2026-11-10 | 호스트 시험(Windows, zig cc, UBSan) | `esp32_feedback3` 600 검사, `esp32_link` 500 검사, `esp32_link_bench` 35 검사 통과 |
+| 2026-11-10 | 호스트 시험(Windows, zig cc, UBSan) | `esp32_feedback3` 600 검사, `esp32_link` 696 검사, `esp32_quadrature` 43 검사, `esp32_link_bench` 35 검사 통과 |
 | 2026-11-10 | 스케치 컴파일(Arduino-ESP32 3.3.12, 경고 모두 켬) | 경고 없음. 빌드한 bin 의 0xb0 값이 ELF 의 SHA-256 과 같음 |
 | 2026-11-10 | Pi 거절 확인(`sim_link`, develop `25c79b21` 의 게이트웨이 코드) | 펌웨어 capability `0x0080` 그대로면 Pi 가 ready 가 되지 않고 handshake 시간 초과로 끝남. CLOCK_PROBE 는 나가지 않음 |
 | 2026-11-10 | Pi 부분 호환성 시험(같은 구성, 중계가 capability 에 `0x0177` 을 채움) | CLOCK_PROBE 4·CLOCK_REPLY 4·CLOCK_INSTALL 6·CLOCK_ACK 6(모두 INSTALLED), Pi 가 lease 를 받아들임. 종단 연결 완료가 아니다 |
