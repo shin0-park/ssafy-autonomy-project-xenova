@@ -34,10 +34,11 @@ class DisplaySyncTest(unittest.TestCase):
             'schema_version': 1, 'usb_interface': 'usb0',
             'phone_ipv4': '10.104.83.148', 'port': 8084}))
         self.mobile.chmod(0o600)
+        self.owner_uid = self.runtime.stat().st_uid
 
     def sync(self, address='192.168.77.6'):
         return display.sync_interaction_ui(address, runtime_path=self.runtime,
-                    mobile_path=self.mobile, owner_uid=self.runtime.stat().st_uid)
+                    mobile_path=self.mobile, owner_uid=self.owner_uid)
 
     def test_updates_only_dynamic_origin_and_combined_page(self):
         result = self.sync()
