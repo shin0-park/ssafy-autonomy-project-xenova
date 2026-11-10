@@ -154,7 +154,7 @@ python vehicle/ESP32/tools/pi_link_check.py --platform <platform 폴더> --sim <
 
 | 날짜 | 범위 | 결과 |
 |---|---|---|
-| 2026-11-10 | 호스트 시험(Windows, zig cc, UBSan) | `esp32_feedback3` 600 검사, `esp32_link` 696 검사, `esp32_quadrature` 43 검사, `esp32_link_bench` 35 검사 통과 |
+| 2026-11-10 | 호스트 시험(Windows, zig cc, UBSan) | `esp32_feedback3` 600 검사, `esp32_link` 720 검사, `esp32_quadrature` 43 검사, `esp32_link_bench` 35 검사 통과 |
 | 2026-11-10 | 스케치 컴파일(Arduino-ESP32 3.3.12, 경고 모두 켬) | 경고 없음. 빌드한 bin 의 0xb0 값이 ELF 의 SHA-256 과 같음 |
 | 2026-11-10 | Pi 거절 확인(`sim_link`, develop `25c79b21` 의 게이트웨이 코드) | 펌웨어 capability `0x0080` 그대로면 Pi 가 ready 가 되지 않고 handshake 시간 초과로 끝남. CLOCK_PROBE 는 나가지 않음 |
 | 2026-11-10 | Pi 부분 호환성 시험(같은 구성, 중계가 capability 에 `0x0177` 을 채움) | CLOCK_PROBE 4·CLOCK_REPLY 4·CLOCK_INSTALL 6·CLOCK_ACK 6(모두 INSTALLED), Pi 가 lease 를 받아들임. 종단 연결 완료가 아니다 |

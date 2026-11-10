@@ -644,6 +644,23 @@ static void test_install(void)
 	CHECK(install(&b, &changed, &ack) && rejected(&ack, FB3_REASON_IDEMPOTENCY_CONFLICT));
 	CHECK(ack.device_now_us == b.hw.now && ack.cutoff_device_us == cutoff && ack.clock_sequence == 1);
 	CHECK(fb3_link_lease_live(&b.link, EPOCH, 1) && b.hw.alarm_writes == writes);
+
+	current = "install: 시계가 흐르는 동안에도 설치·재전송·만료가 같음";
+	start(&b);
+	d3 = open_and_probe(&b, 1);
+	b.hw.step = 3;
+	cutoff = b.hw.now + 500000;
+	in = lease(PI_A, 1, 1, cutoff);
+	CHECK(install(&b, &in, &ack) && ack.status == FB3_CLOCK_INSTALLED);
+	CHECK(ack.device_now_us > d3 && ack.device_now_us < b.hw.now && b.hw.now < cutoff);
+	first_len = b.response_len;
+	memcpy(first, b.response, first_len);
+	CHECK(install(&b, &in, &ack));
+	CHECK(b.response_len == first_len && memcmp(b.response, first, first_len) == 0);
+	CHECK(fb3_link_lease_live(&b.link, EPOCH, 1) && b.hw.alarm_at == cutoff);
+	b.hw.step = 0;
+	fake_run(&b.hw, cutoff);
+	CHECK(!fb3_link_lease_live(&b.link, EPOCH, 1) && b.cutoff.expired == 1 && !b.cutoff.fault);
 }
 
 static void test_install_rejects(void)
