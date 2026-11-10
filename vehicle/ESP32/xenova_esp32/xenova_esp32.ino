@@ -27,7 +27,8 @@ fb3_link gatewayLink;
 bool linkReady = false;
 uint8_t txWire[FB3_MAX_WIRE];
 
-// 엔코더 누계. 32비트이고 넘치면 돌아간다 (encoder_bits 32)
+// 엔코더 누계. 32비트이고 넘치면 돌아간다. HELLO_ACK 로 알리는 폭과 같아야 한다
+static_assert(XENOVA_ENCODER_BITS == 32, "encoder count is 32-bit");
 volatile quadrature encoderL, encoderR;
 
 void IRAM_ATTR onLeft() { quadrature_edge(&encoderL, digitalRead(ENC_LA), digitalRead(ENC_LB)); }
