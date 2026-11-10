@@ -49,11 +49,15 @@ struct fb3_cutoff {
 
 void fb3_cutoff_init(struct fb3_cutoff *cutoff, const struct fb3_cutoff_port *port);
 
+/* 아래 세 함수는 먼저 걸려 있는 기한을 모두 검사한다. 기한을 FB3_CUTOFF_LATE_US 넘게 지나고도
+ * 살아 있는 칸이 있으면 alarm 이 울리지 않은 것이므로 타이머 고장으로 굳히고, 그 뒤로는 풀리지 않는다 */
+
 /* 칸에 기한을 건다. 그 칸에 걸려 있던 기한은 새 기한으로 바뀐다.
  * LIVE 면 alarm 을 맞췄고 아직 기한 전이다. 이미 지난 기한이면 EXPIRED, 타이머 고장이면 FAULT 이고
  * 그 기한은 걸리지 않는다 */
 enum fb3_cutoff_state fb3_cutoff_arm(struct fb3_cutoff *cutoff, unsigned slot, uint64_t at_us);
 void fb3_cutoff_cancel(struct fb3_cutoff *cutoff, unsigned slot);
+/* 기한이 지났으면 alarm 인터럽트가 처리하기 전이라도 EXPIRED 로 답한다 */
 enum fb3_cutoff_state fb3_cutoff_query(struct fb3_cutoff *cutoff, unsigned slot);
 
 /* alarm 인터럽트에서 부른다 */

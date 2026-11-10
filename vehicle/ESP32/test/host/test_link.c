@@ -360,6 +360,26 @@ static void test_cutoff_masked_interrupt(void)
 	CHECK(b.hw.interrupts == 0 && b.hw.irq);
 	fake_unlock(&b.hw);
 	CHECK(b.hw.interrupts == 1 && fb3_cutoff_query(&b.cutoff, 0) == FB3_CUTOFF_EXPIRED);
+
+	current = "cutoff: 인터럽트가 허용 범위 안에서 늦으면 만료";
+	start(&b);
+	at = b.hw.now + 1000;
+	CHECK(fb3_cutoff_arm(&b.cutoff, 0, at) == FB3_CUTOFF_LIVE);
+	fake_lock(&b.hw);
+	fake_count(&b.hw, at + FB3_CUTOFF_LATE_US);
+	fake_unlock(&b.hw);
+	CHECK(b.hw.interrupts == 1 && b.cutoff.expired == 1 && !b.cutoff.fault);
+	CHECK(fb3_cutoff_query(&b.cutoff, 0) == FB3_CUTOFF_EXPIRED);
+
+	current = "cutoff: 인터럽트가 그보다 늦으면 고장";
+	start(&b);
+	at = b.hw.now + 1000;
+	CHECK(fb3_cutoff_arm(&b.cutoff, 0, at) == FB3_CUTOFF_LIVE);
+	fake_lock(&b.hw);
+	fake_count(&b.hw, at + FB3_CUTOFF_LATE_US + 1);
+	fake_unlock(&b.hw);
+	CHECK(b.hw.interrupts == 1 && b.cutoff.expired == 0 && b.cutoff.fault);
+	CHECK(fb3_cutoff_query(&b.cutoff, 0) == FB3_CUTOFF_FAULT);
 }
 
 static void test_cutoff_timer_fault(void)
@@ -367,14 +387,16 @@ static void test_cutoff_timer_fault(void)
 	struct bench b;
 	uint64_t t;
 
-	current = "cutoff: alarm 이 조금 늦은 것은 만료";
+	current = "cutoff: 기한이 지나면 만료로 답하고, 처리는 alarm 에 맡김";
 	start(&b);
 	t = b.hw.now;
 	CHECK(fb3_cutoff_arm(&b.cutoff, 0, t + 1000) == FB3_CUTOFF_LIVE);
 	b.hw.timer_dead = true;
 	fake_run(&b.hw, t + 1000 + FB3_CUTOFF_LATE_US);
 	CHECK(b.hw.interrupts == 0);
-	CHECK(fb3_cutoff_query(&b.cutoff, 0) == FB3_CUTOFF_EXPIRED && !b.cutoff.fault && b.cutoff.expired == 1);
+	CHECK(fb3_cutoff_query(&b.cutoff, 0) == FB3_CUTOFF_EXPIRED && !b.cutoff.fault && b.cutoff.expired == 0);
+	fake_run(&b.hw, t + 1000 + FB3_CUTOFF_LATE_US + 1);
+	CHECK(fb3_cutoff_query(&b.cutoff, 0) == FB3_CUTOFF_FAULT && b.cutoff.fault);
 
 	current = "cutoff: alarm 이 울리지 않으면 고장";
 	start(&b);
@@ -397,6 +419,54 @@ static void test_cutoff_timer_fault(void)
 	CHECK(fb3_cutoff_arm(&b.cutoff, 1, t + 2000) == FB3_CUTOFF_FAULT);
 	CHECK(b.cutoff.fault && !b.hw.alarm_set);
 	CHECK(fb3_cutoff_query(&b.cutoff, 0) == FB3_CUTOFF_FAULT && fb3_cutoff_query(&b.cutoff, 1) == FB3_CUTOFF_IDLE);
+}
+
+/* 기한 둘을 걸고, 이른 쪽(early 칸)의 alarm 이 울리지 않은 채 1 ms 넘게 지나게 한다 */
+static void missed_alarm(struct bench *b, unsigned early)
+{
+	uint64_t t;
+
+	start(b);
+	t = b->hw.now;
+	CHECK(fb3_cutoff_arm(&b->cutoff, early, t + 1000) == FB3_CUTOFF_LIVE);
+	CHECK(fb3_cutoff_arm(&b->cutoff, 1 - early, t + 900000) == FB3_CUTOFF_LIVE);
+	b->hw.timer_dead = true;
+	fake_run(&b->hw, t + 1000 + FB3_CUTOFF_LATE_US + 1);
+}
+
+static void test_cutoff_missed_alarm_is_kept(void)
+{
+	struct bench b;
+
+	for (unsigned early = 0; early < FB3_CUTOFF_SLOTS; early++) {
+		unsigned other = 1 - early;
+
+		current = "cutoff: 다른 칸을 조회해도 울리지 않은 alarm 을 알아챔";
+		missed_alarm(&b, early);
+		CHECK(fb3_cutoff_query(&b.cutoff, other) == FB3_CUTOFF_FAULT && b.cutoff.fault);
+		CHECK(fb3_cutoff_query(&b.cutoff, early) == FB3_CUTOFF_FAULT && !b.hw.alarm_set);
+
+		current = "cutoff: 그 칸에 새 기한을 걸어도 흔적이 덮이지 않음";
+		missed_alarm(&b, early);
+		CHECK(fb3_cutoff_arm(&b.cutoff, early, b.hw.now + 5000) == FB3_CUTOFF_FAULT && b.cutoff.fault);
+		CHECK(fb3_cutoff_query(&b.cutoff, early) == FB3_CUTOFF_FAULT);
+		CHECK(fb3_cutoff_query(&b.cutoff, other) == FB3_CUTOFF_FAULT && !b.hw.alarm_set);
+
+		current = "cutoff: 다른 칸에 새 기한을 걸어도 알아챔";
+		missed_alarm(&b, early);
+		CHECK(fb3_cutoff_arm(&b.cutoff, other, b.hw.now + 5000) == FB3_CUTOFF_FAULT && b.cutoff.fault);
+		CHECK(fb3_cutoff_query(&b.cutoff, early) == FB3_CUTOFF_FAULT);
+
+		current = "cutoff: 취소해도 흔적이 남음";
+		missed_alarm(&b, early);
+		fb3_cutoff_cancel(&b.cutoff, early);
+		CHECK(b.cutoff.fault && fb3_cutoff_query(&b.cutoff, other) == FB3_CUTOFF_FAULT);
+		CHECK(fb3_cutoff_arm(&b.cutoff, early, b.hw.now + 5000) == FB3_CUTOFF_FAULT);
+		missed_alarm(&b, early);
+		fb3_cutoff_cancel(&b.cutoff, other);
+		fb3_cutoff_cancel(&b.cutoff, early);
+		CHECK(b.cutoff.fault && fb3_cutoff_arm(&b.cutoff, early, b.hw.now + 5000) == FB3_CUTOFF_FAULT);
+	}
 }
 
 static void test_hello(void)
@@ -697,6 +767,68 @@ static void test_expiry(void)
 	CHECK(!fb3_link_lease_live(&b.link, EPOCH, 2));
 }
 
+/* lease 둘을 설치하고, 먼저 끝나는 쪽의 alarm 이 울리지 않은 채 1 ms 넘게 지나게 한다.
+ * later 는 아직 기한 전인 lease, 돌려주는 값은 설치에 쓰지 않은 probe 3 의 d3 다 */
+static uint64_t leases_with_missed_alarm(struct bench *b, struct fb3_clock_install *later)
+{
+	struct fb3_hello_ack hello_ack;
+	struct fb3_clock_reply reply;
+	struct fb3_clock_install soon;
+	struct fb3_clock_ack ack;
+	uint64_t c1;
+
+	start(b);
+	CHECK(hello(b, PI_A, CONFIG, &hello_ack));
+	pass(b, 1000);
+	CHECK(probe(b, PI_A, BOOT, 1, 900000, &reply));
+	pass(b, 1000);
+	CHECK(probe(b, PI_A, BOOT, 2, 1100000, &reply));
+	pass(b, 1000);
+	CHECK(probe(b, PI_A, BOOT, 3, 1300000, &reply));
+	c1 = reply.d3_device_send_us + 100000;
+	soon = lease(PI_A, 1, 1, c1);
+	*later = lease(PI_A, 2, 2, c1 + 800000);
+	CHECK(install(b, &soon, &ack) && ack.status == FB3_CLOCK_INSTALLED);
+	CHECK(install(b, later, &ack) && ack.status == FB3_CLOCK_INSTALLED);
+	b->hw.timer_dead = true;
+	fake_run(&b->hw, c1 + FB3_CUTOFF_LATE_US + 1);
+	return reply.d3_device_send_us;
+}
+
+static void test_missed_alarm_blocks_leases(void)
+{
+	struct bench b;
+	struct fb3_clock_install later, in;
+	struct fb3_clock_ack ack;
+	struct fb3_hello_ack hello_ack;
+	struct fb3_clock_reply reply;
+	uint64_t d3;
+
+	current = "고장: 아직 기한 전인 lease 도 더는 살아 있지 않음";
+	leases_with_missed_alarm(&b, &later);
+	CHECK(!fb3_link_lease_live(&b.link, EPOCH, 2) && b.cutoff.fault);
+
+	current = "고장: 기한 전인 lease 의 재전송에 INSTALLED 로 답하지 않음";
+	leases_with_missed_alarm(&b, &later);
+	CHECK(install(&b, &later, &ack) && rejected(&ack, FB3_REASON_DEVICE_FAULT));
+
+	current = "고장: 울리지 않은 칸을 밀어내는 새 lease 를 받지 않음";
+	d3 = leases_with_missed_alarm(&b, &later);
+	in = lease(PI_A, 3, 3, b.hw.now + 400000);
+	CHECK(in.cutoff_device_us > d3);
+	CHECK(install(&b, &in, &ack) && rejected(&ack, FB3_REASON_DEVICE_FAULT));
+	CHECK(!fb3_link_lease_live(&b.link, EPOCH, 3) && !fb3_link_lease_live(&b.link, EPOCH, 2));
+
+	current = "고장: 새 session 으로 바뀌어도 lease 를 받지 않음";
+	leases_with_missed_alarm(&b, &later);
+	CHECK(hello(&b, PI_B, CONFIG, &hello_ack));
+	pass(&b, 1000);
+	CHECK(probe(&b, PI_B, BOOT, 1, 900000, &reply));
+	in = lease(PI_B, 1, 1, reply.d3_device_send_us + 400000);
+	CHECK(install(&b, &in, &ack) && rejected(&ack, FB3_REASON_DEVICE_FAULT));
+	CHECK(b.cutoff.fault && !fb3_link_lease_live(&b.link, EPOCH, 1));
+}
+
 static void test_two_leases(void)
 {
 	struct bench b;
@@ -866,11 +998,13 @@ int main(void)
 	test_cutoff_past_deadline();
 	test_cutoff_masked_interrupt();
 	test_cutoff_timer_fault();
+	test_cutoff_missed_alarm_is_kept();
 	test_hello();
 	test_probe();
 	test_install();
 	test_install_rejects();
 	test_expiry();
+	test_missed_alarm_blocks_leases();
 	test_two_leases();
 	test_new_session();
 	test_unsupported();
