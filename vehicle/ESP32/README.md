@@ -5,25 +5,39 @@ RC카의 모터·서보·엔코더를 맡는 ESP32 DevKitC V4 펌웨어다. 게�
 ## 지금 상태
 
 - feedback-3 프레임 층(CRC-16/CCITT-FALSE, COBS, 프레임 묶기·풀기, 수신 스트림 분리)과 payload 9종(HELLO, HELLO_ACK, CLOCK_PROBE, CLOCK_REPLY, CLOCK_INSTALL, CLOCK_ACK, SENSOR, COMMAND, REPORT)의 pack/unpack 이 있다.
-- 스케치는 받은 프레임을 검사만 한다. HELLO_ACK 같은 응답, 시각 설치, 명령 적용, 모터·서보 구동은 아직 없다.
+- 세션과 시각 설치에 답한다. HELLO → HELLO_ACK, CLOCK_PROBE → CLOCK_REPLY, CLOCK_INSTALL → CLOCK_ACK 이고, 설치한 lease 의 기한(cutoff)은 하드웨어 타이머가 지킨다.
+- COMMAND·REPORT·SENSOR 주기 송신과 모터·서보 구동은 아직 없다. 그래서 기한이 지나도 끊을 출력이 없고 PWM1·PWM2 는 늘 Low 다.
+- 알리는 capability 는 `0x0080`(CLOCK4_LATCH) 하나다. Pi 는 `0x01f7` 을 모두 요구하므로 지금 펌웨어의 HELLO_ACK 를 받아들이지 않는다. 명령 처리가 들어가야 Pi 와 끝까지 연결된다.
 - ToF(`TOF_FRAGMENT3`)는 계약에서 설계 전용이라 넣지 않았다.
+- 실보드에서는 아직 확인하지 않았다(아래 "확인 기록").
 
 ## 구조
 
 ```text
 xenova_esp32/                 Arduino 스케치 폴더 (폴더 이름과 .ino 이름이 같아야 한다)
-  xenova_esp32.ino
+  xenova_esp32.ino            시리얼·시계·엔코더·타이머를 통신 처리에 잇는다
+  src/device_config.h         HELLO_ACK 로 알리는 설치 설정 (capability, encoder_bits, config digest)
   src/feedback3/wire.*        프레임 층
   src/feedback3/payloads.*    payload 9종 배치
+  src/feedback3/codes.h       계약이 정한 값 (capability bit, reason 등)
+  src/feedback3/link.*        세션과 시각 설치
+  src/feedback3/cutoff.*      기한을 타이머 alarm 하나로 지키는 논리
 test/host/                    PC 호스트 시험 (ESP32 없이)
   CMakeLists.txt
-  test_feedback3.c
+  test_feedback3.c            프레임·payload 를 고정 vector 와 대조
+  test_link.c                 세션·시각 설치·cutoff (가짜 시계·엔코더·alarm)
+  sim_link.c                  통신 처리를 PC 에서 돌리는 대역 (점검 도구용)
   analyze_unpack.c            unpack 정적 분석 (gcc -fanalyzer, 컴파일만)
-  gen_vectors.py              고정 vector JSON 을 C 시험 데이터(vectors.inc)로 바꾼다
+  check.h                     시험이 같이 쓰는 검사 매크로
+  gen_vectors.py              고정 vector JSON 을 C 시험 데이터로 바꾼다
   gateway-feedback-3.json     계약 고정 vector 의 복사본
+tools/                        PC 쪽 점검 도구 (Python)
+  fb3.py                      프레임·payload 와 시리얼·시뮬레이터 통로
+  link_bench.py               PC 가 Pi 역할을 하며 세션·시각 설치를 점검
+  pi_link_check.py            실제 Pi Gateway 코드와 맞물려 보는 시험
 ```
 
-`src/feedback3` 는 C 로 짜서 Arduino 헤더 없이 PC 에서도 그대로 컴파일된다. 스케치(C++)는 헤더를 그대로 include 한다.
+`src/feedback3` 는 C 로 짜서 Arduino 헤더 없이 PC 에서도 그대로 컴파일된다. 시계·센서·타이머는 함수 포인터(port)로 받고, 스케치(C++)가 실제 하드웨어를 잇는다.
 
 ## ESP32 빌드
 
@@ -32,6 +46,55 @@ Arduino IDE 2 에서 `xenova_esp32/xenova_esp32.ino` 를 열고 보드 `ESP32 De
 ```sh
 arduino-cli compile --fqbn esp32:esp32:esp32 vehicle/ESP32/xenova_esp32
 ```
+
+## 세션과 시각 설치
+
+### HELLO_ACK 로 알리는 것
+
+| 항목 | 값 |
+|---|---|
+| `device_boot_session` | 켤 때마다 `esp_fill_random` 16 B 로 만든 RFC 4122 version 4 UUID. version·variant bit 때문에 NIL 이 될 수 없다. 플래시에 저장하지 않는다. Wi-Fi·BT 를 켜지 않으므로 부트로더가 넣어 둔 entropy 에서 이어지는 난수다 |
+| `capabilities` | `0x0080`. 구현한 기능만 알린다 |
+| `encoder_bits` | 32. 누계는 부호 있는 32비트이고 넘치면 돌아간다. Pi 의 `OdometryConfig.encoder_bits` 도 32 여야 한다 |
+| `vehicle_config_sha256`, `firmware_sha256` | 아래 "digest 제안" |
+
+### 프레임별 동작
+
+- **HELLO**: 버전 3 만 받는다. 등록 config digest 가 같아야 session 을 맺는다. 다르면 이쪽 digest 를 담은 HELLO_ACK 는 보내지만 session 은 맺지 않아서, 뒤따르는 프레임에 답하지 않는다. 같은 `pi_session` 의 HELLO 가 다시 오면 상태를 그대로 두고 같은 HELLO_ACK 를 보낸다. 새 `pi_session` 이면 앞 session 의 probe 기록과 lease 를 버리고 타이머도 푼다.
+- **CLOCK_PROBE**: 현재 session 의 것만 받는다. `probe_sequence` 는 앞서 답한 것보다 커야 한다. 프레임을 받은 뒤에 양쪽 엔코더 누계와 시각을 인터럽트를 막고 한 번에 읽어 그 표본으로 답한다. `d2` 는 프레임의 끝을 읽은 시각, `d3` 는 응답을 묶기 직전 시각이다. `source_sample` 은 부팅 뒤 1 부터 늘고 session 이 바뀌어도 이어진다. 조향 센서가 없어 quality 는 1, 조향 값과 오차는 0 이다.
+- **CLOCK_INSTALL**: 아래 검사를 통과하고 기한을 타이머에 건 뒤에만 INSTALLED 로 답한다. 이미 설치한 lease 와 같은 바이트가 다시 오면 처음 보낸 CLOCK_ACK 를 그대로 다시 보내고 타이머는 건드리지 않는다.
+- lease 는 두 칸이다. 세 번째가 오면 `clock_sequence` 가 가장 작은 것을 밀어낸다. 명령이 쓰고 있는 lease 를 밀어내지 않는 규칙은 명령 처리와 함께 넣는다.
+- 다른 종류의 프레임에는 답하지 않는다.
+
+CLOCK_INSTALL 을 거절할 때(status 3)의 reason 이다. session 이 다르거나 크기가 틀린 프레임에는 ACK 를 보내지 않고 수만 센다.
+
+| 경우 | reason |
+|---|---|
+| 순번·시각이 0 이거나 2^63 이상, NIL epoch, lower > upper | 9 RANGE |
+| 이 session 에서 쓰던 것과 다른 `clock_epoch` | 3 SESSION_MISMATCH |
+| 설치한 lease 와 `clock_sequence` 는 같은데 바이트가 다름 | 5 IDEMPOTENCY_CONFLICT |
+| 이미 설치한 것보다 크지 않은 `clock_sequence` | 4 SEQUENCE_REPLAY |
+| 이 장치가 답한 적 없는 `probe_sequence` | 6 CLOCK_UNAVAILABLE |
+| cutoff 가 그 응답의 `d3` 보다 뒤가 아님 | 17 TIMESTAMP_ORDER |
+| cutoff 가 이미 지남, 또는 만료된 lease 의 재전송 | 7 CLOCK_EXPIRED |
+| 타이머에 걸지 못함, 기한에 alarm 이 울리지 않음 | 11 DEVICE_FAULT |
+
+계약은 reason 의 이름만 정하고 어느 경우에 무엇을 쓸지는 적지 않았다. 위 배정은 이 펌웨어가 고른 것이라 플랫폼 파트와 맞춰야 한다. Pi 는 지금 status 1·reason 0 만 성공으로 받고 나머지 값은 구분하지 않는다.
+
+### cutoff 타이머
+
+- 장치 시계와 타이머가 같은 카운터다. GPTimer 하나를 1 µs 단위 64비트로 돌리고, `cutoff_device_us` 를 변환 없이 alarm 값으로 쓴다.
+- lease 를 설치할 때 가장 이른 기한에 alarm 을 맞춘다. 맞춘 뒤 시각을 다시 읽어 아직 기한 전일 때만 INSTALLED 로 답한다.
+- alarm 인터럽트가 기한이 지난 lease 를 만료로 바꾸고 다음 기한에 alarm 을 다시 맞춘다. 메인 루프가 멈춰 있어도 된다.
+- 기한을 1 ms 넘기도록 만료 처리가 안 됐으면 타이머 고장으로 본다. 그 뒤로는 다시 켤 때까지 새 lease 를 받지 않는다(DEVICE_FAULT).
+- 지금은 만료 때 끊을 출력이 없다. 출력 차단과 `J_cutoff`·`J_apply` 실측은 명령 처리 작업에서 한다.
+
+### digest 제안
+
+계약 §4 가 MCU 쪽에 맡긴 항목이다. 플랫폼 파트와 합의해 등록하기 전의 제안이다.
+
+- `firmware_sha256`: 링크된 ELF 파일의 SHA-256. Arduino 빌드가 이미지를 만들 때(esptool `elf2image --elf-sha256-offset 0xb0`) app description 에 적어 넣고, 펌웨어는 그 값을 읽어 보낸다. ELF 안의 그 자리는 비어 있어서 자기 해시를 자기 안에 넣는 순환이 없다. 등록값은 빌드한 사람이 `sha256sum <빌드 폴더>/xenova_esp32.ino.elf` 로 구한다. 펌웨어가 플래시를 다시 읽어 검증하는 것은 아니므로 자기보고 값이다.
+- `vehicle_config_sha256`: Pi 설치 profile 과 MCU 가 함께 쓰는 설정 문서(엔코더 폭, `J_apply`·`J_cutoff`, 시각 오차 같은 실측값)를 정해진 바이트 표현으로 고정하고 그 SHA-256 을 쓰자는 제안이다. MCU 는 같은 문서에서 만든 헤더로 값을 빌드에 넣어 digest 와 실제 값이 어긋나지 않게 한다. 아직 MCU 에 넣을 실측값이 없어서, 정해질 때까지는 `src/device_config.h` 의 임시값(문자열 `xenova-esp32-config-dev-1` 의 SHA-256)을 쓴다.
 
 ## 호스트 시험
 
@@ -47,10 +110,53 @@ ASan 을 쓸 수 없는 환경(Windows 등)에서는 configure 에 `-DFB3_SANITI
 
 시험하는 것:
 
-- 고정 vector 의 제품 프레임 20개: payload·raw·wire 바이트, 묶기·풀기, 한 바이트씩 넣은 스트림 분리, 필드 값, 다시 묶은 바이트
-- 손상 프레임 6개가 Pi 와 같은 이유(boundary/size, COBS, short, length/CRC)로 거절되고, 그 뒤 정상 프레임을 다시 받는지
-- CRC 기준값(`123456789` → `0x29b1`), COBS 경계(254 B, 256 B), payload 240 B 상한
-- gcc 12 이상이면 `analyze_unpack.c` 를 `-fanalyzer` 로 컴파일해, 출력 구조체를 초기화하지 않고 unpack 해도 그 값을 읽지 않는지 본다. 분석 경고가 나면 빌드가 멈춘다
+- `esp32_feedback3`: 고정 vector 의 제품 프레임 20개(payload·raw·wire 바이트, 묶기·풀기, 한 바이트씩 넣은 스트림 분리, 필드 값), 손상 프레임 6개의 거절 이유와 그 뒤 회복, CRC 기준값, COBS 경계, payload 240 B 상한
+- `esp32_link`: 세션·시각 설치의 정상 응답과 위 거절 경우, 같은 바이트 재전송, 새 `pi_session`, lease 두 칸, 기한에 맞춘 만료, 타이머 고장. 고정 vector 의 HELLO → CLOCK_PROBE → CLOCK_INSTALL 을 넣으면 vector 의 HELLO_ACK·CLOCK_REPLY·CLOCK_ACK 와 같은 바이트가 나오는지도 본다
+- `esp32_link_bench`: 아래 `link_bench.py` 를 `sim_link` 에 돌린다. 실보드에서 쓰는 것과 같은 도구다
+- gcc 12 이상이면 `analyze_unpack.c` 를 `-fanalyzer` 로 컴파일해, 출력 구조체를 초기화하지 않고 unpack 해도 그 값을 읽지 않는지 본다
+
+호스트 시험의 시계·엔코더·alarm 은 가짜다. 실제 GPTimer 와 인터럽트는 실보드에서만 확인된다.
+
+## 점검 도구
+
+### 실보드 점검 (`tools/link_bench.py`)
+
+PC 가 Pi 역할을 하며 HELLO, CLOCK_PROBE, CLOCK_INSTALL 을 보내고 응답을 계약과 대조한다. 모터·서보는 움직이지 않으니 XT60 은 연결하지 않아도 된다.
+
+```sh
+pip install pyserial
+python vehicle/ESP32/tools/link_bench.py --port COM8
+```
+
+- 펌웨어를 올린 뒤 실행한다. PuTTY 같은 다른 시리얼 창은 닫는다.
+- 끝줄이 `link_bench: … checks, 0 failed` 이면 통과다.
+- `기한 뒤 재전송은 REJECTED CLOCK_EXPIRED` 가 `ok` 이면 타이머 인터럽트가 기한에 만료를 처리한 것이다. DEVICE_FAULT 로 나오면 alarm 이 울리지 않은 것이다.
+- EN 버튼으로 리셋하고 한 번 더 돌려 `device_boot_session` 이 달라지는지 본다.
+- `firmware_sha256` 이 `sha256sum <빌드 폴더>/xenova_esp32.ino.elf` 와 같은지 본다.
+
+### Pi Gateway 코드와 맞물려 보기 (`tools/pi_link_check.py`)
+
+실제 `xenova_gateway.feedback3` 을 PC 에서 띄워 `socket://` 로 이 도구의 중계에 붙이고, 중계가 시뮬레이터나 실보드와 바이트를 주고받는다. 두 가지를 본다.
+
+1. 거절 확인: 펌웨어가 알리는 capability 그대로면 Pi 가 HELLO_ACK 를 받아들이지 않는다.
+2. 부분 호환성 시험: 중계가 HELLO_ACK 의 capability 에 Pi 필수 bit 를 채워 넣으면, Pi 가 CLOCK_PROBE 를 보내고 CLOCK_REPLY 로 lease 를 만들어 CLOCK_INSTALL 하고 CLOCK_ACK 를 받아들인다. capability 를 고쳐 넣은 시험이므로 실제 펌웨어와 Pi 가 끝까지 연결됐다는 뜻이 아니다.
+
+```sh
+python vehicle/ESP32/tools/pi_link_check.py --platform <platform 폴더> --sim <빌드 폴더>/sim_link
+```
+
+`protobuf==6.33.6`, `paho-mqtt`, `pyserial` 이 필요하다. vehicle 브랜치에는 아직 feedback-3 게이트웨이 코드가 없어서 develop 을 따로 꺼낸 폴더의 `platform` 을 `--platform` 으로 준다. `--sim` 대신 `--port` 를 주면 실보드와 맞물린다.
+
+## 확인 기록
+
+| 날짜 | 범위 | 결과 |
+|---|---|---|
+| 2026-11-10 | 호스트 시험(Windows, zig cc, UBSan) | `esp32_feedback3` 600 검사, `esp32_link` 500 검사, `esp32_link_bench` 35 검사 통과 |
+| 2026-11-10 | 스케치 컴파일(Arduino-ESP32 3.3.12, 경고 모두 켬) | 경고 없음. 빌드한 bin 의 0xb0 값이 ELF 의 SHA-256 과 같음 |
+| 2026-11-10 | Pi 거절 확인(`sim_link`, develop `25c79b21` 의 게이트웨이 코드) | 펌웨어 capability `0x0080` 그대로면 Pi 가 ready 가 되지 않고 handshake 시간 초과로 끝남. CLOCK_PROBE 는 나가지 않음 |
+| 2026-11-10 | Pi 부분 호환성 시험(같은 구성, 중계가 capability 에 `0x0177` 을 채움) | CLOCK_PROBE 4·CLOCK_REPLY 4·CLOCK_INSTALL 6·CLOCK_ACK 6(모두 INSTALLED), Pi 가 lease 를 받아들임. 종단 연결 완료가 아니다 |
+
+아직 확인하지 않은 것: 실보드(USB 시리얼, 실제 타이머 alarm, 엔코더 표본, 부팅 session 난수), Linux gcc 와 ASan(Jenkins 에서 돈다).
 
 ## 고정 vector 복사본
 
@@ -58,4 +164,4 @@ ASan 을 쓸 수 없는 환경(Windows 등)에서는 configure 에 `-DFB3_SANITI
 
 ## 핀
 
-조립 안내서(`docs/vehicle/assembly-guide.md`) 6장의 연결표를 따른다. 지금 스케치는 PWM1(25)·PWM2(26)을 Low 로 두기만 한다.
+조립 안내서(`docs/vehicle/assembly-guide.md`) 6장의 연결표를 따른다. 지금 스케치는 PWM1(25)·PWM2(26)을 Low 로 두고, 엔코더(왼쪽 18·19, 오른쪽 22·23)를 읽는다.
