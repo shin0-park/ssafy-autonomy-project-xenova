@@ -8,6 +8,7 @@
 
 #include "src/device_config.h"
 #include "src/feedback3/link.h"
+#include "src/quadrature.h"
 
 const int PWM1 = 25, PWM2 = 26;  // 조립 안내서 6장 S01·S03. 구동이 없으니 Low 로 둔다
 const int ENC_LA = 18, ENC_LB = 19, ENC_RA = 22, ENC_RB = 23;  // S10·S11
@@ -26,21 +27,11 @@ fb3_link gatewayLink;
 bool linkReady = false;
 uint8_t txWire[FB3_MAX_WIRE];
 
-// 조립 안내서 단계 K 에서 확인한 것과 같은 4체배 해석. 앞으로 굴리면 늘어난다.
-// 32비트 누계이고 넘치면 돌아간다 (encoder_bits 32)
-const int8_t QDEC[16] = {0, -1, 1, 0, 1, 0, 0, -1, -1, 0, 0, 1, 0, 1, -1, 0};
-volatile uint32_t countL = 0, countR = 0;
-volatile uint8_t stateL = 0, stateR = 0;
+// 엔코더 누계. 32비트이고 넘치면 돌아간다 (encoder_bits 32)
+volatile quadrature encoderL, encoderR;
 
-void IRAM_ATTR onLeft() {
-  stateL = ((stateL << 2) | (digitalRead(ENC_LA) << 1) | digitalRead(ENC_LB)) & 0x0F;
-  countL = countL + QDEC[stateL];
-}
-
-void IRAM_ATTR onRight() {
-  stateR = ((stateR << 2) | (digitalRead(ENC_RA) << 1) | digitalRead(ENC_RB)) & 0x0F;
-  countR = countR + QDEC[stateR];
-}
+void IRAM_ATTR onLeft() { quadrature_edge(&encoderL, digitalRead(ENC_LA), digitalRead(ENC_LB)); }
+void IRAM_ATTR onRight() { quadrature_edge(&encoderR, digitalRead(ENC_RA), digitalRead(ENC_RB)); }
 
 uint64_t clockNow(void *) {
   uint64_t us = 0;
@@ -52,7 +43,7 @@ uint64_t clockNow(void *) {
 bool latchSample(void *, fb3_sample *out) {
   uint64_t us = 0;
   portENTER_CRITICAL(&encoderMux);
-  uint32_t left = countL, right = countR;
+  uint32_t left = encoderL.count, right = encoderR.count;
   esp_err_t read = gptimer_get_raw_count(deviceClock, &us);
   portEXIT_CRITICAL(&encoderMux);
   if (read != ESP_OK) return false;
@@ -118,6 +109,10 @@ void setup() {
   digitalWrite(PWM1, LOW);
   digitalWrite(PWM2, LOW);
   for (int pin : {ENC_LA, ENC_LB, ENC_RA, ENC_RB}) pinMode(pin, INPUT_PULLUP);
+  delay(1);  // 풀업이 자리 잡은 뒤에 읽는다
+  // 인터럽트를 걸기 전에 지금 A·B 에서 시작한다. 그러지 않으면 첫 움직임을 거꾸로 셀 수 있다
+  quadrature_start(&encoderL, digitalRead(ENC_LA), digitalRead(ENC_LB));
+  quadrature_start(&encoderR, digitalRead(ENC_RA), digitalRead(ENC_RB));
   attachInterrupt(digitalPinToInterrupt(ENC_LA), onLeft, CHANGE);
   attachInterrupt(digitalPinToInterrupt(ENC_LB), onLeft, CHANGE);
   attachInterrupt(digitalPinToInterrupt(ENC_RA), onRight, CHANGE);

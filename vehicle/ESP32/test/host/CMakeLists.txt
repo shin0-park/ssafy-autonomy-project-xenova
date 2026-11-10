@@ -55,6 +55,9 @@ add_test(NAME esp32_feedback3 COMMAND test_feedback3)
 fb3_host_executable(test_link test_link.c ${FB3_LINK} ${CMAKE_CURRENT_BINARY_DIR}/link_vectors.inc)
 add_test(NAME esp32_link COMMAND test_link)
 
+fb3_host_executable(test_quadrature test_quadrature.c)
+add_test(NAME esp32_quadrature COMMAND test_quadrature)
+
 # PC 가 Pi 역할을 하는 점검 도구를 호스트로 빌드한 통신 처리에 돌린다. 실보드에서 쓰는 것과 같은 도구다
 fb3_host_executable(sim_link sim_link.c ${FB3_LINK})
 add_test(NAME esp32_link_bench COMMAND ${Python3_EXECUTABLE} ${TOOLS}/link_bench.py --sim $<TARGET_FILE:sim_link>)
