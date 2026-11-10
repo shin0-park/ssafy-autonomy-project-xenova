@@ -9,6 +9,7 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 set(FIRMWARE_SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/../../xenova_esp32/src)
 set(FB3_SOURCE ${FIRMWARE_SOURCE}/feedback3)
+set(TOOLS ${CMAKE_CURRENT_SOURCE_DIR}/../../tools)
 set(PINNED_VECTORS ${CMAKE_CURRENT_SOURCE_DIR}/gateway-feedback-3.json)
 set(CONTRACT_VECTORS ${CMAKE_CURRENT_SOURCE_DIR}/../../../../docs/contracts/vectors/gateway-feedback-3.json)
 
@@ -53,6 +54,10 @@ add_test(NAME esp32_feedback3 COMMAND test_feedback3)
 
 fb3_host_executable(test_link test_link.c ${FB3_LINK} ${CMAKE_CURRENT_BINARY_DIR}/link_vectors.inc)
 add_test(NAME esp32_link COMMAND test_link)
+
+# PC 가 Pi 역할을 하는 점검 도구를 호스트로 빌드한 통신 처리에 돌린다. 실보드에서 쓰는 것과 같은 도구다
+fb3_host_executable(sim_link sim_link.c ${FB3_LINK})
+add_test(NAME esp32_link_bench COMMAND ${Python3_EXECUTABLE} ${TOOLS}/link_bench.py --sim $<TARGET_FILE:sim_link>)
 
 # unpack 이 초기화되지 않은 출력 구조체의 값을 읽지 않는지 GCC 정적 분석으로 본다. 컴파일만 한다
 if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_C_COMPILER_VERSION VERSION_GREATER_EQUAL 12)
