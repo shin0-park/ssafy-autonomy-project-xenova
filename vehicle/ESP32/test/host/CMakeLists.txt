@@ -7,7 +7,8 @@ option(FB3_SANITIZE "ASan·UBSan 으로 시험한다" ON)
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
-set(FB3_SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/../../xenova_esp32/src/feedback3)
+set(FIRMWARE_SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/../../xenova_esp32/src)
+set(FB3_SOURCE ${FIRMWARE_SOURCE}/feedback3)
 set(PINNED_VECTORS ${CMAKE_CURRENT_SOURCE_DIR}/gateway-feedback-3.json)
 set(CONTRACT_VECTORS ${CMAKE_CURRENT_SOURCE_DIR}/../../../../docs/contracts/vectors/gateway-feedback-3.json)
 
@@ -25,22 +26,38 @@ add_custom_command(
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/gen_vectors.py ${PINNED_VECTORS} ${CMAKE_CURRENT_BINARY_DIR}/vectors.inc
   DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/gen_vectors.py ${PINNED_VECTORS}
   VERBATIM)
+add_custom_command(
+  OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/link_vectors.inc
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/gen_vectors.py --wires ${PINNED_VECTORS} ${CMAKE_CURRENT_BINARY_DIR}/link_vectors.inc
+  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/gen_vectors.py ${PINNED_VECTORS}
+  VERBATIM)
+
+# 호스트 실행 파일: C99, 경고는 오류, 켜져 있으면 ASan·UBSan
+function(fb3_host_executable name)
+  add_executable(${name} ${ARGN})
+  set_target_properties(${name} PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
+  target_include_directories(${name} PRIVATE ${FIRMWARE_SOURCE} ${CMAKE_CURRENT_BINARY_DIR})
+  target_compile_options(${name} PRIVATE -Wall -Wextra -Werror)
+  if(FB3_SANITIZE)
+    target_compile_options(${name} PRIVATE -fsanitize=address,undefined)
+    target_link_options(${name} PRIVATE -fsanitize=address,undefined)
+  endif()
+endfunction()
+
+set(FB3_CODEC ${FB3_SOURCE}/wire.c ${FB3_SOURCE}/payloads.c)
+set(FB3_LINK ${FB3_CODEC} ${FB3_SOURCE}/cutoff.c ${FB3_SOURCE}/link.c)
 
 enable_testing()
-add_executable(test_feedback3 test_feedback3.c ${FB3_SOURCE}/wire.c ${FB3_SOURCE}/payloads.c ${CMAKE_CURRENT_BINARY_DIR}/vectors.inc)
-set_target_properties(test_feedback3 PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
-target_include_directories(test_feedback3 PRIVATE ${FB3_SOURCE} ${CMAKE_CURRENT_BINARY_DIR})
-target_compile_options(test_feedback3 PRIVATE -Wall -Wextra -Werror)
-if(FB3_SANITIZE)
-  target_compile_options(test_feedback3 PRIVATE -fsanitize=address,undefined)
-  target_link_options(test_feedback3 PRIVATE -fsanitize=address,undefined)
-endif()
+fb3_host_executable(test_feedback3 test_feedback3.c ${FB3_CODEC} ${CMAKE_CURRENT_BINARY_DIR}/vectors.inc)
 add_test(NAME esp32_feedback3 COMMAND test_feedback3)
+
+fb3_host_executable(test_link test_link.c ${FB3_LINK} ${CMAKE_CURRENT_BINARY_DIR}/link_vectors.inc)
+add_test(NAME esp32_link COMMAND test_link)
 
 # unpack 이 초기화되지 않은 출력 구조체의 값을 읽지 않는지 GCC 정적 분석으로 본다. 컴파일만 한다
 if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_C_COMPILER_VERSION VERSION_GREATER_EQUAL 12)
   add_library(analyze_unpack OBJECT analyze_unpack.c)
   set_target_properties(analyze_unpack PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
-  target_include_directories(analyze_unpack PRIVATE ${FB3_SOURCE})
+  target_include_directories(analyze_unpack PRIVATE ${FIRMWARE_SOURCE})
   target_compile_options(analyze_unpack PRIVATE -Wall -Wextra -Werror -fanalyzer)
 endif()
