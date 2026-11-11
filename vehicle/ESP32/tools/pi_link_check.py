@@ -301,8 +301,11 @@ def main():
             sink = make_sink(gateway, relay, config, firmware, encoder_bits)
             try:
                 poll_until(sink, HANDSHAKE_TIMEOUT_MS / 1000 + 0.5, lambda: sink.fault is not None)
-                check(relay.count(relay.from_device, HELLO_ACK) == 1, '장치가 Pi 의 HELLO 에 HELLO_ACK 로 답함')
-                check(not sink.ready and sink.rejected == 1, f'Pi 가 그 HELLO_ACK 를 받아들이지 않음 (ready {sink.ready}, rejected {sink.rejected})')
+                # Pi 가 HELLO 를 다시 보내는 판이면 HELLO_ACK 도 그만큼 온다
+                answered = relay.count(relay.from_device, HELLO_ACK)
+                check(answered >= 1, f'장치가 Pi 의 HELLO 에 HELLO_ACK 로 답함 ({answered}개)')
+                check(not sink.ready and 1 <= sink.rejected <= answered,
+                      f'Pi 가 그 HELLO_ACK 를 받아들이지 않음 (ready {sink.ready}, rejected {sink.rejected})')
                 check(sink.fault == 'DEVICE_HANDSHAKE_TIMEOUT', f'Pi 가 handshake 실패로 끝냄 (fault {sink.fault})')
                 check(relay.count(relay.from_pi, CLOCK_PROBE) == 0, 'Pi 가 CLOCK_PROBE 를 보내지 않음')
                 print('      ' + transcript(relay))
