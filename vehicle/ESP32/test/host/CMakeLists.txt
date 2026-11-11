@@ -62,6 +62,9 @@ add_test(NAME esp32_quadrature COMMAND test_quadrature)
 fb3_host_executable(sim_link sim_link.c ${FB3_LINK})
 add_test(NAME esp32_link_bench COMMAND ${Python3_EXECUTABLE} ${TOOLS}/link_bench.py --sim $<TARGET_FILE:sim_link>)
 
+# 점검 도구가 답이 끊기거나 검증한 것이 없을 때 통과로 끝나지 않는지 가짜 장치로 본다
+add_test(NAME esp32_tools COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_tools.py)
+
 # unpack 이 초기화되지 않은 출력 구조체의 값을 읽지 않는지 GCC 정적 분석으로 본다. 컴파일만 한다
 if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_C_COMPILER_VERSION VERSION_GREATER_EQUAL 12)
   add_library(analyze_unpack OBJECT analyze_unpack.c)
