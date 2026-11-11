@@ -9,7 +9,7 @@ RC카의 모터·서보·엔코더를 맡는 ESP32 DevKitC V4 펌웨어다. 게�
 - COMMAND·REPORT·SENSOR 주기 송신과 모터·서보 구동은 아직 없다. 그래서 기한이 지나도 끊을 출력이 없고 PWM1·PWM2 는 늘 Low 다.
 - 알리는 capability 는 `0x0080`(CLOCK4_LATCH) 하나다. Pi 는 `0x01f7` 을 모두 요구하므로 지금 펌웨어의 HELLO_ACK 를 받아들이지 않는다. 명령 처리가 들어가야 Pi 와 끝까지 연결된다.
 - ToF(`TOF_FRAGMENT3`)는 계약에서 설계 전용이라 넣지 않았다.
-- 실보드(ESP32 DevKitC, USB 시리얼)에서 세션·시각 설치와 기한 만료를 확인했다(아래 "확인 기록"). 바퀴를 돌려 엔코더 누계가 바뀌는 것은 아직 보지 않았다.
+- 실보드(ESP32 DevKitC, USB 시리얼)에서 세션·시각 설치와 기한 만료를 확인했다(아래 "확인 기록"). 바퀴를 돌려 엔코더 누계가 바뀌는 것과 전원을 뺐다 꽂은 뒤의 `device_boot_session` 은 아직 보지 않았다.
 
 ## 구조
 
@@ -29,6 +29,7 @@ test/host/                    PC 호스트 시험 (ESP32 없이)
   test_link.c                 세션·시각 설치·cutoff (가짜 시계·엔코더·alarm)
   test_quadrature.c           엔코더 해석
   sim_link.c                  통신 처리를 PC 에서 돌리는 대역 (점검 도구용)
+  test_tools.py               점검 도구의 판정을 가짜 장치로 시험
   analyze_unpack.c            unpack 정적 분석 (gcc -fanalyzer, 컴파일만)
   check.h                     시험이 같이 쓰는 검사 매크로
   gen_vectors.py              고정 vector JSON 을 C 시험 데이터로 바꾼다
@@ -120,6 +121,7 @@ ASan 을 쓸 수 없는 환경(Windows 등)에서는 configure 에 `-DFB3_SANITI
 - `esp32_link`: 세션·시각 설치의 정상 응답과 위 거절 경우, 같은 바이트 재전송, 새 `pi_session`, lease 두 칸, 기한에 맞춘 만료, 타이머 고장. 고정 vector 의 HELLO → CLOCK_PROBE → CLOCK_INSTALL 을 넣으면 vector 의 HELLO_ACK·CLOCK_REPLY·CLOCK_ACK 와 같은 바이트가 나오는지도 본다
 - `esp32_quadrature`: 엔코더 해석이 조립 안내서 단계 K 의 bench 스케치와 같은지, 네 가지 A·B 상태 어디서 켜져도 첫 움직임의 방향이 맞는지
 - `esp32_link_bench`: 아래 `link_bench.py` 를 `sim_link` 에 돌린다. 실보드에서 쓰는 것과 같은 도구다
+- `esp32_tools`: `cutoff_stress.py` 와 `pi_link_check.py` 의 판정을 가짜 장치로 본다. 답이 끊기거나, 타이머에 걸린 기한이 하나도 없거나, 초반 lease 뒤로 새 lease 가 없을 때 통과로 끝나지 않는지 본다
 - gcc 12 이상이면 `analyze_unpack.c` 를 `-fanalyzer` 로 컴파일해, 출력 구조체를 초기화하지 않고 unpack 해도 그 값을 읽지 않는지 본다
 
 호스트 시험의 시계·엔코더·alarm 은 가짜다. 실제 GPTimer 와 인터럽트는 실보드에서만 확인된다.
@@ -147,43 +149,48 @@ python vehicle/ESP32/tools/link_bench.py --port COM8
 
 ### 기한 만료 되풀이 시험 (`tools/cutoff_stress.py`)
 
-CLOCK_INSTALL 의 cutoff 를 장치가 그 프레임을 처리하는 순간의 앞뒤 1 ms 안에 오게 잡아 되풀이해 건다. INSTALLED 로 답했으면 기한 뒤 재전송에 CLOCK_EXPIRED 가 와야 하고, 이미 지난 기한이면 그 자리에서 CLOCK_EXPIRED 여야 한다. 다섯 번에 세 번은 기한 두 개를 함께 걸어(먼 기한을 먼저, 차례로, 수십 us 차이로) 앞 기한이 끝난 뒤에도 뒤 기한이 제때 만료되는지 본다. DEVICE_FAULT 가 한 번이라도 나오면 실패다.
+CLOCK_INSTALL 의 cutoff 를 장치가 그 프레임을 처리하는 순간의 앞뒤 1 ms 안에 오게 잡아 되풀이해 건다. 네 가지 시나리오(기한 하나, 먼 기한을 먼저 건 뒤 하나 더, 기한 둘을 차례로, 수십 us 차이인 기한 둘)를 2:1:1:1 로 나눈 목표 횟수만큼 검증한다.
+
+- 검증 한 번은 건 기한이 모두 타이머에 걸렸고(INSTALLED), 기한 뒤 재전송에 CLOCK_EXPIRED 가 온 것까지 본 것이다. 기한 둘을 건 시나리오는 앞 기한이 끝난 뒤에 뒤 기한이 아직 살아 있는 것도 봐야 한다(수십 us 차이인 둘은 사이에 볼 틈이 없어 뺀다).
+- 처리 순간에 붙인 기한이 이미 지나 있어서 그 자리에서 CLOCK_EXPIRED 로 거절된 것은 타이머에 걸린 적이 없다. 따로 세고 검증 횟수에 넣지 않는다.
+- 끝줄은 셋 가운데 하나다. `통과` 는 목표를 모두 채웠고 틀린 답이 없었다는 뜻이다. 정한 시도 안에 목표를 못 채웠거나 답이 잇달아 10번 오지 않으면 `미완료`(종료 코드 2), DEVICE_FAULT 처럼 틀린 답이 오면 `실패`(종료 코드 1)다.
+- `INSTALLED 로 답할 때 cutoff 까지 남아 있던 시간` 은 장치가 CLOCK_ACK 를 만든 시각으로 잰 것이다. alarm 인터럽트의 지연을 잰 값이 아니다.
 
 ```sh
 python vehicle/ESP32/tools/cutoff_stress.py --port COM8 --trials 1000
 ```
 
-1000번에 2분쯤 걸린다. 끝줄이 `cutoff_stress: 통과` 이면 된다. `--sim` 으로 시뮬레이터에도 돌릴 수 있지만, 시뮬레이터의 alarm 은 실제 타이머가 아니다.
+1000번에 3분쯤 걸린다. `--sim` 으로 시뮬레이터에도 돌릴 수 있지만, 시뮬레이터의 alarm 은 실제 타이머가 아니다.
 
 ### Pi Gateway 코드와 맞물려 보기 (`tools/pi_link_check.py`)
 
 실제 `xenova_gateway.feedback3` 을 PC 에서 띄워 `socket://` 로 이 도구의 중계에 붙이고, 중계가 시뮬레이터나 실보드와 바이트를 주고받는다. 두 가지를 본다.
 
 1. 거절 확인: 펌웨어가 알리는 capability 그대로면 Pi 가 HELLO_ACK 를 받아들이지 않는다.
-2. 부분 호환성 시험: 중계가 HELLO_ACK 의 capability 에 Pi 필수 bit 를 채워 넣으면, Pi 가 CLOCK_PROBE 를 보내고 CLOCK_REPLY 로 lease 를 만들어 CLOCK_INSTALL 하고 CLOCK_ACK 를 받아들인다. capability 를 고쳐 넣은 시험이므로 실제 펌웨어와 Pi 가 끝까지 연결됐다는 뜻이 아니다.
+2. 부분 호환성 시험: 중계가 HELLO_ACK 의 capability 에 Pi 필수 bit 를 채워 넣으면, Pi 가 CLOCK_PROBE 를 보내고 CLOCK_REPLY 로 lease 를 만들어 CLOCK_INSTALL 하고 CLOCK_ACK 를 받아들인다. 첫 lease 뒤로 `--seconds`(기본 3초, 최소 2초) 동안 계속 주고받게 두고, 그동안 INSTALLED 응답이 0.8초 넘게 끊기지 않는지, Pi 가 쓸 수 있는 lease 가 끊기지 않는지, 끝날 때에도 쓸 수 있는 lease 가 있는지 본다. 초반에만 성공하고 그 뒤 답이 끊기면 실패다. capability 를 고쳐 넣은 시험이므로 실제 펌웨어와 Pi 가 끝까지 연결됐다는 뜻이 아니다.
 
 ```sh
 python vehicle/ESP32/tools/pi_link_check.py --platform <platform 폴더> --sim <빌드 폴더>/sim_link
 ```
 
-`protobuf==6.33.6`, `paho-mqtt`, `pyserial` 이 필요하다. vehicle 브랜치에는 아직 feedback-3 게이트웨이 코드가 없어서 develop 을 따로 꺼낸 폴더의 `platform` 을 `--platform` 으로 준다. `--sim` 대신 `--port` 를 주면 실보드와 맞물린다. `--seconds 30` 을 주면 부분 호환성 시험에서 첫 lease 를 받은 뒤로 30초 동안 계속 주고받는다.
+`protobuf==6.33.6`, `paho-mqtt`, `pyserial` 이 필요하다. vehicle 브랜치에는 아직 feedback-3 게이트웨이 코드가 없어서 develop 을 따로 꺼낸 폴더의 `platform` 을 `--platform` 으로 준다. `--sim` 대신 `--port` 를 주면 실보드와 맞물린다. 오래 보려면 `--seconds 30` 처럼 준다.
 
 ## 확인 기록
 
 | 날짜 | 범위 | 결과 |
 |---|---|---|
-| 2026-11-11 | 호스트 시험(Windows, zig cc, UBSan) | `esp32_feedback3` 600 검사, `esp32_link` 720 검사, `esp32_quadrature` 43 검사, `esp32_link_bench` 35 검사 통과 |
+| 2026-11-11 | 호스트 시험(Windows, zig cc, UBSan) | `esp32_feedback3` 600 검사, `esp32_link` 720 검사, `esp32_quadrature` 43 검사, `esp32_link_bench` 35 검사, `esp32_tools` 41 검사 통과 |
 | 2026-11-11 | 스케치 컴파일(Arduino-ESP32 3.3.12, 경고 모두 켬) | 경고 없음. 빌드한 bin 의 0xb0 값이 ELF 의 SHA-256 과 같음 |
 | 2026-11-10 | Pi 거절 확인(`sim_link`, develop `25c79b21` 의 게이트웨이 코드) | 펌웨어 capability `0x0080` 그대로면 Pi 가 ready 가 되지 않고 handshake 시간 초과로 끝남. CLOCK_PROBE 는 나가지 않음 |
 | 2026-11-10 | Pi 부분 호환성 시험(같은 구성, 중계가 capability 에 `0x0177` 을 채움) | CLOCK_PROBE 4·CLOCK_REPLY 4·CLOCK_INSTALL 6·CLOCK_ACK 6(모두 INSTALLED), Pi 가 lease 를 받아들임. 종단 연결 완료가 아니다 |
 | 2026-11-11 | 실보드 `link_bench.py --port`(ESP32-D0WD-V3, USB 시리얼) | 35 검사 통과. `firmware_sha256` 이 올린 ELF 의 SHA-256 과 같음. lease 500 ms 와 3초 모두 기한 뒤 재전송에 CLOCK_EXPIRED |
 | 2026-11-11 | 실보드를 EN 으로 8번 리셋 | `device_boot_session` 8개가 모두 다름. 리셋 뒤 0.1초쯤에 보낸 HELLO 부터 답하고 그 전 것은 사라짐. 부팅 문구 뒤의 첫 응답이 온전히 풀림 |
-| 2026-11-11 | 실보드 `cutoff_stress.py --trials 3000` | 처리 순간에 붙인 기한 1799번(INSTALLED 1020, 그 자리에서 CLOCK_EXPIRED 779)과 기한 둘을 함께 건 1800번이 모두 제때 만료. INSTALLED 가운데 cutoff 까지 20 us 미만이 14번(최소 2 us). DEVICE_FAULT 없음 |
-| 2026-11-11 | 실보드, 버린 조각을 알리게 한 시험용 빌드로 `cutoff_stress.py --trials 3000` | 통과. alarm 이 잇달아 울리는 동안에도 장치가 버린 요청은 없음 |
+| 2026-11-11 | 실보드 `cutoff_stress.py --trials 3000` | 통과. 타이머에 걸렸다가 제때 만료된 것까지 확인한 것이 기한 하나 1200번, 먼 기한 먼저·차례로·수십 us 차이로 각 600번(시도 4386번). DEVICE_FAULT 없음. 처리 순간에 붙인 기한이 이미 지나 있어 그 자리에서 거절된 1384번은 타이머에 걸리지 않았으므로 여기에 넣지 않았다. 장치가 INSTALLED 로 답할 때 cutoff 까지 남아 있던 시간이 20 us 미만이던 것이 31번(최소 2 us)인데, 이것은 alarm 인터럽트의 지연을 잰 값이 아니다 |
+| 2026-11-11 | 실보드, 버린 조각을 알리게 한 시험용 빌드로 기한을 걸고 만료를 확인하기를 3000번 | alarm 이 잇달아 울리는 동안에도 장치가 버린 요청은 없음 |
 | 2026-11-11 | 실보드, 장치 시계의 아래 32비트가 넘어가는 순간(켜진 지 12초 뒤에 넘어가게 한 시험용 빌드, 6번) | 넘어가기 전, 그 순간, 그 뒤에 둔 기한이 모두 제때 만료. 넘어가기 전에 맞춘 alarm 이 넘어간 뒤에 울림 |
 | 2026-11-11 | 실보드 GPTimer 의 alarm(시험용 스케치) | 1 us 전부터 1초 전까지 이미 지난 값에 맞춘 alarm 이 모두 곧바로 울림. 앞선 값은 그 시각에 울림 |
 | 2026-11-11 | 실보드에 깨진 입력 | 구분자 없는 3000 B, CRC 나 길이가 틀린 HELLO, 빈 구분자 50개 뒤에도 HELLO 에 답함. 잇달아 보낸 HELLO 20개에 순서대로 답함 |
-| 2026-11-11 | 실보드 `pi_link_check.py --port --seconds 30`(develop `25c79b21` 의 게이트웨이 코드) | 거절 확인 통과. 부분 호환성 시험은 CLOCK_PROBE 151·CLOCK_REPLY 151, CLOCK_INSTALL 300·CLOCK_ACK 300(모두 INSTALLED), Pi 가 버린 프레임 0. 종단 연결 완료가 아니다 |
+| 2026-11-11 | 실보드 `pi_link_check.py --port --seconds 30`(develop `25c79b21` 의 게이트웨이 코드) | 거절 확인 통과. 부분 호환성 시험은 첫 lease 뒤 30초 동안 새 lease 148개가 이어졌고 INSTALLED 응답의 가장 긴 공백이 0.59초, Pi 에 쓸 수 있는 lease 가 끊긴 적이 없고 끝날 때에도 있음. CLOCK_PROBE 151·CLOCK_REPLY 150(하나는 PC 에 깨져 도착), CLOCK_INSTALL 296·CLOCK_ACK 296(모두 INSTALLED), Pi 가 버린 프레임 0. 종단 연결 완료가 아니다 |
 
 아직 확인하지 않은 것: 바퀴를 돌렸을 때의 엔코더 누계(실보드에서는 0 그대로였다), 전원을 뺐다 꽂은 뒤의 부팅 session, 타이머 고장으로 굳는 경로(실보드에서는 일으키지 못해 호스트 시험만 있다), Pi(Linux)의 USB 시리얼, Linux gcc 와 ASan(Jenkins 에서 돈다).
 
