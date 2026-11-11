@@ -3,6 +3,8 @@
   1. 거절 확인: 펌웨어가 알리는 capability 그대로면 Pi 가 HELLO_ACK 를 받아들이지 않는다.
   2. 부분 호환성 시험: 시험용 중계가 HELLO_ACK 의 capability 에 Pi 필수 bit 를 채워 넣으면, Pi 가 CLOCK_PROBE 를
      보내고 펌웨어의 CLOCK_REPLY 로 lease 를 만들어 CLOCK_INSTALL 하고 CLOCK_ACK 를 받아들인다.
+     첫 lease 뒤로 --seconds 동안 계속 주고받게 두고, 그동안 INSTALLED 응답과 Pi 가 쓸 수 있는 lease 가
+     끊기지 않는지, 끝날 때에도 쓸 수 있는 lease 가 있는지 본다.
      capability 를 고쳐 넣은 시험이므로 실제 펌웨어와 Pi 가 끝까지 연결됐다는 뜻이 아니다.
 
 Pi 쪽은 socket:// 로 이 도구의 중계에 붙고, 중계는 호스트 시뮬레이터나 실보드와 바이트를 주고받는다.
@@ -24,6 +26,8 @@ from fb3 import (ACK3, CLOCK_ACK, CLOCK_ACK3, CLOCK_INSTALL, CLOCK_PROBE, CLOCK_
 
 HANDSHAKE_TIMEOUT_MS = 1000
 LEASE_WAIT_S = 5.0
+LEASE_US = 1000000   # Pi 가 만드는 lease 의 길이
+MAX_SILENCE_S = 0.8  # INSTALLED 응답이 이보다 오래 끊기면 다음 lease 가 앞 lease 의 기한 안에 이어지지 못한다
 NAMES = {HELLO: 'HELLO', HELLO_ACK: 'HELLO_ACK', CLOCK_PROBE: 'CLOCK_PROBE', CLOCK_REPLY: 'CLOCK_REPLY',
          CLOCK_INSTALL: 'CLOCK_INSTALL', CLOCK_ACK: 'CLOCK_ACK'}
 
@@ -38,7 +42,7 @@ class Relay:
         self.device = device
         self.supplement = supplement
         self.from_pi = []      # (종류, payload)
-        self.from_device = []  # 장치가 보낸 그대로
+        self.from_device = []  # 장치가 보낸 그대로 (종류, payload, 받은 시각)
         self.broken = 0        # 장치 쪽에서 깨져 와서 Pi 로 넘기지 않은 조각
         self._listener = socket.create_server(('127.0.0.1', 0))
         self.port = self._listener.getsockname()[1]
@@ -75,7 +79,7 @@ class Relay:
                 except ValueError:
                     self.broken += 1
                     continue
-                self.from_device.append((kind, payload))
+                self.from_device.append((kind, payload, time.monotonic()))
                 if kind == HELLO_ACK and self.supplement and len(payload) == ACK3.size:
                     fields = list(ACK3.unpack(payload))
                     fields[3] |= self.supplement
@@ -138,7 +142,7 @@ def make_sink(gateway, relay, config, firmware, encoder_bits):
         sample_period_ms=20, encoder_bits=encoder_bits, position_error_m=.005, heading_error_rad=.01,
         distance_error_ratio=.02, heading_error_per_m=.02), str(uuid4()))
     policy = StationaryPolicy(30000, 100000, 200000, .001, .05, .1, 0., 0.)
-    profile = Feedback3Profile(config, firmware, 100, 100, 200000, 1000000, 200000, 100, 100, policy, 10000000,
+    profile = Feedback3Profile(config, firmware, 100, 100, 200000, LEASE_US, 200000, 100, 100, policy, 10000000,
                                .02, 20000)
     return Feedback3SerialSink(f'socket://127.0.0.1:{relay.port}', timeout_ms=HANDSHAKE_TIMEOUT_MS,
                                odometry=odometry, profile=profile)
@@ -149,6 +153,34 @@ def poll_until(sink, seconds, done):
     while time.monotonic() < end and not done():
         sink.poll(time.monotonic())
         time.sleep(0.001)
+
+
+def hold(sink, seconds, clock=time.monotonic, sleep=time.sleep):
+    """seconds 동안 계속 주고받게 두고, 그동안 Pi 에 쓸 수 있는 lease 가 없던 가장 긴 시간을 돌려준다."""
+    last = clock()
+    end = last + seconds
+    since = None
+    longest = 0.0
+    while True:
+        now = clock()
+        if now >= end:
+            return longest
+        sink.poll(now)
+        if sink._lease(int(sink.clock() * 1e6)) is not None:
+            since = None
+        else:
+            since = last if since is None else since
+            longest = max(longest, now - since)
+        last = now
+        sleep(0.001)
+
+
+def longest_silence(times, start, end):
+    """start 부터 end 까지에서 사건이 없던 가장 긴 시간. times 는 사건이 일어난 시각들이다."""
+    longest, last = 0.0, start
+    for at in sorted(at for at in times if start <= at <= end):
+        longest, last = max(longest, at - last), at
+    return max(longest, end - last)
 
 
 def transcript(relay):
@@ -164,9 +196,11 @@ def main():
     parser.add_argument('--platform', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
                                                            '..', 'platform'),
                         help='feedback-3 가 들어 있는 platform 폴더 (기본: 이 저장소)')
-    parser.add_argument('--seconds', type=float, default=0.5,
-                        help='부분 호환성 시험에서 첫 lease 를 받은 뒤 더 주고받는 시간 (기본 0.5)')
+    parser.add_argument('--seconds', type=float, default=3.0,
+                        help='부분 호환성 시험에서 첫 lease 를 받은 뒤 계속 주고받는 시간 (기본 3, 최소 2)')
     args = parser.parse_args()
+    if args.seconds < 2 * LEASE_US / 1e6:
+        parser.error('--seconds 는 lease 길이의 두 배(2초) 이상이어야 중간에 끊긴 것이 드러난다')
     sys.stdout.reconfigure(errors='backslashreplace')
     gateway = load_gateway(args.platform)
     failed = 0
@@ -202,8 +236,15 @@ def main():
         sink = make_sink(gateway, relay, config, firmware, encoder_bits)
         try:
             poll_until(sink, LEASE_WAIT_S, lambda: any(lease['ack'] for lease in sink.leases.values()))
-            poll_until(sink, args.seconds, lambda: False)
+            started = time.monotonic()
+            dark = hold(sink, args.seconds)
+            ended = time.monotonic()
+            usable = sink._lease(int(sink.clock() * 1e6)) is not None
             acks = [CLOCK_ACK3.unpack(row[1]) for row in relay.from_device if row[0] == CLOCK_ACK]
+            installed = [(row[2], CLOCK_ACK3.unpack(row[1])[3]) for row in relay.from_device
+                         if row[0] == CLOCK_ACK and CLOCK_ACK3.unpack(row[1])[5:7] == (1, 0)]
+            silence = longest_silence([at for at, _ in installed], started, ended)
+            renewed = len({sequence for at, sequence in installed if at >= started})
             check(sink.ready and sink.fault is None, f'Pi 가 HELLO_ACK 를 받아들임 (ready {sink.ready}, fault {sink.fault})')
             check(relay.count(relay.from_pi, CLOCK_PROBE) >= 2
                   and relay.count(relay.from_device, CLOCK_REPLY) >= 2, 'Pi 의 CLOCK_PROBE 에 장치가 CLOCK_REPLY 로 답함')
@@ -211,6 +252,11 @@ def main():
             check(bool(acks) and all(ack[5:7] == (1, 0) for ack in acks), f'장치가 INSTALLED 로 답함 ({len(acks)}개)')
             check(any(lease['ack'] for lease in sink.leases.values()), 'Pi 가 CLOCK_ACK 를 받아들여 lease 를 쓸 수 있게 됨')
             check(sink.rejected == 0, f'Pi 가 버린 장치 프레임 {sink.rejected}개')
+            check(silence <= MAX_SILENCE_S,
+                  f'첫 lease 뒤 {ended - started:.1f}초 동안 INSTALLED 응답이 {MAX_SILENCE_S}초 넘게 끊기지 않음 '
+                  f'(가장 긴 공백 {silence:.2f}초, 그동안 새 lease {renewed}개)')
+            check(dark == 0, f'그동안 Pi 에 쓸 수 있는 lease 가 끊기지 않음 (없던 가장 긴 시간 {dark:.2f}초)')
+            check(usable, '끝날 때 Pi 에 쓸 수 있는 lease 가 있음')
             print('      ' + transcript(relay))
         finally:
             sink.close()
