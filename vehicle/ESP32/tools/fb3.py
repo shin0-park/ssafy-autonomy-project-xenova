@@ -152,6 +152,9 @@ class SerialPort:
         self._serial = serial.Serial()
         self._serial.port = port
         self._serial.baudrate = baudrate
+        # 읽기 timeout 은 열기 전에 한 번만 정한다. pyserial 은 열린 포트의 timeout 을 바꿀 때마다 포트 설정을
+        # 다시 넣는데, 프레임이 오가는 도중에 그러면 프레임이 사라진다
+        self._serial.timeout = 0.01
         # 포트를 열 때 DTR·RTS 가 켜지면 DevKitC 는 리셋되거나 다운로드 모드로 들어간다
         self._serial.dtr = False
         self._serial.rts = False
@@ -159,15 +162,21 @@ class SerialPort:
         # 그래도 리셋됐다면 부팅이 끝날 때까지 기다리고 부팅 문구를 버린다
         time.sleep(boot_wait)
         self._serial.reset_input_buffer()
+        # 앞서 보내던 쪽이 프레임 중간에 끊겼다면 장치에 그 조각이 남아 있다. 구분자로 끊는다
+        self.write(b'\0')
 
     def write(self, data):
+        # flush 는 부르지 않는다. Windows 의 pyserial 은 보낼 것이 남아 있으면 50 ms 씩 쉬어서 응답을 그만큼 늦게 읽는다
         self._serial.write(data)
-        self._serial.flush()
 
     def read(self, timeout):
-        self._serial.timeout = timeout
-        data = self._serial.read(1)
-        return data + self._serial.read(self._serial.in_waiting) if data else data
+        deadline = time.monotonic() + timeout
+        while True:
+            data = self._serial.read(1)
+            if data:
+                return data + self._serial.read(self._serial.in_waiting)
+            if time.monotonic() >= deadline:
+                return b''
 
     def close(self):
         self._serial.close()
