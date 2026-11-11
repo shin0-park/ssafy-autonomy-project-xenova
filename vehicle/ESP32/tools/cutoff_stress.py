@@ -1,13 +1,19 @@
 """cutoff alarm 을 '지금'에 바짝 붙인 기한으로 되풀이해 걸어 본다.
 
-CLOCK_INSTALL 의 cutoff 를 장치가 그 프레임을 처리하는 순간의 앞뒤 1 ms 안에 오게 잡는다. 답은 둘 가운데 하나여야 한다.
+네 가지 시나리오를 목표 횟수만큼 검증한다. 검증 한 번은 건 기한이 모두 타이머에 걸렸고(INSTALLED),
+기한 뒤 재전송에 REJECTED CLOCK_EXPIRED 가 온 것까지 본 것이다.
 
-  - INSTALLED: 그때 device_now 는 cutoff 전이고, 기한 뒤 재전송에는 REJECTED CLOCK_EXPIRED 가 온다
-  - REJECTED CLOCK_EXPIRED: 그때 device_now 는 이미 cutoff 를 지났다
+  기한 하나        cutoff 를 장치가 그 프레임을 처리하는 순간의 앞뒤 1 ms 안에 둔다
+  먼 기한 먼저     150 ms 뒤 기한을 먼저 걸고, 위와 같은 기한을 하나 더 건다
+  차례로           45 ms 뒤 기한과 90 ms 뒤 기한을 차례로 건다
+  수십 us 차이로   45 ms 뒤 기한과 그보다 0 에서 79 us 늦은 기한을 건다
 
-DEVICE_FAULT 가 나오면 기한에 alarm 이 울리지 않은 것이다. 다섯 번에 세 번은 기한 두 개를 함께 건다.
-먼 기한을 먼저 걸거나, 차례로 걸거나, 수십 us 차이로 걸어서, 앞 기한이 끝난 뒤에도 뒤 기한이 살아 있다가
-제때 만료되는지 본다.
+기한 둘을 건 시나리오는 둘 다 타이머에 걸려야 하고, 앞 기한이 끝난 뒤에 뒤 기한이 아직 살아 있는 것과
+제때 만료되는 것을 모두 봐야 한다 (수십 us 차이인 둘은 사이에 볼 틈이 없어 둘 다 제때 만료되는 것만 본다).
+처리 순간에 붙인 기한이 이미 지나 있어서 그 자리에서 REJECTED CLOCK_EXPIRED 가 온 것은 타이머에 걸린 적이
+없으므로 따로 세고 검증 횟수에 넣지 않는다. DEVICE_FAULT 가 나오면 기한에 alarm 이 울리지 않은 것이다.
+
+정한 시도 안에 목표를 채우지 못하거나 답이 잇달아 오지 않으면 통과가 아니라 미완료로 끝난다.
 
   실보드:            python cutoff_stress.py --port COM8 [--trials 1000]
   호스트 시뮬레이터: python cutoff_stress.py --sim <빌드 폴더>/sim_link
@@ -28,12 +34,18 @@ INSTALLED, REJECTED, CLOCK_EXPIRED, TIMESTAMP_ORDER = 1, 3, 7, 17
 NEAR_US = (-700, 1100)  # 처리 순간에 붙이는 기한을 그 순간 기준으로 어디에 둘지
 SETTLE_US = 3000        # 기한이 지났다고 볼 여유. 펌웨어가 alarm 을 놓쳤다고 보는 1 ms 보다 길다
 ONE, FAR_FIRST, IN_TURN, TWINS = '기한 하나', '먼 기한 먼저', '차례로', '수십 us 차이로'
-KINDS = (ONE, ONE, FAR_FIRST, IN_TURN, TWINS)
+ORDER = (ONE, ONE, FAR_FIRST, IN_TURN, TWINS)  # 도는 순서. 목표 횟수도 이 비율로 나눈다
+ATTEMPTS_PER_GOAL = 3   # 목표 한 번마다 허용하는 시도 수. 처리 순간에 붙인 기한은 절반쯤이 이미 지나 있다
+SILENT_LIMIT = 10       # 잇달아 이만큼 답을 받지 못하면 그만둔다
 Lease = collections.namedtuple('Lease', 'sequence wire cutoff ack')
 
 
 class Failed(Exception):
     """장치의 답이 기대와 다르다."""
+
+
+class Lost(Exception):
+    """답을 받지 못해 이번 시도로는 판정할 수 없다."""
 
 
 class Link:
@@ -112,13 +124,59 @@ class Link:
         return lease._replace(ack=self.ask(lease))
 
     def settle(self, lease):
-        """기한이 지난 뒤 다시 보내 마지막 답을 받는다. 아직 기한 전이라 같은 INSTALLED 가 오면 더 기다린다."""
+        """기한이 지난 뒤 다시 보내 마지막 답을 받는다. 아직 기한 전이라 같은 INSTALLED 가 오면 더 기다린다.
+        끝까지 INSTALLED 면 그 답을, 답이 한 번도 오지 않았으면 None 을 돌려준다."""
+        last = None
         for _ in range(8):
             time.sleep(max(0, lease.cutoff + SETTLE_US - self.after(0)) / 1e6)
             ack = self.ask(lease)
-            if ack is not None and not (ack[5] == INSTALLED and ack[7] < lease.cutoff):
-                return ack
-        return None
+            if ack is not None:
+                last = ack
+                if not (ack[5] == INSTALLED and ack[7] < lease.cutoff):
+                    break
+        return last
+
+    def calibrate(self):
+        """장치까지 걸리는 시간을 잰다. 넉넉한 기한으로 몇 번 설치하고 alarm 으로 끝나게 둔다. 재지 못하면 False"""
+        for _ in range(20):
+            if len(self.lags) >= 5:
+                time.sleep(0.4)
+                return True
+            measured = self.probe()
+            if measured is not None:
+                self.install(measured, self.after(300000))
+        return False
+
+
+class Outcome:
+    """run 의 결과."""
+
+    def __init__(self, goal):
+        self.goal = goal                       # 시나리오별 목표 검증 횟수
+        self.verified = collections.Counter()  # 시나리오별로 검증을 끝낸 횟수
+        self.attempts = 0
+        self.rejected = 0    # 처리 순간에 붙인 기한이 이미 지나 그 자리에서 거절된 횟수. 타이머에 걸리지 않았다
+        self.early = 0       # 그런 기한이 probe 응답보다도 앞서 TIMESTAMP_ORDER 로 거절된 횟수
+        self.margins = []    # INSTALLED 로 답한 CLOCK_ACK 를 만들 때 cutoff 까지 남아 있던 시간
+        self.overdue = []    # 그 자리에서 거절한 CLOCK_ACK 를 만들 때 cutoff 를 지나 있던 시간
+        self.problems = []   # 장치의 답이 기대와 달랐던 것
+        self.stopped = None  # 목표를 채우기 전에 그만둔 까닭
+
+    def complete(self):
+        return all(self.verified[kind] >= count for kind, count in self.goal.items())
+
+    def verdict(self):
+        """(끝줄에 쓸 말, 종료 코드). 목표를 다 채우고 문제가 없을 때만 통과다"""
+        if self.problems:
+            return '실패', 1
+        if self.stopped is not None or not self.complete():
+            return '미완료', 2
+        return '통과', 0
+
+
+def goals(trials):
+    """시험 횟수를 시나리오별 목표 검증 횟수로 나눈다."""
+    return {kind: -(-trials * ORDER.count(kind) // len(ORDER)) for kind in dict.fromkeys(ORDER)}
 
 
 def describe(ack):
@@ -126,120 +184,171 @@ def describe(ack):
 
 
 def run(link, trials):
-    """(결과별 횟수, INSTALLED 때 남은 시간들, 그 자리 만료 때 지난 시간들, 문제 목록)"""
-    count = collections.Counter()
-    margins, overdue = [], []
+    """시나리오마다 목표 횟수만큼 검증을 끝낼 때까지 돌리고 Outcome 을 돌려준다."""
+    outcome = Outcome(goals(trials))
+    budget = ATTEMPTS_PER_GOAL * sum(outcome.goal.values()) + SILENT_LIMIT
+
+    def answered(lease):
+        """설치에 온 첫 CLOCK_ACK. 보낸 cutoff 를 그대로 돌려줘야 한다"""
+        if lease.ack is None:
+            raise Lost
+        if lease.ack[8] != lease.cutoff:
+            raise Failed(f'보낸 cutoff {lease.cutoff} 대신 {lease.ack[8]} 를 돌려줌')
+        return lease.ack
 
     def at_the_edge(lease, d3):
-        """처리 순간에 붙인 기한의 답을 센다. 기한 뒤에 만료를 확인할 것이면 True"""
-        ack = lease.ack
-        if ack is None:
-            return True  # 답을 못 받았어도 기한 뒤 재전송에는 CLOCK_EXPIRED 가 와야 한다
+        """처리 순간에 붙인 기한. 타이머에 걸렸으면 True, 이미 지나 그 자리에서 거절됐으면 False,
+        probe 응답보다도 앞서서 거절됐으면 None (주고받는 시간이 거의 없는 시뮬레이터에서만 나온다)"""
+        ack = answered(lease)
         if ack[5:7] == (INSTALLED, 0):
             if ack[7] >= lease.cutoff:
                 raise Failed(f'INSTALLED 인데 device_now 가 cutoff 를 {ack[7] - lease.cutoff} us 지남')
-            count['INSTALLED'] += 1
-            margins.append(lease.cutoff - ack[7])
+            outcome.margins.append(lease.cutoff - ack[7])
             return True
         if ack[5:7] == (REJECTED, CLOCK_EXPIRED):
             if ack[7] < lease.cutoff:
                 raise Failed(f'cutoff 까지 {lease.cutoff - ack[7]} us 남았는데 CLOCK_EXPIRED')
-            count['그 자리에서 CLOCK_EXPIRED'] += 1
-            overdue.append(ack[7] - lease.cutoff)
-            return True
+            outcome.rejected += 1
+            outcome.overdue.append(ack[7] - lease.cutoff)
+            return False
         if ack[5:7] == (REJECTED, TIMESTAMP_ORDER) and lease.cutoff <= d3:
-            return False  # probe 응답보다 앞선 기한. 주고받는 시간이 거의 없는 시뮬레이터에서만 나온다
+            outcome.early += 1
+            return None
         raise Failed(describe(ack))
 
-    def installed(lease):
-        """여유를 두고 건 기한이 설치됐는가. 답을 못 받았거나 PC 가 늦어 이미 지난 기한이었으면 False"""
-        ack = lease.ack
-        if ack is not None and ack[5:7] == (INSTALLED, 0):
+    def on_timer(lease):
+        """여유를 두고 건 기한이 타이머에 걸렸는가. PC 가 늦어 이미 지난 기한이 됐으면 False"""
+        ack = answered(lease)
+        if ack[5:7] == (INSTALLED, 0):
+            if ack[7] >= lease.cutoff:
+                raise Failed(f'INSTALLED 인데 device_now 가 cutoff 를 {ack[7] - lease.cutoff} us 지남')
             return True
-        if ack is None or (ack[5:7] == (REJECTED, CLOCK_EXPIRED) and ack[7] >= lease.cutoff):
+        if ack[5:7] == (REJECTED, CLOCK_EXPIRED) and ack[7] >= lease.cutoff:
             return False
         raise Failed(f'여유 있는 기한 설치에 {describe(ack)}')
 
-    def expect_alive(lease):
-        """기한까지 여유가 있을 때만 본다. 살아 있으면 처음과 같은 CLOCK_ACK 가 온다"""
+    def alive(lease):
+        """앞 기한이 끝난 지금도 살아 있는 것을 봤으면 True. 살아 있으면 처음과 같은 CLOCK_ACK 가 온다.
+        기한이 코앞이거나 답을 받지 못해 보지 못했으면 False"""
         if link.after(0) > lease.cutoff - 2 * SETTLE_US:
-            return
+            return False
         ack = link.ask(lease)
-        if ack is not None and ack != lease.ack and ack[7] < lease.cutoff:
+        if ack is None:
+            return False
+        if ack == lease.ack:
+            return True
+        if ack[7] < lease.cutoff:
             raise Failed(f'cutoff 까지 {lease.cutoff - ack[7]} us 남았는데 {describe(ack)}')
+        return False
 
     def expect_expired(lease):
         ack = link.settle(lease)
-        if ack is None or ack[5:7] != (REJECTED, CLOCK_EXPIRED):
+        if ack is None:
+            raise Lost
+        if ack[5:7] != (REJECTED, CLOCK_EXPIRED):
             raise Failed(f'기한 뒤 재전송에 {describe(ack)}')
+        if ack[7] < lease.cutoff:
+            raise Failed(f'cutoff 까지 {lease.cutoff - ack[7]} us 남았는데 CLOCK_EXPIRED')
 
-    # 장치까지 걸리는 시간을 먼저 잰다. 넉넉한 기한으로 설치해 두고 alarm 으로 끝나게 둔다
-    for _ in range(20):
-        if len(link.lags) >= 5:
-            break
-        measured = link.probe()
-        if measured is not None:
-            link.install(measured, link.after(300000))
-    else:
-        return count, margins, overdue, ['준비 단계에서 CLOCK_INSTALL 에 답을 받지 못함']
-    time.sleep(0.4)
-
-    for trial in range(trials):
+    def attempt(kind):
+        """시나리오를 한 번 해 본다. 건 기한이 모두 타이머에 걸렸다가 제때 만료된 것까지 봤으면 True"""
         measured = link.probe()
         if measured is None:
-            continue
-        kind = KINDS[trial % len(KINDS)]
+            raise Lost
+        if kind in (ONE, FAR_FIRST):
+            later = link.install(measured, link.after(150000)) if kind == FAR_FIRST else None
+            sooner = link.install(measured, link.after(random.uniform(*NEAR_US)))
+            held = at_the_edge(sooner, measured[3])
+            if held is not None:
+                expect_expired(sooner)
+        else:
+            sooner = link.install(measured, link.after(45000))
+            later = link.install(measured, link.after(90000) if kind == IN_TURN
+                                 else sooner.cutoff + random.randrange(80))
+            held = on_timer(sooner)
+            if held:
+                expect_expired(sooner)
+        if later is None:
+            return bool(held)
+        if not on_timer(later):
+            return False
+        # 수십 us 차이인 두 기한은 사이에 볼 틈이 없다. 나머지는 뒤 기한이 살아 있는 것까지 봐야 한 번이다
+        outlived = kind == TWINS or alive(later)
+        expect_expired(later)
+        return bool(held) and outlived
+
+    turn = silent = 0
+    while not outcome.complete():
+        if outcome.attempts >= budget:
+            outcome.stopped = f'{budget}번 시도 안에 목표를 채우지 못함'
+            break
+        if silent >= SILENT_LIMIT:
+            outcome.stopped = f'잇달아 {SILENT_LIMIT}번 답을 받지 못함'
+            break
+        while outcome.verified[ORDER[turn % len(ORDER)]] >= outcome.goal[ORDER[turn % len(ORDER)]]:
+            turn += 1
+        kind = ORDER[turn % len(ORDER)]
+        turn += 1
+        outcome.attempts += 1
         try:
-            second = None
-            if kind in (ONE, FAR_FIRST):
-                if kind == FAR_FIRST:
-                    second = link.install(measured, link.after(150000))
-                first = link.install(measured, link.after(random.uniform(*NEAR_US)))
-                watch_first = at_the_edge(first, measured[3])
-            else:
-                first = link.install(measured, link.after(45000))
-                second = link.install(measured, link.after(90000) if kind == IN_TURN
-                                      else first.cutoff + random.randrange(80))
-                watch_first = installed(first)
-            if watch_first:
-                expect_expired(first)
-            if second is not None and installed(second):
-                expect_alive(second)
-                expect_expired(second)
-                count[kind] += 1
+            if attempt(kind):
+                outcome.verified[kind] += 1
+            silent = 0
+        except Lost:
+            silent += 1
         except Failed as failure:
-            return count, margins, overdue, [f'{trial}번째 ({kind}): {failure}']
-    return count, margins, overdue, []
+            outcome.problems.append(f'{outcome.attempts}번째 시도 ({kind}): {failure}')
+            break
+    return outcome
+
+
+def report(outcome):
+    done = ', '.join(f'{kind} {outcome.verified[kind]}/{goal}' for kind, goal in outcome.goal.items())
+    print(f'타이머에 걸렸다가 제때 만료된 것까지 확인: {done} (시도 {outcome.attempts}번)')
+    print(f'이미 지난 기한이라 그 자리에서 거절: {outcome.rejected}번. 타이머에 걸리지 않았으므로 위 횟수에 넣지 않는다')
+    if outcome.early:
+        print(f'probe 응답보다 앞선 기한이라 거절: {outcome.early}번')
+    for name, values in (('INSTALLED 로 답할 때 cutoff 까지 남아 있던 시간', outcome.margins),
+                         ('그 자리에서 거절할 때 cutoff 를 지나 있던 시간', outcome.overdue)):
+        if values:
+            near = ', '.join(f'{limit} us 미만 {sum(value < limit for value in values)}' for limit in (20, 50, 200))
+            print(f'  {name}: 최소 {min(values)} us, {near}')
+    if outcome.margins or outcome.overdue:
+        print('  (장치가 CLOCK_ACK 를 만든 시각으로 잰 것이다. alarm 인터럽트의 지연을 잰 값이 아니다)')
+    for text in outcome.problems:
+        print('FAIL  ' + text)
+    if outcome.stopped is not None:
+        print('그만둠: ' + outcome.stopped)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     add_device_arguments(parser)
-    parser.add_argument('--trials', type=int, default=1000)
+    parser.add_argument('--trials', type=int, default=1000, help='검증할 횟수. 시나리오에 2:1:1:1 로 나눈다 (기본 1000)')
     parser.add_argument('--seed', type=int, default=441)
     args = parser.parse_args()
+    if args.trials < 1:
+        parser.error('--trials 는 1 이상이어야 한다')
     sys.stdout.reconfigure(errors='backslashreplace')
     random.seed(args.seed)
     device = open_device(args)
     peer = Peer(device)
     try:
         link = Link(peer)
-        count, margins, overdue, problems = run(link, args.trials)
+        if link.calibrate():
+            outcome = run(link, args.trials)
+        else:
+            outcome = Outcome(goals(args.trials))
+            outcome.stopped = '준비 단계에서 CLOCK_INSTALL 에 답을 받지 못함'
     finally:
         device.close()
 
-    print(f"처리 순간에 붙인 기한: INSTALLED {count['INSTALLED']}, 그 자리에서 CLOCK_EXPIRED {count['그 자리에서 CLOCK_EXPIRED']}")
-    for name, values in (('INSTALLED 때 cutoff 까지 남은 시간', margins), ('그 자리 만료 때 cutoff 를 지난 시간', overdue)):
-        if values:
-            near = ', '.join(f'{limit} us 미만 {sum(value < limit for value in values)}' for limit in (20, 50, 200))
-            print(f'  {name}: 최소 {min(values)} us, {near}')
-    print('기한 둘을 함께 건 시험: ' + ', '.join(f'{kind} {count[kind]}' for kind in (FAR_FIRST, IN_TURN, TWINS)))
+    report(outcome)
     lost = ', '.join(f'{name} {times}' for name, times in link.lost.items()) or '없음'
     print(f'답을 받지 못한 프레임: {lost}. 깨진 프레임 {peer.invalid}개')
-    for text in problems:
-        print('FAIL  ' + text)
-    print('cutoff_stress: ' + ('실패' if problems else '통과'))
-    return 1 if problems else 0
+    word, code = outcome.verdict()
+    print('cutoff_stress: ' + word)
+    return code
 
 
 if __name__ == '__main__':
