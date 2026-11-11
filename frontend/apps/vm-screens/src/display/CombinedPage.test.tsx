@@ -318,7 +318,7 @@ describe('운전자 화면 공통', () => {
     expect(panel).toHaveTextContent('DRIVE MODE');
     expect(panel).toHaveTextContent('MUSIC');
     expect(within(panel).getByTestId('drive-mode')).toHaveTextContent('자율 주행');
-    expect(within(panel).getByTestId('link')).toHaveTextContent('표시 연결됨');
+    expect(within(panel).getByTestId('link')).toHaveTextContent('연결됨');
     const card = within(panel).getByTestId('display-audio');
     expect(within(card).getByTestId('music-title')).toHaveTextContent('Interaction Theme');
     expect(within(card).getByTestId('music-artist')).toHaveTextContent('Xenova');
@@ -330,7 +330,7 @@ describe('운전자 화면 공통', () => {
   it('시각·배터리·연결 상태를 한 번씩만 보인다 (상단 바 없음)', () => {
     show(driving());
     expect(screen.getAllByTestId('clock')).toHaveLength(1);
-    expect(screen.getAllByText('표시 연결됨')).toHaveLength(1);
+    expect(screen.getAllByText('연결됨')).toHaveLength(1);
     expect(screen.getAllByText('80%')).toHaveLength(1);
     expect(screen.getByTestId('combined').querySelector(':scope > header')).toBeNull();
   });
@@ -348,7 +348,7 @@ describe('운전자 화면 공통', () => {
     const { rerender } = show(driving());
     next(driving(), rerender, false);
     expect(screen.getByRole('alert')).toHaveTextContent('현재 값은 미확인');
-    expect(screen.getByTestId('link')).toHaveTextContent('표시 연결 끊김');
+    expect(screen.getByTestId('link')).toHaveTextContent('연결 끊김');
     expect(screen.getByTestId('speed-value')).toHaveTextContent('—');
     expect(screen.getByTestId('speed-max')).toHaveTextContent('MAX —');
     expect(screen.getByTestId('battery-value')).toHaveTextContent('—');

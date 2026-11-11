@@ -29,7 +29,7 @@ import styles from './driver.module.css';
 
 /**
  * 운전자용 차량 화면 (S15P31E110-452). 휴대폰 가로(780×360)가 기준이고 HDMI(16:9)는 같은 배치를 확대한다.
- * 3열 패널: 주행 상태·음악 | 시각·위에서 본 차량·배터리·조향 | 속도 게이지·속도 추이·주행 모드. VM 정보는 보이지 않는다.
+ * 3열 패널: 속도 게이지·속도 추이·주행 모드 | 시각·위에서 본 차량·배터리·조향 | 주행 상태·음악. VM 정보는 보이지 않는다.
  * 항상 어두운 테마 (Xenova 브랜드 토큰 data-theme="xenova"). 색은 주행 모드가 정한다 (data-tone → --tone, driver.module.css):
  * 자율 = 자율 앱 색, 수동 = 수동 앱 색, 준비 중·재개 대기 = 주의, 안전 정지 = 위험 + 경고 아이콘, 미확인 = 흐린 회색.
  * 값은 /api/v1/display/presentation 하나에서 온다. 신선하지 않거나 없는 값은 "—"/수신 대기/미확인으로 둔다.
@@ -168,8 +168,8 @@ export function CombinedPage() {
     <main className={styles.screen} data-theme="xenova" data-testid="combined" data-connected={connected}>
       <h1 className={styles.srOnly}>차량 화면</h1>
 
-      {/* 왼쪽: 주행 상태 · 음악 */}
-      <section className={styles.panel} aria-label="주행 상태와 음악">
+      {/* 오른쪽: 주행 상태 · 음악 */}
+      <section className={styles.panel} data-panel="status" aria-label="주행 상태와 음악">
         <header className={styles.panelHead}>
           <h2 className={styles.panelTitle}>
             <CarIcon className={styles.titleIcon} />
@@ -183,7 +183,7 @@ export function CombinedPage() {
           </ModeChip>
           <span className={styles.link} data-connected={connected} data-testid="link">
             <LinkIcon className={styles.inlineIcon} />
-            {connected ? '표시 연결됨' : '표시 연결 끊김'}
+            {connected ? '연결됨' : '연결 끊김'}
           </span>
           {!connected && (
             <p role="alert" className={styles.alert}>
@@ -201,7 +201,7 @@ export function CombinedPage() {
       </section>
 
       {/* 가운데: 시각 · 위에서 본 차량 · 배터리 · 조향 */}
-      <section className={styles.panel} aria-label="차량">
+      <section className={styles.panel} data-panel="vehicle" aria-label="차량">
         <header className={styles.panelHead} data-align="center">
           <span className={styles.clockPill}>
             <time data-testid="clock" dateTime={now.toISOString()}>
@@ -242,8 +242,8 @@ export function CombinedPage() {
         </div>
       </section>
 
-      {/* 오른쪽: 속도 게이지 · 속도 추이 · 주행 모드 */}
-      <section className={styles.panel} aria-label="속도">
+      {/* 왼쪽: 속도 게이지 · 속도 추이 · 주행 모드 */}
+      <section className={styles.panel} data-panel="speed" aria-label="속도">
         <header className={styles.panelHead}>
           <h2 className={styles.panelTitle}>
             <SpeedIcon className={styles.titleIcon} />
