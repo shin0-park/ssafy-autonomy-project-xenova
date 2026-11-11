@@ -199,6 +199,7 @@ class Peer:
     def __init__(self, device):
         self.device = device
         self.invalid = 0
+        self.broken = []  # 풀지 못한 조각. 어떻게 깨졌는지 보려고 남긴다
         self._splitter = Splitter()
         self._frames = collections.deque()
 
@@ -222,4 +223,5 @@ class Peer:
                     self._frames.append(unpack(wire) + (at,))
                 except ValueError:
                     self.invalid += 1
+                    self.broken.append(wire)
         return self._frames.popleft()

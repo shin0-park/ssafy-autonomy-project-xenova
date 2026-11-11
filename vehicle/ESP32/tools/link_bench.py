@@ -194,7 +194,6 @@ def run(peer, lease_us, report):
     check(reply is not None and reply[0] == HELLO_ACK and ACK3.unpack(reply[1])[1:3] == (newcomer, device),
           '새 pi_session 의 HELLO 에 같은 device_boot_session 으로 답함')
     check(probe(5, wait=QUIET_S) is None, '앞 pi_session 의 CLOCK_PROBE 에는 답하지 않음')
-    check(peer.invalid == 0, f'깨진 프레임 {peer.invalid}개')
 
 
 def main():
@@ -205,10 +204,15 @@ def main():
     sys.stdout.reconfigure(errors='backslashreplace')  # 한글을 못 쓰는 콘솔에서도 멈추지 않게
     report = Report()
     device = open_device(args)
+    peer = Peer(device)
     try:
-        run(Peer(device), args.lease_ms * 1000, report)
+        run(peer, args.lease_ms * 1000, report)
     finally:
         device.close()
+    # 응답이 깨져 오면 그 응답을 기다리던 검사에서 멈춘다. 그때도 깨진 조각을 보여 준다
+    report.check(peer.invalid == 0, f'깨진 프레임 {peer.invalid}개')
+    for wire in peer.broken[:3]:
+        report.note(f'{len(wire)} B: {wire.hex()}')
     print(f'link_bench: {report.checks} checks, {report.failed} failed')
     return 1 if report.failed else 0
 

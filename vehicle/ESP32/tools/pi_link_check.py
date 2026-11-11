@@ -39,6 +39,7 @@ class Relay:
         self.supplement = supplement
         self.from_pi = []      # (종류, payload)
         self.from_device = []  # 장치가 보낸 그대로
+        self.broken = 0        # 장치 쪽에서 깨져 와서 Pi 로 넘기지 않은 조각
         self._listener = socket.create_server(('127.0.0.1', 0))
         self.port = self._listener.getsockname()[1]
         self._pi = None
@@ -72,6 +73,7 @@ class Relay:
                 try:
                     kind, payload = unpack(wire)
                 except ValueError:
+                    self.broken += 1
                     continue
                 self.from_device.append((kind, payload))
                 if kind == HELLO_ACK and self.supplement and len(payload) == ACK3.size:
@@ -122,7 +124,7 @@ def describe_device(device):
     peer.send(HELLO, HELLO3.pack(3, uuid4().bytes, bytes(32)))
     frame = peer.receive(2.0)
     if frame is None or frame[0] != HELLO_ACK or len(frame[1]) != ACK3.size:
-        sys.exit('장치가 HELLO 에 HELLO_ACK 로 답하지 않는다')
+        sys.exit(f'장치가 HELLO 에 HELLO_ACK 로 답하지 않는다 (깨진 프레임 {peer.invalid}개)')
     _, _, _, capabilities, config, firmware, encoder_bits = ACK3.unpack(frame[1])
     return capabilities, config.hex(), firmware.hex(), encoder_bits
 
@@ -151,8 +153,9 @@ def poll_until(sink, seconds, done):
 
 def transcript(relay):
     kinds = sorted({row[0] for row in relay.from_pi} | {row[0] for row in relay.from_device})
-    return ', '.join(f'{NAMES.get(kind, hex(kind))} Pi→{relay.count(relay.from_pi, kind)} '
+    text = ', '.join(f'{NAMES.get(kind, hex(kind))} Pi→{relay.count(relay.from_pi, kind)} '
                      f'장치→{relay.count(relay.from_device, kind)}' for kind in kinds)
+    return text + (f', 깨져 와서 Pi 로 넘기지 않은 장치 조각 {relay.broken}' if relay.broken else '')
 
 
 def main():
