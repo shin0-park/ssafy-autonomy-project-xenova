@@ -1,10 +1,12 @@
 Interaction display audio asset
 
-The repository includes an original, loopable demo track at:
-  public/audio/interaction-theme.mp3
+The demo track moved to:
+  src/display/audio/interaction-theme.mp3
 
-Replace this file with the approved deployment audio before production use if needed.
+It is imported by src/display/music.ts, so the build emits it as
+/assets/interaction-theme-<hash>.mp3 (the phone relay and the VM3 display app only serve /assets/).
+Change the file, title and artist in src/display/music.ts. Keep the file under 2 MB.
 
-The default public URL is /audio/interaction-theme.mp3.
-Set VITE_DISPLAY_AUDIO_SRC at build time to use another public URL.
-Set VITE_DISPLAY_AUDIO_AUTOPLAY=1 only when the dom0 Chromium policy permits autoplay.
+Set VITE_DISPLAY_AUDIO_SRC at build time to use another URL.
+Set VITE_DISPLAY_AUDIO_AUTOPLAY=1 only when the browser policy permits autoplay.
+Without it the first playback starts from the play button (the HDMI kiosk has no input, so it stays silent).
