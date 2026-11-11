@@ -109,4 +109,20 @@ WSL2 Ubuntu 준비 호스트에서 1.0.7과 같은 공식 Debian 입력(`sources
 - frontend bytes: `931835`
 - `assets/interaction-theme-BL9Fpv_x.mp3`: 289226 bytes, SHA-256 `a5acc1edfd36502a024116fdff8b5b5877763563fb9c29ce172aa31dc662199c`(1.0.7과 같은 음원)
 
-`verify-xenova-template.py`를 통과했다(`xenova_layout`, `shared_guest_identity_absent` true). root.raw 안에서 `/opt/xenova/display-web/assets/interaction-theme-BL9Fpv_x.mp3`, mp3를 허용하는 `guest_app.py`, `xenova-guest-display.target` enable 링크를 확인했다. 번들은 키트 스크립트로 다시 풀어 `template.json`과 root.raw 해시가 위 값과 같음을 확인했다. 보드 catalog 게시, VM 부팅, HDMI 재생 검증은 아직 수행하지 않았다(`guest_boot_tested`, `ssh_listener_tested` false).
+`verify-xenova-template.py`를 통과했다(`xenova_layout`, `shared_guest_identity_absent` true). root.raw 안에서 `/opt/xenova/display-web/assets/interaction-theme-BL9Fpv_x.mp3`, mp3를 허용하는 `guest_app.py`, `xenova-guest-display.target` enable 링크를 확인했다. 번들은 키트 스크립트로 다시 풀어 `template.json`과 root.raw 해시가 위 값과 같음을 확인했다. 빌드 시점의 `guest_boot_tested`, `ssh_listener_tested`는 false다. 보드 게시·VM 부팅·HDMI 재생은 7.1에서 확인했다.
+
+### 7.1 보드 검증 (2026-11-11)
+
+board `100.108.226.65`에서 1.0.8을 게시하고 새 Interaction VM으로 HDMI 재생까지 확인했다.
+
+- 게시: board-kit-1.0.8(번들 SHA-256 `97888631…`)을 `SHA256SUMS`로 확인하고, `extract-template.py`로 `/srv/xenova/templates/.incoming-debian-13-20261015-1.0.8`에 푼 뒤 `templates/debian-13-20261015-1.0.8`(0555)로 옮겼다. `publish-xenova-template-catalog.py --execute`가 전체 해시를 검증하고 `published: true`, `replayed: false`를 반환했다. `xenova-vm templates`에 debian 1.0.5~1.0.8, ubuntu 1.0.5, zephyr-drive-lattice-lab 1.0.8이 보인다. 보드의 키트는 삭제했다.
+- 기존 1.0.7 VM `983e1063-7278-4889-ad09-577666ac4a74`: `stop` 뒤 `retire --execute`로 `RETIRED`(자산 보관, 삭제 아님). Debian Interaction VM이 하나여야 화면 동기화가 대상을 정한다.
+- 새 VM: `xenova-vm create`로 `43b66ffc-9a3b-4ffd-b340-e4777dbc3323`, 이름 `Debian Interaction VM ver.1.0.8`, 1 vCPU / 512 MiB(카탈로그 기본값), IPv4 `192.168.77.8`. 보드의 `create`는 등록만 하므로 `xenova-vm start`로 켰다(`desired_state: running`, `xen_state: blocked`=실행 중 유휴).
+- dom0에서 `GET http://192.168.77.8:8086/display/combined` → `200`, `GET /assets/interaction-theme-BL9Fpv_x.mp3` → `200`, `Content-Type: audio/mpeg`, `Content-Length: 289226`. 1.0.7의 404가 해결됐다.
+- 등록 직후 화면 동기화가 `display-bindings.json` interaction 항목을 `43b66ffc…`(debian)으로, `display-mobile.json`의 `ui_origin`을 `http://192.168.77.8:8086`으로 갱신했다. 1.0.7 때 비어 있던 `ui_origin`도 이번에는 채워졌다.
+- HDMI 화면 표시와 재생 버튼으로 음원 재생을 사용자가 육안·청각으로 확인했다.
+
+남은 것:
+- 이 보드의 HDMI는 board-kms 프로파일(`xenova-display-graphics`·`xenova-display-kiosk`)이 띄우며, 키오스크 주소는 dom0 feed(`127.0.0.1:8082`)다. `/etc/xenova/display-runtime.json`이 없어 Plan A `xenova-display-hdmi.service`는 조건 미충족으로 꺼져 있다. 키오스크가 VM `ui_origin`을 여는 Plan A 전환과 dom0 `/usr/share/xenova/display/web` 빌드 일치(11-11 09:36에 다른 빌드로 교체된 이력)는 별도로 정리한다.
+- 보드에서 직접 만든 VM이라 웹(Spring)에는 등록 동기화로 반영되며 `role`은 비어 있다. 웹 생성 흐름(백엔드 `1.0.8` 설정) 확인은 서버 배포 뒤에 한다.
+- VM 재부팅 뒤 자동 복귀와 장시간 재생은 시험하지 않았다.
