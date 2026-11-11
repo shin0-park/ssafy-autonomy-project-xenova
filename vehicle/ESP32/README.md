@@ -109,7 +109,7 @@ CLOCK_INSTALL 을 거절할 때(status 3)의 reason 이다. session 이 다르�
 설치한 lease 가 살아 있는 동안 엔코더 표본을 SENSOR(`0x0f15`)로 보낸다. Pi 는 이 표본으로 주행 거리와 속도를 만들고, STOP 을 적용했다는 보고가 가리키는 표본을 이 흐름에서 찾아 정지를 확인한다.
 
 - **보내는 때**: 현재 session 에 설치돼 있고 기한 전인 lease 가 있을 때만 보낸다. lease 가 모두 만료됐거나, 타이머가 고장으로 굳었거나, 새 `pi_session` 이 와서 lease 를 버렸으면 멈춘다. 새 lease 가 설치되면 20 ms 안에 다시 보낸다.
-- **가리키는 lease**: 살아 있는 lease 가운데 `clock_sequence` 가 가장 큰 것의 `clock_epoch`·`clock_sequence` 를 싣는다. Pi 는 가장 새 lease 둘만 들고 있어서, 장치가 아는 가장 새 lease 를 가리켜야 Pi 가 이미 버린 lease 에 걸리지 않는다. 표본 시각은 그 lease 의 cutoff 보다 앞이다.
+- **가리키는 lease**: 살아 있는 lease 가운데 `clock_sequence` 가 가장 큰 것의 `clock_epoch`·`clock_sequence` 를 싣는다. Pi 는 가장 새 lease 둘만 들고 있어서, 장치가 아는 가장 새 lease 를 가리켜야 Pi 가 이미 버린 lease 에 걸리지 않는다. 표본 시각은 그 lease 의 cutoff 보다 앞이다. 표본을 먼저 뜨고 나서 lease 를 순번이 큰 것부터 조회해 고르며, 마지막으로 조회한 lease 만 쓴다. 조회는 걸려 있는 기한을 모두 검사하므로, 그 사이에 타이머 고장이 드러나면 앞서 살아 있다고 본 lease 로도 보내지 않는다.
 - **표본**: CLOCK_REPLY 와 같은 방법으로 그때 새로 뜬다. `source_sample` 은 CLOCK_REPLY 와 SENSOR 가 함께 쓰는 순번 하나이고, 보낸 표본마다 1 씩 는다. 같은 표본을 다른 순번이나 시각으로 다시 보내지 않는다.
 - **주기**: 앞 SENSOR 의 표본을 뜬 시각에서 20 ms 뒤에 다음 표본을 뜬다(장치 시계). 메인 루프가 늦게 돌면 그만큼 늦게 뜨고, 밀린 표본을 몰아서 보내지 않는다.
 - **건너뛰는 경우**: 센서를 읽지 못했거나 표본이 계약 범위 밖이면 그 주기는 보내지 않고 순번도 쓰지 않는다. 한 주기 뒤에 다시 본다.
@@ -147,7 +147,7 @@ ASan 을 쓸 수 없는 환경(Windows 등)에서는 configure 에 `-DFB3_SANITI
 시험하는 것:
 
 - `esp32_feedback3`: 고정 vector 의 제품 프레임 20개(payload·raw·wire 바이트, 묶기·풀기, 한 바이트씩 넣은 스트림 분리, 필드 값), 손상 프레임 6개의 거절 이유와 그 뒤 회복, CRC 기준값, COBS 경계, payload 240 B 상한
-- `esp32_link`: 세션·시각 설치의 정상 응답과 위 거절 경우, 같은 바이트 재전송, 새 `pi_session`, lease 두 칸, 기한에 맞춘 만료, 타이머 고장. SENSOR 는 lease 가 있을 때만 나가는지, 주기와 표본 사이 간격, CLOCK_REPLY 와 이어지는 순번, 가리키는 lease, 만료·고장·새 session 에서 멈추는지, 쓸 수 없는 표본을 건너뛰는지 본다. 고정 vector 의 HELLO → CLOCK_PROBE → CLOCK_INSTALL 을 넣으면 vector 의 HELLO_ACK·CLOCK_REPLY·CLOCK_ACK 와 같은 바이트가 나오고, 이어서 vector 의 표본을 뜨게 하면 vector 의 SENSOR 네 개와 같은 바이트가 나오는지도 본다
+- `esp32_link`: 세션·시각 설치의 정상 응답과 위 거절 경우, 같은 바이트 재전송, 새 `pi_session`, lease 두 칸, 기한에 맞춘 만료, 타이머 고장. SENSOR 는 lease 가 있을 때만 나가는지, 주기와 표본 사이 간격, CLOCK_REPLY 와 이어지는 순번, 가리키는 lease, 만료·고장·새 session 에서 멈추는지, lease 를 고르는 사이에 드러난 타이머 고장으로도 멈추는지, 쓸 수 없는 표본을 건너뛰는지 본다. 고정 vector 의 HELLO → CLOCK_PROBE → CLOCK_INSTALL 을 넣으면 vector 의 HELLO_ACK·CLOCK_REPLY·CLOCK_ACK 와 같은 바이트가 나오고, 이어서 vector 의 표본을 뜨게 하면 vector 의 SENSOR 네 개와 같은 바이트가 나오는지도 본다
 - `esp32_quadrature`: 엔코더 해석이 조립 안내서 단계 K 의 bench 스케치와 같은지, 네 가지 A·B 상태 어디서 켜져도 첫 움직임의 방향이 맞는지
 - `esp32_link_bench`: 아래 `link_bench.py` 를 `sim_link` 에 돌린다. 실보드에서 쓰는 것과 같은 도구다
 - `esp32_tools`: 점검 도구의 판정을 가짜 장치로 본다. `cutoff_stress.py` 와 `pi_link_check.py` 는 답이 끊기거나, 타이머에 걸린 기한이 하나도 없거나, 초반 lease 뒤로 새 lease 가 없을 때 통과로 끝나지 않는지 본다. `link_bench.py` 는 SENSOR 가 없거나 도중에 끊기거나, 순번·간격·가리키는 lease 가 어긋난 흐름을 알아채는지 본다
@@ -214,7 +214,7 @@ Pi odometry 에는 조립 안내서에서 잰 차체 치수 언저리의 값(칸
 
 | 날짜 | 범위 | 결과 |
 |---|---|---|
-| 2026-11-11 | 호스트 시험(Windows, zig cc, UBSan) | `esp32_feedback3` 600 검사, `esp32_link` 1254 검사, `esp32_quadrature` 43 검사, `esp32_link_bench` 48 검사, `esp32_tools` 78 검사 통과 |
+| 2026-11-11 | 호스트 시험(Windows, zig cc, UBSan) | `esp32_feedback3` 600 검사, `esp32_link` 1392 검사, `esp32_quadrature` 43 검사, `esp32_link_bench` 48 검사, `esp32_tools` 78 검사 통과 |
 | 2026-11-11 | 스케치 컴파일(Arduino-ESP32 3.3.12, 경고 모두 켬) | 경고 없음. 빌드한 bin 의 0xb0 값이 ELF 의 SHA-256 과 같음 |
 | 2026-11-10 | Pi 거절 확인(`sim_link`, develop `25c79b21` 의 게이트웨이 코드) | 펌웨어 capability `0x0080` 그대로면 Pi 가 ready 가 되지 않고 handshake 시간 초과로 끝남. CLOCK_PROBE 는 나가지 않음 |
 | 2026-11-10 | Pi 부분 호환성 시험(같은 구성, 중계가 capability 에 `0x0177` 을 채움) | CLOCK_PROBE 4·CLOCK_REPLY 4·CLOCK_INSTALL 6·CLOCK_ACK 6(모두 INSTALLED), Pi 가 lease 를 받아들임. 종단 연결 완료가 아니다 |
@@ -235,6 +235,8 @@ Pi odometry 에는 조립 안내서에서 잰 차체 치수 언저리의 값(칸
 | 2026-11-11 | 실보드 `cutoff_stress.py --trials 1000`(SENSOR 가 나가는 중) | 통과. 기한 하나 400번, 먼 기한 먼저·차례로·수십 us 차이로 각 200번(시도 1413번). 답을 받지 못한 프레임과 DEVICE_FAULT 없음. 그 자리에서 거절된 413번은 넣지 않았다 |
 | 2026-11-11 | 실보드, 100 B 를 네 번 이어 쓰는 시험용 스케치 | 송신 버퍼가 없으면 두 번째부터 write 가 11 ms 씩 걸림. 1024 B 를 두면 0.1 ms 미만 |
 | 2026-11-11 | develop 의 Pi odometry 에 좌 +1·우 −1 인 표본(게이트웨이 코드만 따로 돌림) | `ODOM_ACKERMANN_INCONSISTENT` 로 거절하고, 누계가 그대로인 그 뒤 표본도 계속 거절함. 펌웨어가 아니라 Pi 쪽 동작이다. 멈춘 차의 바퀴가 실제로 그렇게 떨리는지는 확인하지 못했다 |
+
+위 실보드 기록 가운데 SENSOR 를 넣은 빌드의 것은 표본을 lease 보다 먼저 뜨도록 순서를 바꾸기 전 빌드로 잰 것이다. 바꾼 뒤의 빌드는 호스트 시험과 시뮬레이터로만 확인했고 실보드에는 아직 올리지 않았다.
 
 아직 확인하지 않은 것: 타이머 고장으로 굳는 경로(실보드에서는 일으키지 못해 호스트 시험만 있다), 모터로 빠르게 돌 때의 엔코더 누계, 바퀴가 도는 동안의 SENSOR 를 Pi 가 받는 것(실보드에서는 바퀴를 멈춘 채 봤고 도는 경우는 시뮬레이터로만 봤다), 켜진 직후 첫 움직임 한 칸의 방향(손으로 굴려서는 가릴 수 없어 호스트 시험만 있다), Pi(Linux)의 USB 시리얼, Linux gcc 와 ASan(Jenkins 에서 돈다).
 
