@@ -413,12 +413,18 @@ class SteerDevice:
     """steer_check 가 말을 거는 장치의 대역. Peer 자리에 들어간다.
 
     drive    DRIVE 에 돌려줄 (status, reason). None 이면 답이 없다
-    sensor   lease 를 설치할 때마다 SENSOR 를 하나 보낸다
+    sensors  보내는 SENSOR 수의 한도. lease 를 설치할 때와 DRIVE 를 받을 때 하나씩 보낸다. None 이면 한도가 없다
+    after    DRIVE 에 답한 뒤 조용할 때 이어서 보내는 SENSOR 수
     creep    DRIVE 를 받을 때마다 엔코더 누계가 이만큼 늘어난다 (바퀴가 돈 경우)
+    wobble   DRIVE 를 받으면 누계가 한 칸 늘었다가 제자리로 돌아온다
+    drift    DRIVE 에 답한 뒤 이어서 보내는 SENSOR 에서만 누계가 한 칸 늘어 있다
     """
 
-    def __init__(self, drive=(2, 0), sensor=True, creep=0):
-        self.drive, self.sensor, self.creep = drive, sensor, creep
+    def __init__(self, drive=(2, 0), sensors=None, after=2, creep=0, wobble=False, drift=False):
+        self.drive, self.sensors, self.after, self.creep, self.wobble = drive, sensors, after, creep, wobble
+        self.drift = drift
+        self.pending = 0  # 조용할 때 이어서 보낼 SENSOR 수
+        self.pi = None
         self.frames = []
         self.steered = []  # 받은 DRIVE 의 (속도, 조향)
         self.invalid = 0
@@ -441,16 +447,19 @@ class SteerDevice:
             pi, device, self.epoch, self.lease, probe = INSTALL3.unpack(payload)[:5]
             cutoff = INSTALL3.unpack(payload)[9]
             self._reply(CLOCK_ACK, CLOCK_ACK3.pack(pi, device, self.epoch, self.lease, probe, 1, 0, 2000, cutoff))
-            if self.sensor:
-                self._sensor(pi)
+            self._sensor(pi)
         elif kind == COMMAND:
             fields = COMMAND3.unpack(payload)
             status, reason = (2, 0)
             if fields[10] == steer_check.DRIVE:
                 self.steered.append(fields[12:14])
+                self.pi, self.pending = fields[0], self.after
                 self.ticks += self.creep
-                if self.sensor:
+                if self.wobble:
+                    self.ticks += 1
                     self._sensor(fields[0])
+                    self.ticks -= 1
+                self._sensor(fields[0])
                 if self.drive is None:
                     return
                 status, reason = self.drive
@@ -460,29 +469,45 @@ class SteerDevice:
                                              fields[7], fields[11], reason))
 
     def _sensor(self, pi):
+        if self.sensors is not None:
+            if self.sensors == 0:
+                return
+            self.sensors -= 1
         self.sample += 1
         self._reply(SENSOR, SENSOR3.pack(pi, DEVICE, self.sample, 3000 + self.sample, self.ticks, self.ticks, 1, 0, 0,
                                          self.epoch, self.lease))
 
     def receive(self, timeout=1.0):
+        if not self.frames and self.pending:
+            self.pending -= 1
+            self.ticks += self.drift
+            self._sensor(self.pi)
+            self.ticks -= self.drift
         return self.frames.pop(0) if self.frames else None
 
 
 def steered(device, steps=(0, 200, -200)):
     report = QuietReport()
-    steer_check.run(link_bench.Flow(device), steps, 0.0, report)
+    steer_check.run(link_bench.Flow(device), steps, 0.01, report)
     return report
 
 
 def test_steer_check_counts_only_applied_steering():
     device = SteerDevice()
     report = steered(device)
-    check(report.failed == 0 and report.checks == 12, f'모두 APPLIED 면 통과 ({report.checks} 검사, 실패 {report.failed})')
+    check(report.failed == 0 and report.checks == 18, f'모두 APPLIED 면 통과 ({report.checks} 검사, 실패 {report.failed})')
     check(device.steered == [(0, 0), (0, 200), (0, -200)], f'속도는 0 이고 조향만 차례로 보냄 {device.steered}')
     check(steered(SteerDevice(drive=(3, 9))).failed == 3, 'DRIVE 가 거절되면 그 자리마다 실패')
-    check(steered(SteerDevice(drive=None)).failed == 3, 'DRIVE 에 답이 없으면 그 자리마다 실패')
-    check(steered(SteerDevice(creep=1)).failed == 1, '그동안 엔코더 누계가 바뀌면 실패')
-    check(steered(SteerDevice(sensor=False)).failed == 1, 'SENSOR 가 없어 누계를 보지 못했으면 실패')
+    check(steered(SteerDevice(drive=None)).failed >= 3, 'DRIVE 에 답이 없으면 그 자리마다 실패')
+    check(steered(SteerDevice(creep=1)).failed == 3, '엔코더 누계가 바뀌면 그 자리마다 실패')
+    check(steered(SteerDevice(sensors=0)).failed == 1, 'SENSOR 가 처음부터 없어 누계를 보지 못했으면 실패')
+    check(steered(SteerDevice(sensors=1, creep=1)).failed == 3,
+          '첫 SENSOR 뒤로 표본이 끊기면 옛 누계로 넘어가지 않고 그 자리마다 실패')
+    check(steered(SteerDevice(wobble=True)).failed == 3, '누계가 한 칸 움직였다가 제자리로 돌아와도 실패')
+    report = steered(SteerDevice(sensors=5))
+    check(report.failed == 2, f'도중에 표본이 끊기면 그 뒤 자리는 실패 (실패 {report.failed})')
+    check(steered(SteerDevice(after=0)).failed == 3, 'DRIVE 에 답한 뒤로 표본이 없으면 앞서 받은 표본으로 넘어가지 않고 실패')
+    check(steered(SteerDevice(drift=True)).failed == 3, 'DRIVE 에 답한 뒤의 표본에서 누계가 바뀌어 있으면 실패')
     check(steer_check.side(0) == '가운데' and '왼쪽' in steer_check.side(1) and '오른쪽' in steer_check.side(-1),
           '조향 값은 왼쪽이 +')
 

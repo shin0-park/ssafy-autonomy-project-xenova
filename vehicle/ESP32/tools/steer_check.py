@@ -3,8 +3,9 @@
 속도 0 인 DRIVE 는 모터 PWM 을 0 으로 둔 채 서보 펄스만 바꾼다. 뒷바퀴는 돌지 않고, 기한이 지나도 서보는 마지막
 자리에 머문다. 조향 값은 왼쪽이 + 다(MQTT 계약 v1: left 는 steer_rad +).
 
-이 도구가 확인하는 것은 장치가 그 DRIVE 를 APPLIED 로 알리고 엔코더 누계가 그대로라는 것까지다. 서보가 실제로
-움직인 방향과 바퀴 각도는 사람이 보고 잰다.
+이 도구가 확인하는 것은 장치가 그 DRIVE 를 APPLIED 로 알리고, 머무는 동안 받은 표본마다 엔코더 누계가 시작값
+그대로라는 것까지다. DRIVE 뒤로 표본이 오지 않은 자리는 확인하지 못한 것이므로 실패로 친다. 서보가 실제로 움직인
+방향과 바퀴 각도는 사람이 보고 잰다.
 
 실보드에는 --drive 를 줄 때만 보낸다. 서보가 움직인다. 앞바퀴가 바닥에 닿지 않게 차를 올려 두고 준다.
 
@@ -14,14 +15,17 @@
 """
 import argparse
 import sys
+import time
 from uuid import uuid4
 
 from fb3 import (ACK3, CLOCK3, CLOCK_ACK, CLOCK_ACK3, CLOCK_INSTALL, CLOCK_PROBE, CLOCK_REPLY, COMMAND, COMMAND3,
-                 HELLO, HELLO3, HELLO_ACK, INSTALL3, PROBE3, Peer, add_device_arguments, now_us, open_device, packet,
+                 HELLO, HELLO3, HELLO_ACK, INSTALL3, PROBE3, Peer, add_device_arguments, now_us, open_device,
                  reason_name)
 from link_bench import APPLIED, DRIVE, DRIVE_LIFE_US, INSTALLED, STOP, Flow, Report, lease_terms
 
 LEASE_US = 1000000
+RENEW_S = 0.5  # 머무는 동안 lease 를 다시 설치하는 간격. SENSOR 는 lease 가 살아 있을 때만 온다
+MIN_HOLD_S = 0.1
 DEFAULT_STEPS = (0, 200, 0, -200, 0)
 
 
@@ -84,8 +88,15 @@ def run(flow, steps, hold, report):
     def result(fields):
         return '답 없음' if fields is None else f'status {fields[6]}, reason {reason_name(fields[18])}'
 
-    def ticks():
-        return flow.sensors[-1][4:6] if flow.sensors else None
+    def watch(seconds):
+        """seconds 동안 lease 를 이어 가며 표본을 받는다. lease 를 잇지 못하면 False"""
+        end = time.monotonic() + seconds
+        while True:
+            flow.listen(max(0.0, min(RENEW_S, end - time.monotonic())))
+            if time.monotonic() >= end:
+                return True
+            if not renew():
+                return False
 
     if not check(renew(), '시각 lease 를 설치'):
         return
@@ -93,18 +104,31 @@ def run(flow, steps, hold, report):
     if not check(fields is not None and fields[6] == APPLIED, f'STOP 에 APPLIED 로 답함 ({result(fields)})'):
         return
     flow.listen(0.1)
-    start = ticks()
+    if not check(flow.sensors, 'SENSOR 가 와서 엔코더 누계를 볼 수 있음'):
+        return
+    start = flow.sensors[-1][4:6]
 
     for index, mrad in enumerate(steps):
+        mark = len(flow.sensors)
         if not check(renew(), f'{side(mrad)}: 시각 lease 를 새로 설치'):
             return
         fields = command(2 + index, DRIVE, steering=mrad)
         applied = check(fields is not None and fields[6] == APPLIED,
                         f'{side(mrad)}: 속도 0 인 DRIVE 가 APPLIED ({result(fields)})')
-        flow.listen(hold)
+        answered = len(flow.sensors)
+        if not check(watch(hold), f'{side(mrad)}: 머무는 동안 lease 를 이어 설치'):
+            return
+        seen = [fields[4:6] for fields in flow.sensors[mark:]]
+        late = len(flow.sensors) - answered  # DRIVE 의 답을 받은 뒤에 온 표본
+        moved = [value for value in seen if value != start]
+        if not late:
+            check(False, f'{side(mrad)}: DRIVE 뒤로 표본이 오지 않아 엔코더를 확인하지 못함')
+        elif moved:
+            check(False, f'{side(mrad)}: 엔코더 누계가 바뀜 ({start} → {moved[0]}, 표본 {len(seen)}개 가운데 {len(moved)}개)')
+        else:
+            check(True, f'{side(mrad)}: DRIVE 뒤 표본 {late}개까지 엔코더 누계가 시작값 {start} 그대로')
         if applied:
             note(f'지금 서보는 {side(mrad)} 자리여야 한다')
-    check(start is not None and ticks() == start, f'그동안 엔코더 누계가 그대로임 ({start} → {ticks()})')
     fields = command(2 + len(steps), STOP)
     check(fields is not None and fields[6] == APPLIED, f'마지막 STOP 에 APPLIED 로 답함 ({result(fields)})')
 
@@ -114,12 +138,14 @@ def main():
     add_device_arguments(parser)
     parser.add_argument('--mrad', type=int, nargs='+', default=list(DEFAULT_STEPS),
                         help='차례로 보낼 조향 (mrad, 왼쪽이 +). 기본 0 200 0 -200 0')
-    parser.add_argument('--hold', type=float, default=3.0, help='한 자리에 머무는 시간 (초, 기본 3)')
+    parser.add_argument('--hold', type=float, default=3.0, help='한 자리에 머무는 시간 (초, 기본 3, 최소 0.1)')
     parser.add_argument('--drive', action='store_true',
                         help='실보드에 보낸다. 서보가 움직인다. 앞바퀴가 바닥에 닿지 않게 올려 두었을 때만 준다')
     args = parser.parse_args()
     if args.port and not args.drive:
         parser.error('실보드에는 --drive 를 줘야 보낸다. 서보가 움직인다')
+    if args.hold < MIN_HOLD_S:
+        parser.error(f'--hold 는 {MIN_HOLD_S} 이상이어야 DRIVE 뒤의 표본을 받는다')
     if any(not -32768 <= mrad <= 32767 for mrad in args.mrad):
         parser.error('--mrad 는 i16 범위여야 한다')
     sys.stdout.reconfigure(errors='backslashreplace')  # 한글을 못 쓰는 콘솔에서도 멈추지 않게
