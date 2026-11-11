@@ -23,6 +23,9 @@ const int32_t FULL_DUTY_MMPS = 1150;
 // 조향을 서보 펄스로 바꾸는 값. 한계는 조립 안내서 단계 K 에서 찾은 것이고, 기울기와 부호는 맞추기 전이다
 const int32_t SERVO_CENTER_US = 1500, SERVO_MIN_US = 900, SERVO_MAX_US = 2100;
 const int32_t SERVO_US_PER_RAD = 637;
+// LEDC 는 앞서 쓴 값이 자리 잡기 전에 다시 쓰면 그때까지 멈춰서 기다린다. 이 보드에서 재 보니 PWM 두 주기였고,
+// 50 Hz 인 서보 채널에서는 40 ms 다. 그래서 서보에는 이 간격을 두고 loop 에서만 쓴다
+const uint64_t SERVO_WRITE_GAP_US = 50000;
 
 const uint8_t VEHICLE_CONFIG_SHA256[32] = XENOVA_VEHICLE_CONFIG_SHA256;
 
@@ -84,20 +87,33 @@ void cutOutput(void *) {
   ledcWrite(PWM2, 0);
 }
 
-// 속도와 조향을 모터와 서보에 건다. cutoff 의 lock 을 쥔 채 불린다
+int32_t servoWantedUs = 0;   // 서보에 낼 펄스. 0 이면 아직 내지 않는다
+int32_t servoWrittenUs = 0;  // 서보 채널에 마지막으로 쓴 펄스
+uint64_t servoWrittenAtUs = 0;
+
+// 속도를 모터에 걸고 조향은 낼 펄스만 적어 둔다. cutoff 의 lock 을 쥔 채, 곧 타이머 인터럽트를 막은 채 불린다.
+// 여기서 서보 채널에 쓰면 길게는 40 ms 동안 기한의 alarm 이 밀린다
 bool driveOutput(void *, int16_t velocityMmps, int16_t steeringMrad) {
   bool forward = velocityMmps >= 0;
   int32_t speed = forward ? velocityMmps : -static_cast<int32_t>(velocityMmps);
   uint32_t top = (1u << MOTOR_BITS) - 1;
   uint32_t duty = static_cast<uint32_t>(speed) * top / FULL_DUTY_MMPS;
   int32_t pulseUs = SERVO_CENTER_US + steeringMrad * SERVO_US_PER_RAD / 1000;
-  pulseUs = constrain(pulseUs, SERVO_MIN_US, SERVO_MAX_US);
+  servoWantedUs = constrain(pulseUs, SERVO_MIN_US, SERVO_MAX_US);
   digitalWrite(DIR1, forward ? LOW : HIGH);
   digitalWrite(DIR2, forward ? HIGH : LOW);  // 마주 보고 달린 모터라 반대다
-  bool ok = ledcWrite(SERVO, static_cast<uint32_t>(pulseUs) * 16383 / 20000);  // 50 Hz, 14비트
-  ok = ledcWrite(PWM1, duty > top ? top : duty) && ok;
-  ok = ledcWrite(PWM2, duty > top ? top : duty) && ok;
-  return ok;
+  bool ok = ledcWrite(PWM1, duty > top ? top : duty);
+  return ledcWrite(PWM2, duty > top ? top : duty) && ok;
+}
+
+// 적어 둔 펄스가 바뀌었으면 서보 채널에 쓴다. 앞서 쓴 지 SERVO_WRITE_GAP_US 가 지난 뒤에만 쓴다
+void serviceServo() {
+  if (servoWantedUs == servoWrittenUs) return;
+  uint64_t now = clockNow(nullptr);
+  if (servoWrittenUs != 0 && now - servoWrittenAtUs < SERVO_WRITE_GAP_US) return;
+  ledcWrite(SERVO, static_cast<uint32_t>(servoWantedUs) * 16383 / 20000);  // 50 Hz, 14비트
+  servoWrittenUs = servoWantedUs;
+  servoWrittenAtUs = now;
 }
 
 // NC 접점을 13번과 GND 사이에 잇는다. 누르거나 선이 빠지면 HIGH
@@ -188,6 +204,7 @@ void loop() {
     if (length > 0) Serial.write(txWire, length);
   }
   if (!linkReady) return;
+  serviceServo();
   // 미뤄 둔 CLOCK_REPLY 나 주기 표본을 보낼 때가 됐으면 보낸다
   size_t length = fb3_link_poll(&gatewayLink, txWire, sizeof txWire);
   if (length > 0) Serial.write(txWire, length);

@@ -49,7 +49,8 @@ struct fb3_link_port {
 	uint64_t (*now_us)(void *ctx);
 	/* 지금 표본을 새로 뜬다. 센서를 읽지 못하면 false */
 	bool (*latch)(void *ctx, struct fb3_sample *out);
-	/* 속도와 조향을 모터·서보 출력에 건다. 걸지 못하면 false. cutoff 의 lock 을 쥔 채 불린다 */
+	/* 속도와 조향을 모터·서보 출력에 건다. 걸지 못하면 false. cutoff 의 lock 을 쥔 채 불리므로
+	 * 오래 걸리면 그동안 기한의 alarm 이 밀린다 */
 	bool (*drive)(void *ctx, int16_t velocity_mmps, int16_t steering_mrad);
 	/* 비상정지 입력이 눌려 있으면 true */
 	bool (*estop)(void *ctx);
