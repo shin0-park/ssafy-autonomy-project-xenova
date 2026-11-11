@@ -30,7 +30,7 @@ static uint64_t audit(struct fb3_cutoff *c)
 }
 
 /* lock 을 쥔 채 부른다. 지난 칸을 만료로 바꾸고, 남은 기한 가운데 가장 이른 것에 alarm 을 맞춘다.
- * alarm 은 카운터가 그 값과 같아지는 순간에만 울린다. 맞추는 사이 기한이 지났을 수 있으므로
+ * port 의 alarm 은 이미 지난 값에는 울리지 않아도 된다. 맞추는 사이 기한이 지났을 수 있으므로
  * 맞춘 뒤에 시각을 다시 읽고, 지났으면 돌아가 여기서 만료 처리한다.
  * alarm 인터럽트와, alarm 을 다시 맞추는 arm·cancel 이 부른다. arm·cancel 이 기한 뒤
  * FB3_CUTOFF_LATE_US 안에 불리면 그 기한의 alarm 이 실제로 울렸는지는 가리지 못한다 */

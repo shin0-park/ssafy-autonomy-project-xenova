@@ -58,7 +58,7 @@ static bool sim_set_alarm(void *ctx, uint64_t at_us)
 {
 	struct sim *s = ctx;
 
-	/* 실제 타이머처럼 이미 지난 값에는 울리지 않는다 */
+	/* port 가 허락하는 가장 불리한 경우로, 이미 지난 값에는 울리지 않는다 */
 	s->alarm_set = at_us > sim_now(s);
 	s->alarm_at = at_us;
 	return true;
