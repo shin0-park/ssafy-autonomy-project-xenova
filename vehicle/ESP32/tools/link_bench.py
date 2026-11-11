@@ -485,8 +485,16 @@ def run(flow, lease_us, late_us, drive, report):
         moved = ticks()
         check(moved[0] > before[0] and moved[1] > before[1], f'DRIVE 동안 양쪽 엔코더 누계가 늘어남 ({before} → {moved})')
         told = [fields for fields, _ in flow.reports if fields[2] == 2 and fields[6] == APPLIED]
-        check(len(told) >= 3 and all(fields[9] < cutoff for fields in told),
-              f'DRIVE 의 REPORT 는 기한 전의 표본까지만 옴 ({len(told)}개)')
+        # 장치는 표본을 보낸 뒤 그 표본의 REPORT 를 만들 때 출력이 걸려 있고 기한까지 SAMPLE_GAP_US 넘게 남았어야 DRIVE 의
+        # REPORT 를 붙인다. 몇 개가 오는지는 PC 가 명령을 보내는 데 걸린 시간에 달렸으므로 수를 정해 두지 않고 장치 시각으로
+        # 본다. 그 뒤 표본에 차례로 붙고, late_us 만큼 여유가 있던 표본에는 빠짐없이 붙어야 한다
+        after = [sample for sample in flow.samples if first is not None and sample.sequence > first[8]]
+        due = [sample.sequence for sample in after if sample.device_us + SAMPLE_GAP_US < cutoff]
+        sure = [sample.sequence for sample in after if sample.device_us + SAMPLE_GAP_US + late_us < cutoff]
+        got = [fields[8] for fields in told[1:]]
+        check(first is not None and told[:1] == [first] and got == due[:len(got)] and len(got) >= len(sure),
+              f'DRIVE 의 REPORT 가 적용한 때와 그 뒤 표본마다 차례로 오고, 기한까지 {SAMPLE_GAP_US // 1000} ms 넘게 '
+              f'남지 않은 표본에는 오지 않음 ({len(told)}개, 꼭 와야 하는 것 {1 + len(sure)}개)')
         note(f'DRIVE 동안 알린 속도 가운데 가장 큰 값 {max((fields[11] for fields in told), default=0)} mm/s')
         flow.listen(0.1)
         check(ticks() == moved, '기한이 지난 뒤에는 엔코더가 멈춰 있음 (출력이 끊김)')
