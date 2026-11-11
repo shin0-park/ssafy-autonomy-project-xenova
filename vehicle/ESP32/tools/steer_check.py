@@ -3,8 +3,8 @@
 속도 0 인 DRIVE 는 모터 PWM 을 0 으로 둔 채 서보 펄스만 바꾼다. 뒷바퀴는 돌지 않고, 기한이 지나도 서보는 마지막
 자리에 머문다. 조향 값은 왼쪽이 + 다(MQTT 계약 v1: left 는 steer_rad +).
 
-이 도구가 확인하는 것은 장치가 그 DRIVE 를 APPLIED 로 알리고, 머무는 동안 받은 표본마다 엔코더 누계가 시작값
-그대로라는 것까지다. DRIVE 뒤로 표본이 오지 않은 자리는 확인하지 못한 것이므로 실패로 친다. 서보가 실제로 움직인
+이 도구가 확인하는 것은 장치가 그 DRIVE 를 APPLIED 로 알리고, 머무는 동안 받은 표본(SENSOR 와 CLOCK_REPLY)마다
+엔코더 누계가 시작값 그대로라는 것까지다. DRIVE 뒤로 표본이 오지 않은 자리는 확인하지 못한 것이므로 실패로 친다. 서보가 실제로 움직인
 방향과 바퀴 각도는 사람이 보고 잰다.
 
 실보드에는 --drive 를 줄 때만 보낸다. 서보가 움직인다. 앞바퀴가 바닥에 닿지 않게 차를 올려 두고 준다.
@@ -106,20 +106,20 @@ def run(flow, steps, hold, report):
     flow.listen(0.1)
     if not check(flow.sensors, 'SENSOR 가 와서 엔코더 누계를 볼 수 있음'):
         return
-    start = flow.sensors[-1][4:6]
+    start = flow.ticks[-1]
 
     for index, mrad in enumerate(steps):
-        mark = len(flow.sensors)
+        mark = len(flow.ticks)
         if not check(renew(), f'{side(mrad)}: 시각 lease 를 새로 설치'):
             return
         fields = command(2 + index, DRIVE, steering=mrad)
         applied = check(fields is not None and fields[6] == APPLIED,
                         f'{side(mrad)}: 속도 0 인 DRIVE 가 APPLIED ({result(fields)})')
-        answered = len(flow.sensors)
+        answered = len(flow.ticks)
         if not check(watch(hold), f'{side(mrad)}: 머무는 동안 lease 를 이어 설치'):
             return
-        seen = [fields[4:6] for fields in flow.sensors[mark:]]
-        late = len(flow.sensors) - answered  # DRIVE 의 답을 받은 뒤에 온 표본
+        seen = flow.ticks[mark:]  # lease 를 설치하며 받은 CLOCK_REPLY 의 누계도 들어 있다
+        late = len(flow.ticks) - answered  # DRIVE 의 답을 받은 뒤에 온 표본
         moved = [value for value in seen if value != start]
         if not late:
             check(False, f'{side(mrad)}: DRIVE 뒤로 표본이 오지 않아 엔코더를 확인하지 못함')
