@@ -380,6 +380,35 @@ def test_bench_sees_report_out_of_step():
     check(len(problems([(report_fields(1, 0, 0), one)])) == 1, '표본을 받은 뒤인데 가리키지 않으면 문제')
 
 
+def drive_report(sample, stamp, report_sequence=1, command=2):
+    return report_fields(report_sequence, sample, stamp, command)
+
+
+def test_bench_needs_drive_reports_to_follow_samples():
+    problems = link_bench.drive_report_problems
+    cutoff = 100000
+    # 적용한 때의 표본 10, 그 뒤 20 ms 마다 11·12·13·14. 14 는 기한까지 5 ms 가 안 남았고 15 는 기한 뒤다
+    samples = [Sample(SENSOR, 10, 20000), Sample(SENSOR, 11, 40000), Sample(SENSOR, 12, 60000), Sample(SENSOR, 13, 80000),
+               Sample(SENSOR, 14, 96000), Sample(SENSOR, 15, 116000)]
+    first = drive_report(10, 20000)
+    told = [first, drive_report(11, 40000, 2), drive_report(12, 60000, 3), drive_report(13, 80000, 4)]
+    check(problems(told, samples, first, cutoff) == ([], 3), f'기한 전의 표본마다 차례로 오면 문제 없음 {problems(told, samples, first, cutoff)}')
+    check(problems(told[:3], samples, first, cutoff)[0] != [], '다음 표본도 기한 전인 표본의 REPORT 가 빠지면 문제')
+    check(problems(told[:1], samples, first, cutoff)[0] != [], '후속 REPORT 가 하나도 없으면 문제')
+    check(problems([first, told[2], told[1], told[3]], samples, first, cutoff)[0] != [], '표본 순서와 다르면 문제')
+    check(problems(told + [drive_report(14, 96000, 5)], samples, first, cutoff)[0] != [], '기한까지 5 ms 가 안 남은 표본에 오면 문제')
+    check(problems(told + [drive_report(15, 116000, 5)], samples, first, cutoff)[0] != [], '기한 뒤의 표본에 오면 문제')
+    check(problems(told[1:], samples, first, cutoff)[0] != [], '적용한 때의 REPORT 가 맨 앞이 아니면 문제')
+    check(problems([drive_report(10, 20000, 9)] + told[1:], samples, first, cutoff)[0] != [],
+          '맨 앞의 REPORT 가 명령에 바로 답한 것과 다르면 문제')
+    check(problems([], samples, None, cutoff)[0] != [], 'DRIVE 에 답이 없었으면 문제')
+    # 기한 전의 표본이 13 하나뿐이면 그 REPORT 는 장치가 만들 때 이미 기한 뒤일 수 있다. 와도 되고 안 와도 된다
+    late = [Sample(SENSOR, 12, 60000), Sample(SENSOR, 13, 80000), Sample(SENSOR, 14, 101000)]
+    first = drive_report(12, 60000)
+    check(problems([first], late, first, cutoff) == ([], 0) and problems([first, drive_report(13, 80000, 2)], late, first, cutoff) == ([], 0),
+          '다음 표본이 기한 뒤인 마지막 표본의 REPORT 는 없어도 되고, 꼭 와야 하는 것은 0 으로 셈')
+
+
 def test_flow_sets_report_aside():
     ack = ACK3.pack(3, PI, DEVICE, 0x1f7, bytes(32), bytes(32), 32)
     flow = link_bench.Flow(FakePeer([
@@ -418,11 +447,12 @@ class SteerDevice:
     creep    DRIVE 를 받을 때마다 엔코더 누계가 이만큼 늘어난다 (바퀴가 돈 경우)
     wobble   DRIVE 를 받으면 누계가 한 칸 늘었다가 제자리로 돌아온다
     drift    DRIVE 에 답한 뒤 이어서 보내는 SENSOR 에서만 누계가 한 칸 늘어 있다
+    jump     CLOCK_REPLY 에 실린 누계만 한 칸 늘어 있다
     """
 
-    def __init__(self, drive=(2, 0), sensors=None, after=2, creep=0, wobble=False, drift=False):
+    def __init__(self, drive=(2, 0), sensors=None, after=2, creep=0, wobble=False, drift=False, jump=False):
         self.drive, self.sensors, self.after, self.creep, self.wobble = drive, sensors, after, creep, wobble
-        self.drift = drift
+        self.drift, self.jump = drift, jump
         self.pending = 0  # 조용할 때 이어서 보낼 SENSOR 수
         self.pi = None
         self.frames = []
@@ -441,8 +471,8 @@ class SteerDevice:
         elif kind == CLOCK_PROBE:
             pi, device, sequence, p1 = PROBE3.unpack(payload)
             self.sample += 1
-            self._reply(CLOCK_REPLY, CLOCK3.pack(pi, device, sequence, p1, 1000, 1001, 1002, self.sample, self.ticks,
-                                                 self.ticks, 1, 0, 0))
+            self._reply(CLOCK_REPLY, CLOCK3.pack(pi, device, sequence, p1, 1000, 1001, 1002, self.sample,
+                                                 self.ticks + self.jump, self.ticks, 1, 0, 0))
         elif kind == CLOCK_INSTALL:
             pi, device, self.epoch, self.lease, probe = INSTALL3.unpack(payload)[:5]
             cutoff = INSTALL3.unpack(payload)[9]
@@ -508,6 +538,7 @@ def test_steer_check_counts_only_applied_steering():
     check(report.failed == 2, f'도중에 표본이 끊기면 그 뒤 자리는 실패 (실패 {report.failed})')
     check(steered(SteerDevice(after=0)).failed == 3, 'DRIVE 에 답한 뒤로 표본이 없으면 앞서 받은 표본으로 넘어가지 않고 실패')
     check(steered(SteerDevice(drift=True)).failed == 3, 'DRIVE 에 답한 뒤의 표본에서 누계가 바뀌어 있으면 실패')
+    check(steered(SteerDevice(jump=True)).failed == 3, 'CLOCK_REPLY 에 실린 누계만 바뀌어 있어도 실패')
     check(steer_check.side(0) == '가운데' and '왼쪽' in steer_check.side(1) and '오른쪽' in steer_check.side(-1),
           '조향 값은 왼쪽이 +')
 
@@ -526,6 +557,7 @@ def main():
     test_bench_needs_sensor_through_the_lease()
     test_flow_sets_sensor_aside()
     test_bench_sees_report_out_of_step()
+    test_bench_needs_drive_reports_to_follow_samples()
     test_flow_sets_report_aside()
     test_steer_check_counts_only_applied_steering()
     print(f'tools: {checks} checks, {failures} failures')
