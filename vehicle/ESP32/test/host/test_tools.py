@@ -11,8 +11,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import cutoff_stress
 import link_bench
 import pi_link_check
+import steer_check
 from cutoff_stress import FAR_FIRST, IN_TURN, ONE, TWINS
-from fb3 import ACK3, CLOCK3, CLOCK_REPLY, HELLO_ACK, REPORT, REPORT3, SENSOR, SENSOR3
+from fb3 import (ACK3, CLOCK3, CLOCK_ACK, CLOCK_ACK3, CLOCK_INSTALL, CLOCK_PROBE, CLOCK_REPLY, COMMAND, COMMAND3, HELLO,
+                 HELLO3, HELLO_ACK, INSTALL3, PROBE3, REPORT, REPORT3, SENSOR, SENSOR3)
 from link_bench import SAMPLE_GAP_US, SENSOR_PERIOD_US, Sample
 
 checks = failures = 0
@@ -395,6 +397,96 @@ def test_flow_sets_report_aside():
     check(answer is not None and answer[0] == HELLO_ACK and len(flow.reports) == 1, '응답을 기다릴 때 REPORT 는 건너뛰고 적어 둠')
 
 
+class QuietReport(link_bench.Report):
+    """도구의 판정만 세고 화면에는 쓰지 않는다."""
+
+    def check(self, ok, text):
+        self.checks += 1
+        self.failed += not ok
+        return bool(ok)
+
+    def note(self, text):
+        pass
+
+
+class SteerDevice:
+    """steer_check 가 말을 거는 장치의 대역. Peer 자리에 들어간다.
+
+    drive    DRIVE 에 돌려줄 (status, reason). None 이면 답이 없다
+    sensor   lease 를 설치할 때마다 SENSOR 를 하나 보낸다
+    creep    DRIVE 를 받을 때마다 엔코더 누계가 이만큼 늘어난다 (바퀴가 돈 경우)
+    """
+
+    def __init__(self, drive=(2, 0), sensor=True, creep=0):
+        self.drive, self.sensor, self.creep = drive, sensor, creep
+        self.frames = []
+        self.steered = []  # 받은 DRIVE 의 (속도, 조향)
+        self.invalid = 0
+        self.ticks = self.sample = self.reports = 0
+        self.epoch, self.lease = bytes(16), 0
+
+    def _reply(self, kind, payload):
+        self.frames.append((kind, payload, 0))
+
+    def send(self, kind, payload):
+        if kind == HELLO:
+            pi = HELLO3.unpack(payload)[1]
+            self._reply(HELLO_ACK, ACK3.pack(3, pi, DEVICE, 0x01f7, b'c' * 32, b'f' * 32, 32))
+        elif kind == CLOCK_PROBE:
+            pi, device, sequence, p1 = PROBE3.unpack(payload)
+            self.sample += 1
+            self._reply(CLOCK_REPLY, CLOCK3.pack(pi, device, sequence, p1, 1000, 1001, 1002, self.sample, self.ticks,
+                                                 self.ticks, 1, 0, 0))
+        elif kind == CLOCK_INSTALL:
+            pi, device, self.epoch, self.lease, probe = INSTALL3.unpack(payload)[:5]
+            cutoff = INSTALL3.unpack(payload)[9]
+            self._reply(CLOCK_ACK, CLOCK_ACK3.pack(pi, device, self.epoch, self.lease, probe, 1, 0, 2000, cutoff))
+            if self.sensor:
+                self._sensor(pi)
+        elif kind == COMMAND:
+            fields = COMMAND3.unpack(payload)
+            status, reason = (2, 0)
+            if fields[10] == steer_check.DRIVE:
+                self.steered.append(fields[12:14])
+                self.ticks += self.creep
+                if self.sensor:
+                    self._sensor(fields[0])
+                if self.drive is None:
+                    return
+                status, reason = self.drive
+            self.reports += 1
+            self._reply(REPORT, REPORT3.pack(fields[0], fields[1], fields[2], fields[8], fields[9], fields[10], status,
+                                             self.reports, self.sample, 3000, 0, 0, 0, 0, fields[3], fields[4],
+                                             fields[7], fields[11], reason))
+
+    def _sensor(self, pi):
+        self.sample += 1
+        self._reply(SENSOR, SENSOR3.pack(pi, DEVICE, self.sample, 3000 + self.sample, self.ticks, self.ticks, 1, 0, 0,
+                                         self.epoch, self.lease))
+
+    def receive(self, timeout=1.0):
+        return self.frames.pop(0) if self.frames else None
+
+
+def steered(device, steps=(0, 200, -200)):
+    report = QuietReport()
+    steer_check.run(link_bench.Flow(device), steps, 0.0, report)
+    return report
+
+
+def test_steer_check_counts_only_applied_steering():
+    device = SteerDevice()
+    report = steered(device)
+    check(report.failed == 0 and report.checks == 12, f'모두 APPLIED 면 통과 ({report.checks} 검사, 실패 {report.failed})')
+    check(device.steered == [(0, 0), (0, 200), (0, -200)], f'속도는 0 이고 조향만 차례로 보냄 {device.steered}')
+    check(steered(SteerDevice(drive=(3, 9))).failed == 3, 'DRIVE 가 거절되면 그 자리마다 실패')
+    check(steered(SteerDevice(drive=None)).failed == 3, 'DRIVE 에 답이 없으면 그 자리마다 실패')
+    check(steered(SteerDevice(creep=1)).failed == 1, '그동안 엔코더 누계가 바뀌면 실패')
+    check(steered(SteerDevice(sensor=False)).failed == 1, 'SENSOR 가 없어 누계를 보지 못했으면 실패')
+    check(steer_check.side(0) == '가운데' and '왼쪽' in steer_check.side(1) and '오른쪽' in steer_check.side(-1),
+          '조향 값은 왼쪽이 +')
+
+
 def main():
     sys.stdout.reconfigure(errors='backslashreplace')  # 한글을 못 쓰는 콘솔에서도 멈추지 않게
     test_stress_counts_what_it_verified()
@@ -410,6 +502,7 @@ def main():
     test_flow_sets_sensor_aside()
     test_bench_sees_report_out_of_step()
     test_flow_sets_report_aside()
+    test_steer_check_counts_only_applied_steering()
     print(f'tools: {checks} checks, {failures} failures')
     return 1 if failures else 0
 
