@@ -1088,10 +1088,10 @@ static void test_sensor_period(void)
 	last = s.source_device_us + FB3_SENSOR_PERIOD_US;
 	fake_run(&b.hw, last);
 	b.hw.step = 7;
-	CHECK(sensor(&b, &s) && s.source_sample == 10 && s.source_device_us == last + 14);
+	CHECK(sensor(&b, &s) && s.source_sample == 10 && s.source_device_us == last + 7);
 	b.hw.step = 0;
-	CHECK(quiet_until(&b, last + 14 + FB3_SENSOR_PERIOD_US - 1));
-	fake_run(&b.hw, last + 14 + FB3_SENSOR_PERIOD_US);
+	CHECK(quiet_until(&b, last + 7 + FB3_SENSOR_PERIOD_US - 1));
+	fake_run(&b.hw, last + 7 + FB3_SENSOR_PERIOD_US);
 	CHECK(sensor(&b, &s) && s.source_sample == 11);
 
 	current = "sensor: 오래 멈췄다 돌아도 밀린 표본을 몰아 보내지 않음";
@@ -1288,8 +1288,69 @@ static void test_sensor_lease_choice(void)
 	CHECK(install(&b, &in, &ack) && ack.status == FB3_CLOCK_INSTALLED);
 	fake_run(&b.hw, at + 10000);
 	b.hw.step = 7;
-	CHECK(sensor(&b, &s) && s.source_device_us == at + 10014 && s.source_sample == 2);
+	CHECK(sensor(&b, &s) && s.source_device_us == at + 10007 && s.source_sample == 2);
 	b.hw.step = 0;
+}
+
+/* lease 둘을 설치한다. 순번이 큰 쪽이 먼저 끝나면 newest_ends_first 다. 먼저 끝나는 쪽의 기한을 돌려준다 */
+static uint64_t two_leases(struct bench *b, bool newest_ends_first)
+{
+	struct fb3_clock_install in;
+	struct fb3_clock_ack ack;
+	uint64_t at = open_and_probe(b, 1);
+
+	in = lease(PI_A, 1, 1, newest_ends_first ? at + 1000000 : at + 100000);
+	CHECK(install(b, &in, &ack) && ack.status == FB3_CLOCK_INSTALLED);
+	in = lease(PI_A, 2, 1, newest_ends_first ? at + 100000 : at + 1000000);
+	CHECK(install(b, &in, &ack) && ack.status == FB3_CLOCK_INSTALLED);
+	return at + 100000;
+}
+
+static void test_sensor_sees_fault_while_choosing(void)
+{
+	struct bench b;
+	struct fb3_sensor s;
+	uint64_t soon;
+
+	for (unsigned newest_ends_first = 0; newest_ends_first < 2; newest_ends_first++) {
+		current = "고장: lease 를 고르는 조회에서 드러난 타이머 고장으로 SENSOR 를 보내지 않음";
+		start(&b);
+		soon = two_leases(&b, newest_ends_first);
+		b.hw.timer_dead = true;
+		fake_run(&b.hw, soon + FB3_CUTOFF_LATE_US - 10);
+		b.link.sensor_due_us = b.hw.now;
+		b.hw.step = 7;
+		CHECK(!sensor(&b, &s) && b.cutoff.fault && b.link.sample_sequence == 1);
+		b.hw.step = 0;
+		CHECK(fb3_cutoff_query(&b.cutoff, 0) == FB3_CUTOFF_FAULT && fb3_cutoff_query(&b.cutoff, 1) == FB3_CUTOFF_FAULT);
+		CHECK(quiet_until(&b, b.hw.now + 100000) && b.link.sample_sequence == 1);
+
+		current = "고장: 끝난 lease 다음 lease 를 조회하다 드러난 고장도 놓치지 않음";
+		start(&b);
+		soon = two_leases(&b, newest_ends_first);
+		b.hw.timer_dead = true;
+		fake_run(&b.hw, soon + FB3_CUTOFF_LATE_US - 14);
+		b.link.sensor_due_us = b.hw.now;
+		b.hw.step = 7;
+		if (newest_ends_first) {
+			CHECK(!sensor(&b, &s) && b.cutoff.fault && b.link.sample_sequence == 1);
+		} else {
+			/* 순번이 큰 lease 가 살아 있어 한 번만 조회한다. 그때는 아직 고장으로 볼 만큼 늦지 않았다 */
+			CHECK(sensor(&b, &s) && !b.cutoff.fault && s.clock_sequence == 2);
+		}
+		b.hw.step = 0;
+
+		current = "고장: 아직 고장으로 볼 만큼 늦지 않았으면 살아 있는 lease 로 보냄";
+		start(&b);
+		soon = two_leases(&b, newest_ends_first);
+		b.hw.timer_dead = true;
+		fake_run(&b.hw, soon + FB3_CUTOFF_LATE_US - 21);
+		b.link.sensor_due_us = b.hw.now;
+		b.hw.step = 7;
+		CHECK(sensor(&b, &s) && !b.cutoff.fault && s.source_sample == 2);
+		CHECK(s.clock_sequence == (newest_ends_first ? 1u : 2u));
+		b.hw.step = 0;
+	}
 }
 
 static void test_sensor_stops(void)
@@ -1533,6 +1594,7 @@ int main(void)
 	test_sensor_shares_samples_with_reply();
 	test_probe_close_to_sample();
 	test_sensor_lease_choice();
+	test_sensor_sees_fault_while_choosing();
 	test_sensor_stops();
 	test_sensor_skips_bad_sample();
 	test_vectors();

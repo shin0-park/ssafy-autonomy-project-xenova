@@ -195,37 +195,52 @@ static size_t on_clock_probe(struct fb3_link *link, const struct fb3_frame *fram
 	return answer_probe(link, wire, cap);
 }
 
-/* 설치돼 있고 아직 기한 전인 lease 가운데 clock_sequence 가 가장 큰 것. 없으면 NULL */
+/* 설치돼 있고 아직 기한 전인 lease 가운데 clock_sequence 가 가장 큰 것. 없으면 NULL.
+ * 순번이 큰 것부터 조회하고, 마지막으로 조회한 것만 돌려준다. 조회는 걸려 있는 기한을 모두 검사하므로,
+ * 뒤의 조회에서 타이머 고장이 드러나면 앞서 받은 답은 더는 맞지 않는다 */
 static const struct fb3_lease *newest_live_lease(struct fb3_link *link)
 {
-	const struct fb3_lease *newest = NULL;
+	uint64_t below = UINT64_MAX;
 
-	for (unsigned i = 0; i < FB3_CUTOFF_SLOTS; i++) {
-		const struct fb3_lease *lease = &link->leases[i];
+	for (;;) {
+		unsigned pick = FB3_CUTOFF_SLOTS;
 
-		if (lease->installed
-				&& (newest == NULL || lease->install.clock_sequence > newest->install.clock_sequence)
-				&& fb3_cutoff_query(link->cutoff, i) == FB3_CUTOFF_LIVE) {
-			newest = lease;
+		for (unsigned i = 0; i < FB3_CUTOFF_SLOTS; i++) {
+			const struct fb3_lease *lease = &link->leases[i];
+
+			if (lease->installed && lease->install.clock_sequence < below
+					&& (pick == FB3_CUTOFF_SLOTS
+					    || lease->install.clock_sequence > link->leases[pick].install.clock_sequence)) {
+				pick = i;
+			}
 		}
+		if (pick == FB3_CUTOFF_SLOTS) {
+			return NULL;
+		}
+		if (fb3_cutoff_query(link->cutoff, pick) == FB3_CUTOFF_LIVE) {
+			return &link->leases[pick];
+		}
+		below = link->leases[pick].install.clock_sequence;
 	}
-	return newest;
 }
 
 /* 지금 표본을 떠서 SENSOR 로 묶는다. 살아 있는 lease 가 없거나 표본을 쓸 수 없으면 한 주기 뒤에 다시 본다 */
 static size_t send_sensor(struct fb3_link *link, uint64_t now, uint8_t *wire, size_t cap)
 {
-	const struct fb3_lease *lease = newest_live_lease(link);
+	const struct fb3_lease *lease;
 	struct fb3_sensor sensor;
 	struct fb3_sample sample;
 	uint8_t payload[FB3_SENSOR_SIZE];
 	size_t len;
 
 	link->sensor_due_us = now + FB3_SENSOR_PERIOD_US;
-	/* 표본 시각은 앞 표본보다 뒤이고 그 lease 의 기한보다 앞이어야 한다 */
-	if (lease == NULL || link->sample_sequence >= FB3_U63_MAX
-			|| !link->port.latch(link->port.ctx, &sample) || !sample_valid(link, &sample)
-			|| sample.device_us <= link->sample_us || sample.device_us >= lease->install.cutoff_device_us) {
+	if (link->sample_sequence >= FB3_U63_MAX || !link->port.latch(link->port.ctx, &sample)
+			|| !sample_valid(link, &sample) || sample.device_us <= link->sample_us) {
+		return 0;
+	}
+	/* 표본을 뜬 뒤에 lease 를 고른다. 그래야 표본을 뜨는 사이에 기한이 지났거나 타이머 고장이 드러난 것을 놓치지 않는다 */
+	lease = newest_live_lease(link);
+	if (lease == NULL || sample.device_us >= lease->install.cutoff_device_us) {
 		return 0;
 	}
 
