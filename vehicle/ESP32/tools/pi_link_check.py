@@ -164,6 +164,8 @@ def main():
     parser.add_argument('--platform', default=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
                                                            '..', 'platform'),
                         help='feedback-3 가 들어 있는 platform 폴더 (기본: 이 저장소)')
+    parser.add_argument('--seconds', type=float, default=0.5,
+                        help='부분 호환성 시험에서 첫 lease 를 받은 뒤 더 주고받는 시간 (기본 0.5)')
     args = parser.parse_args()
     sys.stdout.reconfigure(errors='backslashreplace')
     gateway = load_gateway(args.platform)
@@ -200,7 +202,7 @@ def main():
         sink = make_sink(gateway, relay, config, firmware, encoder_bits)
         try:
             poll_until(sink, LEASE_WAIT_S, lambda: any(lease['ack'] for lease in sink.leases.values()))
-            poll_until(sink, 0.5, lambda: False)
+            poll_until(sink, args.seconds, lambda: False)
             acks = [CLOCK_ACK3.unpack(row[1]) for row in relay.from_device if row[0] == CLOCK_ACK]
             check(sink.ready and sink.fault is None, f'Pi 가 HELLO_ACK 를 받아들임 (ready {sink.ready}, fault {sink.fault})')
             check(relay.count(relay.from_pi, CLOCK_PROBE) >= 2
