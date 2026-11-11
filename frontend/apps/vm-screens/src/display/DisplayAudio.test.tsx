@@ -52,6 +52,7 @@ describe('DisplayAudio (운전자 화면 음악 카드)', () => {
 
     expect(audio.src).toBe(MUSIC.src);
     expect(MUSIC.src).toMatch(/interaction-theme.*\.mp3$/);
+    expect(audio.src).not.toMatch(/^\/audio\//);
     expect(audio.loop).toBe(true);
     expect(audio.load).toHaveBeenCalledOnce();
     expect(audio.play).not.toHaveBeenCalled();
