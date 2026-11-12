@@ -494,8 +494,8 @@ class Feedback3SerialSink(FeedbackSerialSink):
                 report=FEEDBACK3.unpack(hold['feedback'])
                 rows=[row for row in snapshot['rows'] if row['pi_sample_us']-row['clock_error_us']>=pin['submitted_us']]
                 if rows:
-                    end=rows[-1]['pi_sample_us']-rows[-1]['clock_error_us']
-                    while len(rows)>2 and end-rows[1]['pi_sample_us']-rows[1]['clock_error_us']>=self.stationary_policy.window_us:rows.pop(0)
+                    newest=rows[-1]['pi_sample_us']-rows[-1]['clock_error_us']
+                    while len(rows)>2 and newest-rows[1]['pi_sample_us']-rows[1]['clock_error_us']>=self.stationary_policy.window_us:rows.pop(0)
                 window=tuple(encode(schema.VehicleSample(major=1,**{**row,'gateway_instance':pin['gateway']})) for row in rows)
                 if len(window)<2:return None
                 check_stationary_window(window,current,self.odometry.host_boot,pin['gateway'],sample['pi_session'],
