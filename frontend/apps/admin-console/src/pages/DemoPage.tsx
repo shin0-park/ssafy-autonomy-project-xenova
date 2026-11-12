@@ -67,12 +67,11 @@ export function DemoPage() {
       </div>
       {/* 시뮬레이터 구성일 때만 (실차 구성에는 없다) */}
       <SimTrackControl />
-      <div className={styles.cols2}>
-        <Card title="수동주행 입력">
-          <ManualInput />
-          <Resume />
-        </Card>
-      </div>
+      {/* 화면 배치 카드가 빠져 한 장만 남았으므로 한 줄 전체를 쓴다 */}
+      <Card title="수동주행 입력">
+        <ManualInput />
+        <Resume />
+      </Card>
     </div>
   );
 }
