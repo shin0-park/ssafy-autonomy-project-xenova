@@ -1,7 +1,7 @@
 // Xenova ESP32 펌웨어 (Arduino-ESP32 3.x, 보드 ESP32 Dev Module).
 // 게이트웨이와 USB 시리얼로 feedback-3 프레임을 주고받는다.
 // 세션(HELLO)과 시각 설치(CLOCK)에 답하고, lease 가 살아 있는 동안 엔코더 표본(SENSOR)을 20 ms 마다 보낸다.
-// DRIVE·STOP 명령을 모터와 서보에 걸고 REPORT 로 알리며, 명령의 기한이 지나면 타이머가 모터 출력을 끊는다.
+// DRIVE·STOP·HOLD_STEER 명령을 모터와 서보에 걸고 REPORT 로 알리며, 명령의 기한이 지나면 타이머가 모터 출력을 끊는다.
 #include <driver/gptimer.h>
 #include <esp_app_desc.h>
 #include <esp_random.h>
@@ -162,7 +162,7 @@ void startLink() {
 }
 
 void setup() {
-  // 켜지면 모터 PWM 은 0 이고 서보에는 펄스를 내지 않는다. 첫 DRIVE 가 올 때 서보가 움직인다
+  // 켜지면 모터 PWM 은 0 이고 서보에는 펄스를 내지 않는다. 첫 DRIVE 나 HOLD_STEER 가 올 때 서보가 움직인다
   pinMode(DIR1, OUTPUT);
   pinMode(DIR2, OUTPUT);
   digitalWrite(DIR1, LOW);
