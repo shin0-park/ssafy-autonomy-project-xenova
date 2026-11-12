@@ -41,7 +41,7 @@ xenova:
   template-catalog:
     templates:
       - template-id: debian-13-arm64
-        version: "1.0.7"
+        version: "1.0.8"
         display-name: Debian 13
         min-memory-mib: 128
       - template-id: ubuntu-24.04-arm64
@@ -69,9 +69,8 @@ xenova:
       missing-threshold: 2
       creation-grace: 20m
   event:
-    # Tests call AgentStatusWatcher.check() and VmStateWatcher.check() themselves.
+    # Tests call AgentStatusWatcher.check() themselves.
     agent-status-check-interval-ms: 3600000
-    vm-state-check-interval-ms: 3600000
   report:
     os-evidence:
       required-os-ids:
