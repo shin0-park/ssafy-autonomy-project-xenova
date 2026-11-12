@@ -3,6 +3,8 @@ from collections import OrderedDict
 from types import SimpleNamespace
 from uuid import UUID
 
+import pytest
+
 from xenova_gateway.feedback import Framer, HELLO, HELLO_ACK, packet
 from xenova_gateway.feedback3 import ACK3, CLOCK_PROBE, HELLO3, HELLO_RETRY_US, REQUIRED_CAPS, Feedback3SerialSink
 
@@ -18,7 +20,7 @@ def rig():
     sink.capabilities = 0
     sink.profile = SimpleNamespace(vehicle_config_sha256='a'*64, firmware_sha256='b'*64, probe_timeout_us=200000)
     sink.odometry = SimpleNamespace(config=SimpleNamespace(encoder_bits=32), device_session=lambda session: None,
-        probe=lambda *args: None)
+        probe=lambda *args: None, next_probe_us=lambda: None)
     sink.started = None
     sink.ready = False
     sink.fault = None
@@ -34,6 +36,7 @@ def rig():
     sink.received = sink.rejected = 0
     sink.tof_inbox = SimpleNamespace(reject=lambda **kwargs: None)
     sink._view = lambda: {}
+    sink.snapshot = {}
     now = [START]
     sink.clock = lambda: now[0]
     incoming = []
@@ -91,3 +94,26 @@ def test_retries_stop_at_the_original_handshake_deadline_and_the_fault_stays():
     assert sink.ready and sink.fault == 'DEVICE_HANDSHAKE_TIMEOUT' and not sink._sensor_available()
     poll(1200)
     assert [kind for kind, _ in sent] == [HELLO]*10
+
+
+def test_serial_owner_wakes_for_the_next_hello_only_while_it_is_still_due():
+    sink, sent, incoming, poll = rig()
+    assert sink._next_poll_delay() == pytest.approx(.0001)
+    poll(0)
+    assert sink._next_poll_delay() == pytest.approx(HELLO_RETRY_US/1e6)
+    poll(20)
+    assert sink._next_poll_delay() == pytest.approx(HELLO_RETRY_US/1e6-.02)
+
+    incoming.append(hello_ack())
+    poll(30)
+    assert sink.ready
+    # ready 뒤에 남는 것은 CLOCK_PROBE 응답 기한이다.
+    assert sink._next_poll_delay() == pytest.approx(sink.profile.probe_timeout_us/1e6)
+
+
+def test_serial_owner_has_no_hello_timer_after_the_handshake_fault():
+    sink, sent, incoming, poll = rig()
+    poll(0)
+    poll(510)
+    assert sink.fault == 'DEVICE_HANDSHAKE_TIMEOUT'
+    assert sink._next_poll_delay() is None

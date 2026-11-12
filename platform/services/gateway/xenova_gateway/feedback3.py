@@ -125,6 +125,8 @@ class Feedback3SerialSink(FeedbackSerialSink):
 
     def _poll_deadlines(self):
         yield from super()._poll_deadlines()
+        if self.started is not None and not self.ready and self.fault is None:
+            yield (self.hello_sent_us + HELLO_RETRY_US) / 1_000_000
         if not self.ready or not self._sensor_available():
             return
         if self.outstanding is None:
