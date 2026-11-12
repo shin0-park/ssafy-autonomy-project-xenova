@@ -4,12 +4,22 @@
 
 #include "feedback3/codes.h"
 
-/* 구현한 기능만 알린다. Pi 가 요구하는 0x01f7 에 정지 조향(STATIONARY_STEER)과 단일 존 ToF(TOF_SINGLE)를
- * 더한 0x0df7 이다. 조향 측정(STEERING)은 없다 */
+/* 구현한 기능만 알린다. Pi 가 요구하는 0x01f7 에 정지 조향(STATIONARY_STEER), 단일 존 ToF(TOF_SINGLE),
+ * 근거리 제동(PROXIMITY_GUARD)을 더한 0x1df7 이다. 조향 측정(STEERING)은 없다 */
 #define XENOVA_CAPABILITIES \
 	(FB3_CAP_ACCEPT | FB3_CAP_APPLY | FB3_CAP_VELOCITY | FB3_CAP_STATIONARY | FB3_CAP_ODOMETRY \
 	 | FB3_CAP_ABS_EXPIRY | FB3_CAP_CLOCK4_LATCH | FB3_CAP_DIRECTION_GATE | FB3_CAP_STATIONARY_STEER \
-	 | FB3_CAP_TOF_SINGLE)
+	 | FB3_CAP_TOF_SINGLE | FB3_CAP_PROXIMITY_GUARD)
+
+/* 근거리 제동. 센서가 이보다 가까운 물체를 보면 그 방향을 막고(STOP), 이보다 멀어져야 푼다(CLEAR).
+ * 판단에 쓸 관측이 STALE 동안 없으면 막는다. 센서는 100 ms 마다 재므로 측정 하나를 거르는 것까지 봐준다.
+ * 차량 제어 명세 §4.3 의 30 cm 이고, 실제 제동 거리로 정한 값이 아니다 */
+#define XENOVA_PROXIMITY_STOP_MM 300
+#define XENOVA_PROXIMITY_CLEAR_MM 330
+#define XENOVA_PROXIMITY_STALE_US 250000
+#if XENOVA_PROXIMITY_STOP_MM >= XENOVA_PROXIMITY_CLEAR_MM
+#error "근거리 제동을 푸는 거리는 막는 거리보다 커야 한다"
+#endif
 
 /* ToF 의 등록 sensor profile. Pi 의 설치 profile 에 같은 revision 과 digest 를 넣어야 관측을 받는다.
  * 무엇을 해시할지 정해지기 전까지 쓰는 임시값으로, ASCII 문자열 "xenova-esp32-tof-front-dev-1",
