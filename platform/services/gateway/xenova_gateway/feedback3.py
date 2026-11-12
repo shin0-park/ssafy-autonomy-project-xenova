@@ -70,14 +70,14 @@ class Feedback3SerialSink(FeedbackSerialSink):
         self._matched_stop_snapshot=None;self._direction_snapshot=None;self.phase_key=None;self.phase_end=0
         self._vehicle_wire_cache=OrderedDict()
         self.hold_row=None;self.hold_start=None
-        self.proximity=None;self.proximity_sample=0;self.proximity_rejected=0
+        self.proximity=None;self.proximity_rejected=0
         self.tof_inbox=TofInbox();self._tof_selection=None;self._tof_context_snapshot=None
         super().__init__(*args,**kwargs)
         self.protocol_version=3;self.odometry.clock_profile3=True
 
     @property
     def proximity_view(self):
-        """가장 새 표본이 알린 막힌 방향. 근거리 제동을 알리지 않은 장치는 None 이다."""
+        """odometry 가 받아들인 가장 새 표본이 알린 막힌 방향. 근거리 제동을 알리지 않은 장치는 None 이다."""
         blocked=getattr(self,'proximity',None)
         return dict(proximity_front_blocked=None if blocked is None else bool(blocked&PROXIMITY_FRONT),
             proximity_rear_blocked=None if blocked is None else bool(blocked&PROXIMITY_REAR),
@@ -330,10 +330,12 @@ class Feedback3SerialSink(FeedbackSerialSink):
         lo,hi=stamp+lower,min(stamp+upper,now)
         if not 0<=lo<=hi<=now or now-lo>self.odometry.config.maximum_sample_age_us:
             raise FeedbackError('sensor3 observation window')
+        blocked=None
         if self.capabilities&PROXIMITY_CAPABILITY:
             blocked=quality&(PROXIMITY_FRONT|PROXIMITY_REAR);quality&=~blocked
-            if sample>self.proximity_sample:self.proximity_sample=sample;self.proximity=blocked
         self.odometry.observe_mapped(self.pi_session,self.device_session,stamp,sample,left,right,quality,steer,error,lo,hi)
+        # odometry 가 받아들인 표본만 막힘 상태를 바꾼다. 순번이 뒤로 간 표본도 odometry 가 거절한다.
+        if blocked is not None:self.proximity=blocked
 
     @property
     def matched_stop(self):

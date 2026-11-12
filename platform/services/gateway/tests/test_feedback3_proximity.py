@@ -39,7 +39,7 @@ def rig(capabilities=REQUIRED | PROXIMITY_CAPABILITY):
     sink.capabilities = capabilities
     sink.fault = None
     sink._sensor_blocked_reason = None
-    sink.proximity, sink.proximity_sample, sink.proximity_rejected = None, 0, 0
+    sink.proximity, sink.proximity_rejected = None, 0
     sink.leases = OrderedDict([(1, dict(sequence=1, probe=1, reference=NOW_US, lower=-1000, upper=1000,
                                         expires=NOW_US + 800000, cutoff=NOW_US + 700000, ack=True))])
     sink.pending = OrderedDict()
@@ -115,11 +115,36 @@ def test_late_older_sample_does_not_move_the_blocked_state_back():
     sensor(sink, 1, 1)
     sensor(sink, 3, 1 | PROXIMITY_FRONT)
     # 순번이 앞선 표본이 늦게 와도 막힘 상태는 최신 표본의 것이다
-    try:
+    with pytest.raises(ValueError, match='ODOM_SAMPLE_ORDER'):
         sensor(sink, 2, 1, at_us=NOW_US + 20000*3 + 1000)
-    except ValueError:
-        pass
-    assert sink.proximity == PROXIMITY_FRONT and sink.proximity_sample == 3
+    assert sink.proximity == PROXIMITY_FRONT
+
+
+@pytest.mark.parametrize('quality', [0, PROXIMITY_REAR, 1 | 2 | 4, 1 | 0x20])
+def test_sample_refused_by_odometry_does_not_change_the_blocked_state(quality):
+    sink = rig()
+    sensor(sink, 1, 1)
+    sensor(sink, 2, 1 | PROXIMITY_FRONT)
+    # odometry 가 받지 않는 표본이다. 순번이 크게 뛰어도 그 표본의 막힘 bit 로 상태를 바꾸지 않는다
+    with pytest.raises(ValueError, match='ODOM_SENSOR_QUALITY'):
+        sensor(sink, 100, quality, at_us=NOW_US + 50000)
+    assert sink.proximity == PROXIMITY_FRONT
+    # 그 뒤의 정상 표본은 odometry 와 막힘 상태에 모두 반영된다
+    sensor(sink, 3, 1 | PROXIMITY_REAR)
+    assert sink.odometry.samples[-1]['source_sample'] == 3
+    assert sink.proximity == PROXIMITY_REAR
+    sensor(sink, 4, 1)
+    assert sink.proximity == 0
+
+
+def test_sample_outside_its_lease_window_does_not_change_the_blocked_state():
+    sink = rig()
+    sensor(sink, 1, 1)
+    sensor(sink, 2, 1 | PROXIMITY_FRONT)
+    # lease 의 기한 뒤에 받은 표본은 odometry 에 닿기 전에 버려진다
+    with pytest.raises(ValueError, match='sensor3 lease/counter'):
+        sensor(sink, 3, 1, at_us=NOW_US + 800000)
+    assert sink.proximity == PROXIMITY_FRONT
 
 
 def test_clock_reply_sample_carries_the_blocked_bits_too():
@@ -137,7 +162,7 @@ def test_clock_reply_sample_carries_the_blocked_bits_too():
     sink.clock = lambda: at/1e6
     sink._send = lambda raw: None
     sink._receive(CLOCK_REPLY, reply, at/1e6)
-    assert sink.proximity == PROXIMITY_REAR and sink.proximity_sample == 2
+    assert sink.proximity == PROXIMITY_REAR
     assert sink.odometry.first_error is None
 
 
