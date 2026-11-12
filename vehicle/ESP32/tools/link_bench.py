@@ -635,7 +635,7 @@ def run(flow, lease_us, late_us, drive, report, tof=False, wall_mm=0):
         # 막힌 방향의 DRIVE 는 거절된다. 아래는 앞뒤로 다 가 보므로 두 방향이 모두 열려 있어야 한다
         blocked = flow.sensors[-1][6] & (FRONT_BLOCKED | REAR_BLOCKED)
         drive = check(not blocked, f'근거리 제동이 막고 있는 방향이 없음 (막힌 방향: {blocked_name(blocked)}). '
-                                   '막혀 있으면 센서 앞 33 cm 안을 비우고 다시 한다. DRIVE 는 보내지 않고 넘어간다')
+                                   f'막혀 있으면 센서 앞 {CLEAR_MM // 10} cm 안을 비우고 다시 한다. DRIVE 는 보내지 않고 넘어간다')
     if drive:
         # DRIVE 는 출력에 걸리고, 기한이 지나면 장치가 스스로 끊는다. 엔코더 누계로 본다
         before = ticks()

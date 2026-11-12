@@ -22,7 +22,7 @@ PC 에서 게이트웨이 코드를 돌리는 것이므로 실제 Pi 의 USB 와
 
   근거리 제동: 시뮬레이터에 --wall-mm 을 주면 3·4 대신 한다. 앞 벽으로 DRIVE 를 이어 보내, 장치가 스스로 서고
      막힌 방향의 DRIVE 를 PROXIMITY_BLOCKED 로 거절하는 동안 Pi 가 그것을 고장으로 보지 않는지, 물러나면 풀리는지 본다.
-     근거리 제동 수용이 들어 있는 게이트웨이 코드가 필요하다. 벽은 400 mm 쯤으로 준다. Pi 의 정지 확인은 달린 거리가
+     근거리 제동 수용이 들어 있는 게이트웨이 코드가 필요하다. 벽은 250 mm 쯤으로 준다. Pi 의 정지 확인은 달린 거리가
      늘수록 통과하기 어려워져서(이 도구의 설정으로는 0.4 m 쯤부터 통과하지 못한다) 3·4 와 한 번에 하지 않는다.
 
 펌웨어가 알리는 capability 에 Pi 필수 bit 가 모자라면 Pi 가 HELLO_ACK 를 받지 않는 것을 먼저 확인하고,
@@ -31,7 +31,7 @@ PC 에서 게이트웨이 코드를 돌리는 것이므로 실제 Pi 의 USB 와
 게이트웨이 소스(feedback-3 가 들어 있는 platform/)와 protobuf==6.33.6, paho-mqtt, pyserial 이 필요하다.
 
   python pi_link_check.py --platform <저장소>/platform --sim <빌드 폴더>/sim_link
-  python pi_link_check.py --platform <저장소>/platform --sim <빌드 폴더>/sim_link --wall-mm 400
+  python pi_link_check.py --platform <저장소>/platform --sim <빌드 폴더>/sim_link --wall-mm 250
   python pi_link_check.py --platform <저장소>/platform --port COM8
 """
 import argparse

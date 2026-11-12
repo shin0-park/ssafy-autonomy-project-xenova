@@ -33,7 +33,7 @@ PROXIMITY_CAP = 0x1000  # ToF 로 가까운 물체를 보면 그 방향의 출�
 FRONT_BLOCKED = 0x08    # 표본 quality 의 막힘 bit. PROXIMITY_CAP 을 알린 장치만 쓴다
 REAR_BLOCKED = 0x10
 # 근거리 제동의 기준 거리와 엔코더 한 칸의 거리 (device_config.h 의 XENOVA_PROXIMITY_STOP_MM·CLEAR_MM, XENOVA_UM_PER_TICK)
-STOP_MM, CLEAR_MM = 300, 330
+STOP_MM, CLEAR_MM = 150, 180
 UM_PER_TICK = 164
 MAX_FRAME = 256
 REASONS = (
