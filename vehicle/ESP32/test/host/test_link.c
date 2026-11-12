@@ -2578,6 +2578,8 @@ static void test_tof(void)
 
 	current = "tof: 알리지 않은 설정에서는 센서를 읽지 않음";
 	start(&b);
+	b.link.config.tof[0].config_revision = 4;
+	b.link.config.tof[1].config_revision = 5;
 	at = open_with_lease(&b, 900000);
 	tof_put(&b, 0, at + 1000, 600, FB3_TOF_VALID, TOF_A, 1);
 	CHECK(nothing_sent(&b) && b.hw.tof_asked[0] == 0 && b.hw.tof_asked[1] == 0);
@@ -2586,6 +2588,14 @@ static void test_tof(void)
 	start_tof(&b);
 	tof_put(&b, 0, 1000, 600, FB3_TOF_VALID, TOF_A, 1);
 	CHECK(nothing_sent(&b) && b.hw.tof_asked[0] == 0);
+
+	current = "tof: 첫 관측이라도 NIL instance 나 generation 0 은 버림";
+	start_tof(&b);
+	at = open_with_lease(&b, 900000);
+	tof_put(&b, 0, at + 100, 600, FB3_TOF_VALID, TOF_A, 0);
+	CHECK(nothing_sent(&b));
+	tof_put(&b, 0, at + 200, 600, FB3_TOF_VALID, NIL, 1);
+	CHECK(nothing_sent(&b) && b.link.tof_dropped[0] == 2 && b.link.tof[0].generation == 0);
 
 	current = "tof: lease 가 있으면 새 관측을 TOF_SAMPLE 로 보냄";
 	start_tof(&b);
@@ -2640,7 +2650,7 @@ static void test_tof(void)
 	CHECK(nothing_sent(&b));
 	tof_put(&b, 0, ++stamp, 600, FB3_TOF_BAD_RETURN + 1, TOF_A, 1);
 	CHECK(nothing_sent(&b));
-	tof_put(&b, 0, ++stamp, 600, FB3_TOF_VALID, NIL, 1);
+	tof_put(&b, 0, ++stamp, 600, FB3_TOF_VALID, NIL, 9);
 	CHECK(nothing_sent(&b));
 	tof_put(&b, 0, ++stamp, 600, FB3_TOF_VALID, TOF_A, 0);
 	CHECK(nothing_sent(&b));
