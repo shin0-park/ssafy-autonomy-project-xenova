@@ -1,4 +1,4 @@
-import { Button, Card, useToast } from '@xenova/ui';
+import { Button, Card, Modal, useToast } from '@xenova/ui';
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { commandErrorCode } from '../api/commandStatus';
@@ -200,9 +200,12 @@ export function SimulatorStressLab() {
   const [delayMs, setDelayMs] = useState(20);
   const [delayDuration, setDelayDuration] = useState(30);
   const toast = useToast();
+  // 되돌리기 어려운 장애 주입(Agent 종료·연산 지연)은 확인 창을 거친다
+  const [confirm, setConfirm] = useState<'agentExit' | 'delay' | null>(null);
 
   function selectVm(nextVmId: string) {
     setVmId(nextVmId);
+    setConfirm(null);
     setSent(null);
     setFeedback(null);
     setCpuAmount(1);
@@ -472,7 +475,7 @@ export function SimulatorStressLab() {
                         실행하면 Agent가 결과 전달 후 종료됩니다. 대상 이미지에 데모 명령 설정이 필요합니다.
                       </p>
                     </div>
-                    <Button disabled={!ready || busy} onClick={() => void sendAgentExit()}>
+                    <Button disabled={!ready || busy} onClick={() => setConfirm('agentExit')}>
                       Agent 종료 실행
                     </Button>
                   </div>
@@ -516,7 +519,7 @@ export function SimulatorStressLab() {
                       delayDuration < 1 ||
                       delayDuration > 120
                     }
-                    onClick={() => void sendDelay()}
+                    onClick={() => setConfirm('delay')}
                   >
                     연산 지연 시작
                   </Button>
@@ -578,6 +581,54 @@ export function SimulatorStressLab() {
           </section>
         </>
       )}
+      <Modal
+        open={confirm !== null && Boolean(vm)}
+        title={confirm === 'agentExit' ? 'Agent 종료' : '주행 연산 지연'}
+        onClose={() => setConfirm(null)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setConfirm(null)}>
+              취소
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                const action = confirm;
+                setConfirm(null);
+                if (action === 'agentExit') void sendAgentExit();
+                else if (action === 'delay') void sendDelay();
+              }}
+            >
+              {confirm === 'agentExit' ? 'Agent 종료' : '지연 시작'}
+            </Button>
+          </>
+        }
+      >
+        {vm && confirm && (
+          <div className={styles.deleteConfirm}>
+            <span aria-hidden="true">!</span>
+            <div>
+              {confirm === 'agentExit' ? (
+                <>
+                  <strong>‘{vm.name}’ VM의 Agent를 종료하시겠습니까?</strong>
+                  <p>
+                    Agent가 결과를 보낸 뒤 종료되어 heartbeat가 끊깁니다. 자동 복구로 Agent가 다시 뜰 때까지
+                    이 VM에 부하·명령을 보낼 수 없습니다.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <strong>‘{vm.name}’ VM의 주행 연산에 지연을 넣으시겠습니까?</strong>
+                  <p>
+                    주행 연산 루프에 {delayMs} ms 지연을 {delayDuration}초 동안 넣습니다. 그동안 주행 명령이
+                    늦게 나가 차량 반응이 늦어질 수 있습니다.
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

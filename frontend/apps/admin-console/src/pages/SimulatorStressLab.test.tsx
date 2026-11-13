@@ -178,3 +178,48 @@ describe('부하 실험실 결과 문구 (영어 상태값·명령 ID·(CODE) �
     noRaw(box);
   });
 });
+
+describe('Agent 종료·연산 지연 확인 창', () => {
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+      this.open = false;
+    };
+  });
+
+  it('[Agent 종료 실행]은 대상 VM·영향을 보이고, 취소하면 요청을 보내지 않는다', async () => {
+    state.exit.mockResolvedValue({ command_id: 'cmd-exit' });
+    renderLab();
+    await userEvent.click(screen.getByRole('button', { name: 'Agent 종료 실행' }));
+    expect(state.exit).not.toHaveBeenCalled();
+    expect(screen.getByText('‘interaction’ VM의 Agent를 종료하시겠습니까?')).toBeInTheDocument();
+    expect(screen.getByText(/heartbeat가 끊깁니다/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: '취소' }));
+    expect(state.exit).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Agent 종료 실행' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Agent 종료' }));
+    expect(state.exit).toHaveBeenCalledTimes(1);
+  });
+
+  it('[연산 지연 시작]은 지연값·시간을 보이고, 확인해야 요청을 보낸다', async () => {
+    state.delay.mockResolvedValue({ command_id: 'cmd-delay' });
+    renderLab();
+    await userEvent.click(screen.getByRole('button', { name: /autonomous/ }));
+    await userEvent.click(screen.getByRole('button', { name: '연산 지연 시작' }));
+    expect(state.delay).not.toHaveBeenCalled();
+    expect(screen.getByText('‘autonomous’ VM의 주행 연산에 지연을 넣으시겠습니까?')).toBeInTheDocument();
+    expect(screen.getByText(/20 ms 지연을 30초 동안/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: '취소' }));
+    expect(state.delay).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: '연산 지연 시작' }));
+    await userEvent.click(screen.getByRole('button', { name: '지연 시작' }));
+    expect(state.delay).toHaveBeenCalledTimes(1);
+    expect(state.delay).toHaveBeenCalledWith({ delay_ms: 20, duration_s: 30 });
+  });
+});
