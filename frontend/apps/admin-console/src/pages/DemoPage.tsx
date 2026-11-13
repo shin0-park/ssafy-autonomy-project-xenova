@@ -2,6 +2,7 @@ import { Button, Card, Modal, StatusBadge } from '@xenova/ui';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { ApiError } from '../api/client';
+import { commandErrorCode } from '../api/commandStatus';
 import { useCommandStatus, useStartAppExit, useStartDomainKill, useVms } from '../api/queries';
 import type { Vm } from '../api/types';
 import { MODE_HEALTH, MODE_LABEL, ROLES, vmOf } from '../domain/roles';
@@ -186,7 +187,7 @@ function AppExitAction({ vm, open, onClose }: { vm: Vm; open: boolean; onClose: 
     fault = true;
   } else if (result?.status === 'REJECTED' || result?.status === 'FAILED') {
     // 거부를 성공처럼 보이지 않게: 사유만 보인다 (DEMO_DISABLED 등)
-    text = `VM 이 명령을 거부했습니다 — ${result.message ?? result.status}`;
+    text = `VM 이 명령을 거부했습니다 — ${commandErrorCode(result) ?? result.status}`;
     fault = true;
   } else if (result) text = `자율주행 앱 종료 명령 ${result.status} — 위 명령·생존 신호가 끊기는지 보세요.`;
   else if (commandId) text = '명령을 보냈습니다. VM 의 응답을 기다리는 중…';

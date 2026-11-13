@@ -505,7 +505,7 @@ export function SimulatorStressLab() {
                 }
               >
                 <strong>{command.data ? `명령 ${command.data.status}` : '명령 전송'}</strong>
-                <span>{command.data?.message || feedback}</span>
+                <span>{feedback}</span>
                 {commandId && <code>{commandId}</code>}
               </div>
             )}
