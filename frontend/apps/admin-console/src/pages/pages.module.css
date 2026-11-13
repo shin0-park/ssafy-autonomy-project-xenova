@@ -2112,11 +2112,43 @@ button.chip:hover:not(.chipOn) {
   font-family: var(--x-font-mono);
   font-variant-numeric: tabular-nums;
 }
+.detailEventRow:not([data-head]) {
+  cursor: pointer;
+}
+/* 내용 칸은 버튼(키보드로 펼치기). 모양은 글자 그대로 */
 .detailEventText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.detailEventText:focus-visible {
+  outline: 2px solid var(--x-primary);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.detailEventLine {
   overflow: hidden;
   min-width: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* 펼친 행: 전체 내용을 줄바꿈하고 title 설명을 아래 작은 회색 글로 */
+.detailEventRow[data-open] .detailEventLine {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.detailEventMore {
+  color: var(--x-text-muted);
+  font-size: var(--x-text-xs);
+  overflow-wrap: anywhere;
 }
 /* 이벤트 화면: 시각 | 상태 | 대상 | 내용, 시각은 밀리초까지 (S15P31E110-462) */
 .detailEventRow[data-target] {
