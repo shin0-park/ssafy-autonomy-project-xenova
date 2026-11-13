@@ -314,6 +314,29 @@ describe('가운데 차량 패널', () => {
     expect(screen.getByTestId('steer-value')).toHaveTextContent('0°');
   });
 
+  it('범위 밖 값: 거대한 숫자·Infinity 대신 "—"·범위 밖, 조향은 최대각에서 자르고 경고색', () => {
+    const { rerender } = show(driving({ v_mps: 1e9, batt_v: 1e9, max: 1e308, steer_rad: 3.14 }));
+    expect(screen.getByTestId('speed-value')).toHaveTextContent(/^—$/);
+    expect(screen.getByTestId('speed-gauge')).toHaveTextContent('범위 밖');
+    expect(screen.getByTestId('speed-max')).toHaveTextContent('MAX —');
+    expect(screen.getByTestId('speed-scale-end')).toHaveTextContent(/^1$/);
+    expect(screen.getByTestId('battery-value')).toHaveTextContent('—');
+    expect(screen.getByTestId('battery-sub')).toHaveTextContent('범위 밖');
+    expect(screen.getByTestId('steer-value')).toHaveTextContent('32° 좌');
+    expect(screen.getByTestId('steer-sub')).toHaveTextContent('±32° 초과');
+    expect(screen.getByRole('group', { name: '조향 각도' })).toHaveAttribute('data-tone', 'warning');
+    expect(screen.getByTestId('wheel-front-left')).toHaveAttribute('data-angle', '-32.0');
+    expect(screen.getByTestId('combined')).not.toHaveTextContent(/Infinity|NaN|e\+|000000/);
+    next(driving({ steer_rad: -1e9 }), rerender);
+    expect(screen.getByTestId('steer-value')).toHaveTextContent('32° 우');
+    expect(screen.getByTestId('wheel-front-right')).toHaveAttribute('data-angle', '32.0');
+  });
+
+  it('반올림하면 0 인 음수 속도는 "-0.00" 대신 "0.00"', () => {
+    show(driving({ v_mps: -0.003 }));
+    expect(screen.getByTestId('speed-value')).toHaveTextContent(/^0\.00$/);
+  });
+
   it('위쪽 알약 칸에 현재 시각', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 10, 11, 9, 5));

@@ -14,8 +14,9 @@ import {
 import {
   batteryOf,
   driverMode,
+  fixed2,
   gaugeMaxOf,
-  MAX_STEER_RAD,
+  MAX_STEER_DEG,
   maxSpeedOf,
   steeringOf,
   vehicleOf,
@@ -49,9 +50,6 @@ function useClock() {
 const short = (v: number) => String(Number(v.toFixed(2)));
 
 const NO_SAMPLES: SpeedSample[] = [];
-
-/** 조향 최대각 (도) */
-const MAX_STEER_DEG = Math.round((MAX_STEER_RAD * 180) / Math.PI);
 
 /**
  * 주행 모드 표시: 색 점 + 색 글자. 안전 정지만 옅은 위험색 바탕·위험색 테두리 + 작은 경고 아이콘 (글자 크기는 같다)
@@ -159,6 +157,9 @@ export function CombinedPage() {
   const scaleMax = gaugeMaxOf(maxSpeed);
   const battery = connected ? batteryOf(p) : null;
   const voltage = battery === null ? null : (live?.batt_v ?? null);
+  // 숫자는 왔지만 물리 범위 밖이라 버린 값 (driveExtras VEHICLE_RANGE)
+  const speedRejected = live?.outOfRange.v_mps ?? false;
+  const battRejected = live?.outOfRange.batt_v ?? false;
   const recorded = useSpeedHistory(p, speed, connected, mode.tone);
   // 끊긴 동안은 그리지 않고 기록만 둔다 (돌아오면 이어서 그린다)
   const history = connected ? recorded : NO_SAMPLES;
@@ -259,7 +260,7 @@ export function CombinedPage() {
               caption="BATTERY"
               label="배터리 잔량 (전압 기반 추정)"
               value={battery === null ? '—' : `${battery}%`}
-              sub={voltage === null ? '수신 대기' : `${voltage.toFixed(1)} V`}
+              sub={voltage === null ? (battRejected ? '범위 밖' : '수신 대기') : `${voltage.toFixed(1)} V`}
               tone={batteryTone}
             />
             <SideInfo
@@ -269,8 +270,14 @@ export function CombinedPage() {
               caption="STEERING"
               label="조향 각도"
               value={steer === null ? '—' : steer.side ? `${steer.deg}° ${steer.side}` : '0°'}
-              sub={steer === null ? '수신 대기' : `최대 ±${MAX_STEER_DEG}°`}
-              tone="interaction"
+              sub={
+                steer === null
+                  ? '수신 대기'
+                  : steer.clipped
+                    ? `±${MAX_STEER_DEG}° 초과`
+                    : `최대 ±${MAX_STEER_DEG}°`
+              }
+              tone={steer?.clipped ? 'warning' : 'interaction'}
             />
           </div>
           <div className={styles.vehicleStage}>
@@ -278,7 +285,11 @@ export function CombinedPage() {
             <div className={styles.carStage}>
               <CarTop steerDeg={steer ? (steer.side === '우' ? -steer.deg : steer.deg) : null} />
             </div>
-            <SideBar id="steer" fraction={steer === null ? null : Math.abs(steer.ratio)} tone="interaction" />
+            <SideBar
+              id="steer"
+              fraction={steer === null ? null : Math.abs(steer.ratio)}
+              tone={steer?.clipped ? 'warning' : 'interaction'}
+            />
           </div>
         </div>
       </section>
@@ -296,13 +307,15 @@ export function CombinedPage() {
         </header>
         <ArcGauge
           id="speed"
-          label={speed === null ? '속도 미확인' : `속도 ${speed.toFixed(2)} m/s`}
+          label={
+            speed === null ? (speedRejected ? '속도 범위 밖' : '속도 미확인') : `속도 ${fixed2(speed)} m/s`
+          }
           fraction={speed === null ? null : Math.abs(speed) / scaleMax}
           // 채움 색 = 현재 주행 모드 색 (미확인이면 중립색)
           tone={mode.tone}
           over={over}
-          value={speed === null ? '—' : speed.toFixed(2)}
-          unit={speed === null ? '속도 수신 대기' : 'm/s'}
+          value={speed === null ? '—' : fixed2(speed)}
+          unit={speed === null ? (speedRejected ? '범위 밖' : '속도 수신 대기') : 'm/s'}
           scaleStart="0"
           scaleEnd={short(scaleMax)}
           boundary={maxSpeed !== null && maxSpeed <= scaleMax ? maxSpeed / scaleMax : null}
@@ -313,7 +326,7 @@ export function CombinedPage() {
           <div className={styles.trendHead}>
             <span>최근 60초</span>
             <span data-testid="speed-average">
-              {average === null ? '평균 —' : `평균 ${average.toFixed(2)} m/s`}
+              {average === null ? '평균 —' : `평균 ${fixed2(average)} m/s`}
             </span>
           </div>
           <SpeedTrend samples={history} scaleMax={scaleMax} />
