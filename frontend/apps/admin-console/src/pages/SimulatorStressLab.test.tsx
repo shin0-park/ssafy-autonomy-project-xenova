@@ -223,3 +223,21 @@ describe('Agent 종료·연산 지연 확인 창', () => {
     expect(state.delay).toHaveBeenCalledWith({ delay_ms: 20, duration_s: 30 });
   });
 });
+
+describe('부하 실험실 VM 목록 라벨', () => {
+  it('OS·VM 상태를 원문(linux·RUNNING) 대신 OS 이름과 한글 상태로', () => {
+    state.vms = [
+      linux('vm-a', 'interaction'),
+      { ...linux('vm-b', 'manual-b'), state: 'stopped' },
+      { ...zephyr, state: 'crashed' },
+    ];
+    renderLab();
+    const grid = screen.getByRole('button', { name: /interaction/ }).parentElement!;
+    expect(grid).toHaveTextContent('Debian');
+    expect(grid).toHaveTextContent('Zephyr');
+    expect(grid).toHaveTextContent('실행 중');
+    expect(grid).toHaveTextContent('꺼짐');
+    expect(grid).toHaveTextContent('비정상 종료');
+    expect(grid).not.toHaveTextContent(/linux|zephyr|RUNNING|STOPPED|CRASHED/);
+  });
+});

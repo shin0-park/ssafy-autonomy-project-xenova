@@ -16,6 +16,7 @@ import {
 import type { CommandState, StressRequest, Vm } from '../api/types';
 import { cpuPercentOf, latest, memoryPercentOf } from '../domain/vmMetrics';
 import { osLabel } from '../domain/roles';
+import { STATE_LABEL } from '../format';
 import styles from './pages.module.css';
 
 const MIB = 1024 * 1024;
@@ -330,14 +331,15 @@ export function SimulatorStressLab() {
               data-selected={item.vm_id === vm?.vm_id || undefined}
               onClick={() => selectVm(item.vm_id)}
             >
+              {/* OS 는 원문(guest_kind) 대신 OS 이름, VM 상태는 한글 (VM 목록과 같은 라벨) */}
               <span className={styles.stressOsBadge} data-kind={item.guest_kind}>
-                {item.guest_kind}
+                {osLabel(item)}
               </span>
               <strong title={item.name}>{item.name}</strong>
               <small>
-                {osLabel(item)} · {item.vcpus} vCPU · {item.memory_mib} MiB
+                {item.vcpus} vCPU · {item.memory_mib} MiB
               </small>
-              <i>{item.state === 'running' ? 'RUNNING' : item.state.toUpperCase()}</i>
+              <i>{STATE_LABEL[item.state] ?? item.state}</i>
             </button>
           ))}
         </div>
@@ -573,7 +575,7 @@ export function SimulatorStressLab() {
               </Card>
               <Card
                 title={vm.guest_kind === 'zephyr' ? '스레드' : '프로세스'}
-                actions={<span className={styles.pinningCardTag}>{vm.guest_kind.toUpperCase()}</span>}
+                actions={<span className={styles.pinningCardTag}>{osLabel(vm)}</span>}
               >
                 <ExecutionSnapshot vm={vm} />
               </Card>
