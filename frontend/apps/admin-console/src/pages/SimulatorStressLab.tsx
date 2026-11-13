@@ -181,10 +181,17 @@ export function SimulatorStressLab() {
   const autoDelay = useStartAutoDelay(vm?.vm_id ?? '');
   const agentExit = useStartAgentExit(vm?.vm_id ?? '');
   const metrics = useMetrics(vm?.vm_id ?? '', Boolean(vm), 5);
-  const [commandId, setCommandId] = useState<string | null>(null);
-  const [agentExitCommand, setAgentExitCommand] = useState(false);
+  // 보낸 명령은 보낸 VM 과 함께 둔다. 지금 선택된 VM 과 같을 때만 조회해서, 응답 전에 VM 을 바꾸거나
+  // 목록 첫 VM 으로 바뀌어도 이전 VM 의 명령 ID 로 새 VM 을 조회하지 않는다 (404 반복 조회 방지)
+  const [sent, setSent] = useState<{ vmId: string; commandId: string; agentExit: boolean } | null>(null);
+  const current = sent && vm && sent.vmId === vm.vm_id ? sent : null;
+  const commandId = current?.commandId ?? null;
+  const agentExitCommand = current?.agentExit ?? false;
   const command = useCommandStatus(vm?.vm_id ?? '', commandId, agentExitCommand);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ vmId: string; text: string } | null>(null);
+  const feedback = notice && vm && notice.vmId === vm.vm_id ? notice.text : null;
+  const setFeedback = (text: string | null, vmId = vm?.vm_id) =>
+    setNotice(text && vmId ? { vmId, text } : null);
   const [cpuAmount, setCpuAmount] = useState(1);
   const [cpuDuration, setCpuDuration] = useState(30);
   const [memoryMib, setMemoryMib] = useState(256);
@@ -195,8 +202,7 @@ export function SimulatorStressLab() {
 
   function selectVm(nextVmId: string) {
     setVmId(nextVmId);
-    setCommandId(null);
-    setAgentExitCommand(false);
+    setSent(null);
     setFeedback(null);
     setCpuAmount(1);
     setMemoryMib(256);
@@ -223,45 +229,48 @@ export function SimulatorStressLab() {
 
   async function sendStress(input: StressRequest) {
     if (!vm) return;
+    // 응답을 기다리는 사이 VM 을 바꿀 수 있으므로 보낸 VM 을 붙잡아 둔다
+    const target = vm.vm_id;
     try {
       setFeedback(null);
       const result = await stress.mutateAsync(input);
-      setAgentExitCommand(false);
-      setCommandId(result.command_id);
-      setFeedback('명령을 전송했습니다. telemetry 변화를 확인하세요.');
+      setSent({ vmId: target, commandId: result.command_id, agentExit: false });
+      setFeedback('명령을 전송했습니다. telemetry 변화를 확인하세요.', target);
       toast.show(`${vm.name}: 부하 명령 전송`, 'ok');
     } catch (error) {
-      setFeedback(errorMessage(error));
+      setFeedback(errorMessage(error), target);
       toast.show(errorMessage(error), 'fault', 5000);
     }
   }
 
   async function sendDelay() {
     if (!vm) return;
+    // 응답을 기다리는 사이 VM 을 바꿀 수 있으므로 보낸 VM 을 붙잡아 둔다
+    const target = vm.vm_id;
     try {
       setFeedback(null);
       const result = await autoDelay.mutateAsync({ delay_ms: delayMs, duration_s: delayDuration });
-      setAgentExitCommand(false);
-      setCommandId(result.command_id);
-      setFeedback('주행 연산 지연 명령을 전송했습니다.');
+      setSent({ vmId: target, commandId: result.command_id, agentExit: false });
+      setFeedback('주행 연산 지연 명령을 전송했습니다.', target);
       toast.show(`${vm.name}: 연산 지연 명령 전송`, 'ok');
     } catch (error) {
-      setFeedback(errorMessage(error));
+      setFeedback(errorMessage(error), target);
       toast.show(errorMessage(error), 'fault', 5000);
     }
   }
 
   async function sendAgentExit() {
     if (!vm) return;
+    // 응답을 기다리는 사이 VM 을 바꿀 수 있으므로 보낸 VM 을 붙잡아 둔다
+    const target = vm.vm_id;
     try {
       setFeedback(null);
       const result = await agentExit.mutateAsync();
-      setAgentExitCommand(true);
-      setCommandId(result.command_id);
-      setFeedback('Agent 종료 명령을 전송했습니다. heartbeat 손실과 자동복구 상태를 확인하세요.');
+      setSent({ vmId: target, commandId: result.command_id, agentExit: true });
+      setFeedback('Agent 종료 명령을 전송했습니다. heartbeat 손실과 자동복구 상태를 확인하세요.', target);
       toast.show(`${vm.name}: Agent 종료 명령 전송`, 'ok');
     } catch (error) {
-      setFeedback(errorMessage(error));
+      setFeedback(errorMessage(error), target);
       toast.show(errorMessage(error), 'fault', 5000);
     }
   }
