@@ -102,6 +102,8 @@ export function useDisplay(): DisplayConnection {
       controller = new AbortController();
       const timeout = setTimeout(() => controller?.abort(), REQUEST_TIMEOUT_MS);
       try {
+        // 절대 경로를 그대로 쓴다: dom0 kiosk 빌드는 base '/' 라 BASE_URL 기준과 같고, /screens/ 공개 빌드에서
+        // BASE_URL 기준(/screens/api/…)으로 바꾸면 nginx 가 API 대신 정적 서버로 보낸다 (deploy/nginx /screens/ → vm-screens)
         const response = await fetch('/api/v1/display/presentation', {
           credentials: 'same-origin',
           cache: 'no-store',

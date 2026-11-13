@@ -503,6 +503,35 @@ describe('모드 전환 안내 (운전자용 전면 오버레이)', () => {
     expect(screen.queryByTestId('handoff')).toBeNull();
   });
 
+  it('자율·수동이 1초마다 번갈아 와도 같은 안내는 3초 안에 다시 띄우지 않는다 (안전 정지는 항상)', () => {
+    vi.useFakeTimers();
+    const { rerender } = show(driving());
+    next(modeOf(driving(), 'MANUAL'), rerender);
+    expect(playChime).toHaveBeenCalledTimes(1);
+    act(() => vi.advanceTimersByTime(1000));
+    next(driving(), rerender); // AUTO: 처음이라 안내
+    expect(screen.getByTestId('handoff-title').textContent).toBe('자율 주행 복귀');
+    expect(playChime).toHaveBeenCalledTimes(2);
+    act(() => vi.advanceTimersByTime(1000));
+    next(modeOf(driving(), 'MANUAL'), rerender); // 2초 전에 안내한 수동: 다시 띄우지 않고 자율 안내는 거둔다
+    expect(playChime).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('handoff')).toBeNull();
+    act(() => vi.advanceTimersByTime(1000));
+    next(driving(), rerender); // 2초 전에 안내한 자율
+    expect(playChime).toHaveBeenCalledTimes(2);
+    act(() => vi.advanceTimersByTime(1100));
+    next(modeOf(driving(), 'MANUAL'), rerender); // 수동 안내 뒤 3초가 지났다
+    expect(screen.getByTestId('handoff-title').textContent).toBe('수동 전환');
+    expect(playChime).toHaveBeenCalledTimes(3);
+    next(modeOf(driving(), 'SAFE_STOP'), rerender);
+    act(() => vi.advanceTimersByTime(500));
+    next(modeOf(driving(), 'MANUAL'), rerender);
+    next(modeOf(driving(), 'SAFE_STOP'), rerender); // 안전 정지는 간격 없이 다시 안내
+    expect(screen.getByTestId('handoff-title').textContent).toBe('안전 정지');
+    expect(playChime).toHaveBeenLastCalledWith('danger');
+    expect(vi.mocked(playChime).mock.calls.filter(([tone]) => tone === 'danger')).toHaveLength(2);
+  });
+
   it('자율이 선택만 되고 출력 허가 전이면 복귀 안내를 미루고, 구동이 허가된 순간 안내한다', () => {
     vi.useFakeTimers();
     const { rerender } = show(modeOf(driving(), 'MANUAL'));
