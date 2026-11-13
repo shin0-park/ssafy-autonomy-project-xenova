@@ -67,6 +67,8 @@ FINAL_CODES = frozenset({"RECONCILE_REQUIRED", "IDEMPOTENCY_CONFLICT", "INVALID_
 GONE_CODES = frozenset({"VM_NOT_FOUND", "VM_PURGED"})
 # graceful-restart 가 "정상 종료에 실패"했다고 플랫폼이 명시한 경우에만 force-restart 로 올린다. 정체 모를 오류로는 올리지 않는다
 GRACEFUL_FAILURE_CODES = frozenset({"RECOVERY_MODE_UNSUPPORTED", "DEADLINE_EXCEEDED"})
+UNRESOLVED_ATTEMPT = "original attempt outcome unresolved after bounded journal recheck; no new physical attempt"
+LAUNCH_PHASES = frozenset({"launching", "observed", "uncertain"})
 KEEP_CLOSED = 20  # 닫힌 복구를 저장소에 남기는 수(진단용)
 
 
@@ -162,6 +164,7 @@ class RecoveryEngine:
         self._non_drive_vm_ids = frozenset(str(UUID(str(v))) for v in non_drive_vm_ids)
         self._protection = protection  # 없으면 주행 VM force 는 보류된다
         self._settle_due: dict[UUID, float] = {}  # 닫힌 복구의 보호 정산을 다음에 시도할 시각(메모리. 재시작하면 바로 다시 본다)
+        self._closed_recheck_due: dict[UUID, float] = {}
         self._held: dict[UUID, str] = {}  # 근거 부족으로 보류 중인 복구의 마지막 사유. 바뀔 때만 로그한다
         self._executor: ThreadPoolExecutor | None = None if inline else ThreadPoolExecutor(max_workers=1, thread_name_prefix="recovery")
         self._futures: dict[UUID, Future] = {}
@@ -363,6 +366,7 @@ class RecoveryEngine:
                 elif record.status == RecoveryStatus.VERIFYING and self._due(record, now):
                     self._attempt_failed(record, now, {"code": "REOBSERVE_TIMEOUT", "platform_code": None,
                                                        "message": f"target changed but neither HEALTHY nor STOPPED within {self._policy.verify_timeout_s:g}s"})
+            self._schedule_closed_recheck(now)
             self._schedule_settlements(now)
             self._prune()
 
@@ -504,7 +508,7 @@ class RecoveryEngine:
         if attempt is not None and attempt.get("phase") == "failed":
             error = attempt.get("error") or {}
             raise _platform_error(error.get("code", "XEN_EXECUTION_FAILED"), error.get("message", "recovery attempt failed"))
-        confirming_launch = attempt is not None and attempt.get("phase") in ("launching", "observed", "uncertain")
+        confirming_launch = attempt is not None and attempt.get("phase") in LAUNCH_PHASES
         if journal_only and not confirming_launch:
             raise DriverTimeout("awaiting observation before resuming the original recovery")
         if attempt is None:
@@ -527,7 +531,65 @@ class RecoveryEngine:
                 raise DriverTimeout("original launch confirmation timed out") from exc
             raise
 
-    def _submit(self, record: RecoveryRecord, work: Callable[[], dict[str, Any]], now: float) -> None:
+    def _schedule_closed_recheck(self, now: float) -> None:
+        """현재 도메인이 보일 때 결과 확인 기한으로 닫힌 가장 최근 시도만 다시 확인한다."""
+        if self._lost or not self._policy.enabled:
+            return
+        newest = {}
+        for record in sorted(self._records.values(), key=lambda r: r.detected_monotonic):
+            newest[record.vm_id] = record
+        for record in sorted(newest.values(), key=lambda r: self._closed_recheck_due.get(r.recovery_id, 0.0)):
+            spec = record.request
+            if (record.status != RecoveryStatus.FAILED or not spec or not record.recovery_attempt_id
+                    or record.last_error != {"code": "RECONCILE_REQUIRED", "platform_code": None, "message": UNRESOLVED_ATTEMPT}
+                    or record.recovery_id in self._futures
+                    or now < self._closed_recheck_due.get(record.recovery_id, 0.0)
+                    or type(spec.get("deadline_monotonic_ms")) is not int
+                    or now * 1000 < spec["deadline_monotonic_ms"]):
+                continue
+            health = self._watcher.health(record.vm_id)
+            if health is None or not health.intent_known or health.desired_state != "running" or health.domid is None:
+                continue
+            self._closed_recheck_due[record.recovery_id] = now + self._policy.transient_retry_s
+            self._submit(record, lambda: self._task_confirm_closed(record), now)
+            break
+
+    def _task_confirm_closed(self, record: RecoveryRecord) -> dict[str, Any] | None:
+        """저널의 동일 요청을 확인한다. 만료한 원 spec은 저널이 사라져도 새 실행을 수락할 수 없다."""
+        spec = record.request
+        attempt_id = record.recovery_attempt_id
+        assert spec is not None and attempt_id is not None
+        try:
+            attempt = self._platform.attempt(attempt_id)
+            if attempt.get("request") != spec or attempt.get("recovery_attempt_id") != str(attempt_id):
+                return None
+            if attempt.get("phase") in LAUNCH_PHASES:
+                result = self._platform.recover_once(spec, execute=True)
+                attempt = result.get("attempt") or {}
+                # 새로 확인한 결과는 플랫폼이 현재 도메인과 실행 소유자를 대조했다.
+                original = attempt.get("result") or {}
+                observed = original.get("observation")
+                if (attempt.get("phase") == "completed" and attempt.get("request") == spec
+                        and attempt.get("recovery_attempt_id") == str(attempt_id)
+                        and observed and observed == result.get("current_observation")):
+                    return {"original_result": original}
+            if (attempt.get("phase") == "completed" and attempt.get("request") == spec
+                    and attempt.get("recovery_attempt_id") == str(attempt_id)):
+                # 이전 주기에 원장만 완료한 경우에도 현재 실행인지 대조한 뒤 이력을 정정한다.
+                result = attempt.get("result") or {}
+                view = self._platform.view(record.vm_id)
+                if (view.get("host_boot_id") == spec["expected_host_boot_id"]
+                        and view.get("intent_revision") == spec["expected_intent_revision"]
+                        and view.get("generation") == spec["expected_lifecycle_generation"]
+                        and view.get("intent_applicable") and view.get("desired_state") == "running"
+                        and view.get("domid") is not None and view.get("execution_id") == result.get("execution_id")):
+                    return {"original_result": result}
+        except Dom0ManagerError as exc:
+            log.info("vm %s: late confirmation of recovery %s deferred (%s)", record.vm_id, record.recovery_id,
+                     exc.platform_code or exc.code)
+        return None
+
+    def _submit(self, record: RecoveryRecord, work: Callable[[], dict[str, Any] | _Settlement | None], now: float) -> None:
         if self._inline or self._executor is None:
             future: Future = Future()
             try:
@@ -539,14 +601,20 @@ class RecoveryEngine:
         self._futures[record.recovery_id] = self._executor.submit(work)
 
     def _finish(self, record: RecoveryRecord, future: Future, now: float) -> None:
-        if not record.open:  # 닫힌 복구의 실행 스레드 일은 보호 정산뿐이다
+        if not record.open:
             try:
-                settlement = future.result()
-            except Exception:  # noqa: BLE001 - 정산 실패는 기록을 바꾸지 않고 다음 차례에 다시 본다
-                log.exception("vm %s: recovery %s Gateway protection settlement raised", record.vm_id, record.recovery_id)
+                outcome = future.result()
+            except Exception:  # noqa: BLE001 - 닫힌 이력은 다음 차례까지 그대로 둔다
+                log.exception("vm %s: closed recovery %s follow-up failed", record.vm_id, record.recovery_id)
                 return
-            if self._note_protection(record, settlement.entry, settlement.outcome) not in LIVE:
-                self._settle_due.pop(record.recovery_id, None)
+            if isinstance(outcome, _Settlement):
+                if self._note_protection(record, outcome.entry, outcome.outcome) not in LIVE:
+                    self._settle_due.pop(record.recovery_id, None)
+            elif outcome is not None and not any(
+                other.vm_id == record.vm_id and other.detected_monotonic > record.detected_monotonic
+                for other in self._records.values()
+            ):
+                self._on_result(record, outcome, now)
             return
         try:
             result = future.result()
@@ -758,12 +826,14 @@ class RecoveryEngine:
         previous = ((record.request or {}).get("expected_execution") or {}).get("execution_id")
         if not isinstance(execution_id, str) or not execution_id or execution_id == previous:
             # completed 인데 새 실행 ID 가 없다: 계약 2.5 의 완료 조건(이 시도로 새 Xen 실행 관측)을 확인할 수 없다. 재시작하지 않고 운영자에게 넘긴다
-            self._close(record, RecoveryStatus.FAILED, now, final=True, error={
-                "code": "RECONCILE_REQUIRED", "platform_code": None,
-                "message": f"platform reported completed without a new execution_id (got {execution_id!r}, expected other than {previous!r})"})
+            if record.open:
+                self._close(record, RecoveryStatus.FAILED, now, final=True, error={
+                    "code": "RECONCILE_REQUIRED", "platform_code": None,
+                    "message": f"platform reported completed without a new execution_id (got {execution_id!r}, expected other than {previous!r})"})
             return
         record.execution_id = execution_id
-        record.last_error = None
+        if record.open:
+            record.last_error = None
         self._close(record, RecoveryStatus.COMPLETED, now)
 
     def _on_error(self, record: RecoveryRecord, exc: Dom0ManagerError, now: float, *, journal_read_failed: bool = False) -> None:
@@ -788,7 +858,7 @@ class RecoveryEngine:
             if record.request is not None and now*1000 >= record.request['deadline_monotonic_ms'] + self._policy.verify_timeout_s*1000:
                 self._close(record, RecoveryStatus.FAILED, now, final=True, error={
                     'code':'RECONCILE_REQUIRED','platform_code':None,
-                    'message':'original attempt outcome unresolved after bounded journal recheck; no new physical attempt'})
+                    'message':UNRESOLVED_ATTEMPT})
                 return
             record.last_error = error
             record.replay = True
@@ -825,6 +895,7 @@ class RecoveryEngine:
                     error.get("platform_code") or error.get("code"), wait)
 
     def _close(self, record: RecoveryRecord, status: RecoveryStatus, now: float, *, error: dict[str, Any] | None = None, final: bool = False) -> None:
+        was_open = record.open
         record.status = status
         record.closed_monotonic = now
         record.due_monotonic = None
@@ -834,10 +905,12 @@ class RecoveryEngine:
         if error is not None:
             record.last_error = error
         self._futures.pop(record.recovery_id, None)
+        self._closed_recheck_due.pop(record.recovery_id, None)
         if status == RecoveryStatus.COMPLETED:
             log.warning("vm %s: recovery %s completed after %d attempt(s) in %.0fs (execution %s)", record.vm_id, record.recovery_id, record.attempt,
                         now - record.detected_monotonic, record.execution_id)
-            if record.attempt > 0:
+            # 기한 초과로 닫혔던 시도에는 이미 종료 이벤트가 있다. 확인된 결과는 상태에만 반영한다.
+            if record.attempt > 0 and was_open:
                 self._emit(record, "recovery.completed", now)
         else:
             level = log.error if status == RecoveryStatus.FAILED else log.warning
@@ -961,10 +1034,11 @@ class RecoveryEngine:
     def _prune(self) -> None:
         closed = sorted((r for r in self._records.values() if not r.open and not r.pending_events
                          and (r.protection is None or r.protection["phase"] not in LIVE)), key=lambda r: r.closed_monotonic or 0.0)
-        stale = closed[:-KEEP_CLOSED] if len(closed) > KEEP_CLOSED else []
+        stale = [r for r in closed[:-KEEP_CLOSED] if r.recovery_id not in self._futures]
         for record in stale:
             del self._records[record.recovery_id]
             self._skipped.discard(record.recovery_id)
+            self._closed_recheck_due.pop(record.recovery_id, None)
         if stale:
             self._save()
 

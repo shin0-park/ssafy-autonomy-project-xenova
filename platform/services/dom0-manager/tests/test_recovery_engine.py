@@ -12,7 +12,7 @@ from fake_gateway import FakeGateway
 
 from dom0_manager.errors import DriverError, DriverTimeout, InvalidState, NotSupportedByPlatform, PlatformUnavailable, VMNotFound
 from dom0_manager.models import VmState
-from dom0_manager.recovery.engine import RecoveryEngine
+from dom0_manager.recovery.engine import RecoveryEngine, UNRESOLVED_ATTEMPT
 from dom0_manager.recovery.events import EventLog
 from dom0_manager.recovery.model import FailureReason, HealthState, Judgment, VmHealth
 from dom0_manager.recovery.policy import RecoveryPolicy
@@ -609,6 +609,89 @@ def saved_executing(attempt_id=UUID(int=55)):
     return RecoveryRecord(recovery_id=REC, vm_id=VM, reason="HEARTBEAT_LOST", guest_kind="linux", status=RecoveryStatus.EXECUTING,
                           detected_at="2026-10-23T00:59:00.000Z", detected_monotonic=940.0, attempt=1, recovery_attempt_id=attempt_id,
                           request=spec, mode="graceful-restart", attempt_started_monotonic=950.0)
+
+
+def saved_unresolved(kind="linux"):
+    record = saved_executing()
+    record.guest_kind = kind
+    record.status = RecoveryStatus.FAILED
+    record.final = True
+    record.closed_monotonic = 1260.0
+    record.last_error = {"code": "RECONCILE_REQUIRED", "platform_code": None, "message": UNRESOLVED_ATTEMPT}
+    return record
+
+
+@pytest.mark.parametrize("kind", ["linux", "zephyr"])
+def test_closed_unresolved_attempt_can_be_confirmed_without_another_terminal_event(tmp_path, monkeypatch, kind):
+    saved = saved_unresolved(kind)
+    path = tmp_path / "recoveries.json"
+    store = RecoveryStore(path)
+    assert store.save({REC: saved})
+    w = make(tmp_path)
+    w.advance(270)
+    w.watcher.set(VM, HealthState.HEALTHY)
+    spec = saved.request
+    aid = str(saved.recovery_attempt_id)
+    journal = {"phase": "uncertain", "request": spec, "recovery_attempt_id": aid}
+    w.platform.journal[aid] = journal
+    checked = []
+
+    def confirm(request, *, execute):
+        assert request == spec and execute
+        assert RecoveryStore(path).load()[REC].status == RecoveryStatus.FAILED
+        checked.append(request)
+        if len(checked) == 1:
+            raise DriverTimeout("Xen list timed out again", platform_code="DEADLINE_EXCEEDED")
+        result = {"execution_id": "confirmed-new", "observation": {"domid": 6}}
+        return {"attempt": {**journal, "phase": "completed", "result": result},
+                "original_result": result, "current_observation": result["observation"]}
+
+    monkeypatch.setattr(w.platform, "recover_once", confirm)
+    w.tick()
+    assert w.record().status == RecoveryStatus.FAILED
+    w.advance(5)
+    w.tick()
+    w.advance(30)
+    w.tick()
+    assert checked == [spec, spec]
+    row = RecoveryStore(path).load()[REC]
+    assert row.status == RecoveryStatus.COMPLETED and row.execution_id == "confirmed-new"
+    assert row.request == spec and row.recovery_attempt_id == saved.recovery_attempt_id and row.attempt == 1
+    assert row.last_error == saved.last_error and w.events == []
+
+
+@pytest.mark.parametrize("phase", [None, "accepted", "removed", "stopping", "failed", "wrong_request"])
+def test_closed_unresolved_attempt_never_replays_without_a_matching_launch_journal(tmp_path, phase):
+    saved = saved_unresolved()
+    assert RecoveryStore(tmp_path / "recoveries.json").save({REC: saved})
+    w = make(tmp_path)
+    w.advance(270)
+    w.watcher.set(VM, HealthState.HEALTHY)
+    aid = str(saved.recovery_attempt_id)
+    if phase is not None:
+        spec = saved.request if phase != "wrong_request" else {**saved.request, "expected_intent_revision": 5}
+        w.platform.journal[aid] = {"phase": phase if phase != "wrong_request" else "uncertain",
+                                   "request": spec, "recovery_attempt_id": aid}
+    w.tick()
+    assert w.platform.calls == [("attempt", saved.recovery_attempt_id)]
+    assert w.record().status == RecoveryStatus.FAILED and w.events == []
+
+
+@pytest.mark.parametrize("matches", [False, True])
+def test_closed_attempt_with_completed_journal_must_match_the_live_execution(tmp_path, matches):
+    saved = saved_unresolved()
+    assert RecoveryStore(tmp_path / "recoveries.json").save({REC: saved})
+    w = make(tmp_path)
+    w.advance(270)
+    w.watcher.set(VM, HealthState.HEALTHY)
+    aid = str(saved.recovery_attempt_id)
+    w.platform.journal[aid] = {"phase": "completed", "request": saved.request, "recovery_attempt_id": aid,
+                               "result": {"execution_id": "confirmed-new"}}
+    w.platform.views[VM] = {**view(), "execution_id": "confirmed-new" if matches else "different-execution"}
+    w.tick()
+    assert w.platform.calls == [("attempt", saved.recovery_attempt_id), ("get", VM)]
+    assert w.record().status == (RecoveryStatus.COMPLETED if matches else RecoveryStatus.FAILED)
+    assert w.events == []
 
 
 def test_worker_restart_restores_open_recovery_and_consults_journal_before_resending(tmp_path):
