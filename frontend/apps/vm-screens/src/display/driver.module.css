@@ -281,6 +281,11 @@
   color: var(--x-fault);
 }
 
+/* 첫 응답 전: 오류가 아니므로 흐린 색 */
+.link[data-connected='connecting'] svg {
+  color: var(--x-text-muted);
+}
+
 .alert {
   /* 카드를 밀어내지 않는 한 줄 (넘치면 말줄임, 전체 문구는 툴팁) */
   flex: none;

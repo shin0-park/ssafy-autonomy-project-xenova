@@ -23,7 +23,7 @@ import {
 } from './driveExtras';
 import { useHandoffNotice } from './handoff';
 import { driveSummary } from './presentation';
-import { averageSpeed, useSpeedHistory } from './speedHistory';
+import { averageSpeed, useSpeedHistory, type SpeedSample } from './speedHistory';
 import { SpeedTrend } from './SpeedTrend';
 import { useDisplay } from './useDisplay';
 import styles from './driver.module.css';
@@ -47,6 +47,8 @@ function useClock() {
 
 /** 0.5 처럼 짧게 */
 const short = (v: number) => String(Number(v.toFixed(2)));
+
+const NO_SAMPLES: SpeedSample[] = [];
 
 /** 조향 최대각 (도) */
 const MAX_STEER_DEG = Math.round((MAX_STEER_RAD * 180) / Math.PI);
@@ -144,7 +146,7 @@ function SideBar({ id, fraction, tone }: { id: string; fraction: number | null; 
 export function CombinedPage() {
   const audio = useDisplayAudio();
   const now = useClock();
-  const { presentation: p, connected, problem, error } = useDisplay();
+  const { presentation: p, connected, connecting, problem, error } = useDisplay();
   const summary = driveSummary(p, connected);
   const mode = driverMode(summary);
   // 자율이 선택만 되고 아직 구동 전이면 "손을 떼도 됩니다" 는 거짓이다. 출력이 허가된 순간에 안내한다
@@ -157,7 +159,9 @@ export function CombinedPage() {
   const scaleMax = gaugeMaxOf(maxSpeed);
   const battery = connected ? batteryOf(p) : null;
   const voltage = battery === null ? null : (live?.batt_v ?? null);
-  const history = useSpeedHistory(p, speed, connected, mode.tone);
+  const recorded = useSpeedHistory(p, speed, connected, mode.tone);
+  // 끊긴 동안은 그리지 않고 기록만 둔다 (돌아오면 이어서 그린다)
+  const history = connected ? recorded : NO_SAMPLES;
   const average = averageSpeed(history);
   const time = now.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
 
@@ -202,11 +206,21 @@ export function CombinedPage() {
           <ModeChip tone={mode.tone} className={styles.modeLabel} testId="drive-mode">
             {mode.label}
           </ModeChip>
-          <span className={styles.link} data-connected={connected} data-testid="link">
+          <span
+            className={styles.link}
+            data-connected={connected ? 'true' : connecting ? 'connecting' : 'false'}
+            data-testid="link"
+          >
             <LinkIcon className={styles.inlineIcon} />
-            {connected ? '연결됨' : problem === 'stalled' ? '갱신 멈춤' : '연결 끊김'}
+            {connected
+              ? '연결됨'
+              : connecting
+                ? '연결 중'
+                : problem === 'stalled'
+                  ? '갱신 멈춤'
+                  : '연결 끊김'}
           </span>
-          {!connected && (
+          {!connected && !connecting && (
             // 카드를 밀어내지 않게 한 줄 (넘치면 말줄임). 문구는 실패 종류별 고정 한국어 문구, 값은 모두 "—"·미확인
             <p
               role="alert"

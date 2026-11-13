@@ -73,8 +73,8 @@ function driving(o: Overrides = {}): Presentation {
 
 function displayOf(p: Presentation | null, connected: boolean, problem: DisplayProblem = 'network') {
   return connected
-    ? { presentation: p, connected, problem: null, error: null }
-    : { presentation: p, connected, problem, error: DISPLAY_PROBLEM_TEXT[problem] };
+    ? { presentation: p, connected, connecting: false, problem: null, error: null }
+    : { presentation: p, connected, connecting: false, problem, error: DISPLAY_PROBLEM_TEXT[problem] };
 }
 
 function show(p: Presentation | null, connected = true, problem?: DisplayProblem) {
@@ -188,10 +188,13 @@ describe('속도 패널', () => {
     next(manual, rerender);
     const tones = screen.getAllByTestId('trend-run').map((g) => g.getAttribute('data-tone'));
     expect(tones).toEqual(['auto', 'manual']);
-    // 표시 연결이 끊기면 비운다
+    // 표시 연결이 끊긴 동안은 그리지 않는다
     next(driving({ at: 73 }), rerender, false);
     expect(screen.getByTestId('speed-trend')).toHaveAttribute('data-points', '0');
     expect(screen.getByTestId('speed-average')).toHaveTextContent('평균 —');
+    // 짧게 끊겼다 돌아오면 앞 기록을 이어서 그린다 (71·72초 + 74초)
+    next(driving({ v_mps: 0.2, at: 74 }), rerender);
+    expect(screen.getByTestId('speed-trend')).toHaveAttribute('data-points', '4');
   });
 });
 
@@ -381,6 +384,21 @@ describe('운전자 화면 공통', () => {
     expect(alert).toHaveTextContent(/^표시 데이터 응답이 늦습니다$/);
     expect(alert.querySelector('br')).toBeNull();
     expect(screen.getByTestId('combined')).not.toHaveTextContent(/signal|abort|fetch/i);
+  });
+
+  it('첫 응답 전에는 "연결 중" (빨간 끊김 알림 없음)', () => {
+    vi.mocked(useDisplay).mockReturnValue({
+      presentation: null,
+      connected: false,
+      connecting: true,
+      problem: null,
+      error: null,
+    });
+    render(<CombinedPage />);
+    expect(screen.getByTestId('link')).toHaveTextContent('연결 중');
+    expect(screen.getByTestId('link')).toHaveAttribute('data-connected', 'connecting');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByTestId('speed-value')).toHaveTextContent('—');
   });
 
   it('갱신 멈춤이면 연결 줄에 갱신 멈춤, 값은 미확인', () => {
