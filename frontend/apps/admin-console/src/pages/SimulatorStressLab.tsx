@@ -1,7 +1,8 @@
 import { Button, Card, useToast } from '@xenova/ui';
 import { useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router';
-import { ApiError } from '../api/client';
+import { commandErrorCode } from '../api/commandStatus';
+import { agentErrorText, commandStateText, errorText } from '../api/errorText';
 import {
   useCommandStatus,
   useMetrics,
@@ -20,9 +21,8 @@ import styles from './pages.module.css';
 const MIB = 1024 * 1024;
 const terminal = new Set<CommandState>(['SUCCEEDED', 'FAILED', 'REJECTED']);
 
-function errorMessage(error: unknown) {
-  return error instanceof ApiError ? `${error.message} (${error.code})` : String(error);
-}
+/** 명령을 보내지 못했을 때 화면 문구 (공용 한글 문구표, 서버 원문·코드 없음) */
+const sendErrorText = (error: unknown) => errorText(error, '명령을 보내지 못했습니다.');
 
 function Gauge({ label, value }: { label: string; value: number | null }) {
   const safe = Math.max(0, Math.min(100, value ?? 0));
@@ -188,10 +188,11 @@ export function SimulatorStressLab() {
   const commandId = current?.commandId ?? null;
   const agentExitCommand = current?.agentExit ?? false;
   const command = useCommandStatus(vm?.vm_id ?? '', commandId, agentExitCommand);
-  const [notice, setNotice] = useState<{ vmId: string; text: string } | null>(null);
-  const feedback = notice && vm && notice.vmId === vm.vm_id ? notice.text : null;
-  const setFeedback = (text: string | null, vmId = vm?.vm_id) =>
-    setNotice(text && vmId ? { vmId, text } : null);
+  const [notice, setNotice] = useState<{ vmId: string; text: string; fault: boolean } | null>(null);
+  const shown = notice && vm && notice.vmId === vm.vm_id ? notice : null;
+  const feedback = shown?.text ?? null;
+  const setFeedback = (text: string | null, vmId = vm?.vm_id, fault = false) =>
+    setNotice(text && vmId ? { vmId, text, fault } : null);
   const [cpuAmount, setCpuAmount] = useState(1);
   const [cpuDuration, setCpuDuration] = useState(30);
   const [memoryMib, setMemoryMib] = useState(256);
@@ -223,6 +224,22 @@ export function SimulatorStressLab() {
       !terminal.has(command.data.status) &&
       !(agentExitCommand && command.data.status === 'ACCEPTED'),
     );
+  const commandState = command.data?.status;
+  const commandFault = command.isError || commandState === 'FAILED' || commandState === 'REJECTED';
+  const commandHeadline = commandState
+    ? `명령 ${commandStateText(commandState)}`
+    : command.isError
+      ? '명령 확인 실패'
+      : shown?.fault
+        ? '명령 전송 실패'
+        : '명령 전송';
+  const commandDetail = command.isError
+    ? errorText(command.error, '명령 상태를 확인하지 못했습니다.')
+    : commandState === 'FAILED' || commandState === 'REJECTED'
+      ? agentErrorText(commandErrorCode(command.data))
+      : commandState === 'SUCCEEDED'
+        ? '명령 실행이 끝났습니다.'
+        : feedback;
   const cpuMin = 1;
   const cpuMax = 4;
   const memoryMax = 512;
@@ -238,8 +255,8 @@ export function SimulatorStressLab() {
       setFeedback('명령을 전송했습니다. telemetry 변화를 확인하세요.', target);
       toast.show(`${vm.name}: 부하 명령 전송`, 'ok');
     } catch (error) {
-      setFeedback(errorMessage(error), target);
-      toast.show(errorMessage(error), 'fault', 5000);
+      setFeedback(sendErrorText(error), target, true);
+      toast.show(sendErrorText(error), 'fault', 5000);
     }
   }
 
@@ -254,8 +271,8 @@ export function SimulatorStressLab() {
       setFeedback('주행 연산 지연 명령을 전송했습니다.', target);
       toast.show(`${vm.name}: 연산 지연 명령 전송`, 'ok');
     } catch (error) {
-      setFeedback(errorMessage(error), target);
-      toast.show(errorMessage(error), 'fault', 5000);
+      setFeedback(sendErrorText(error), target, true);
+      toast.show(sendErrorText(error), 'fault', 5000);
     }
   }
 
@@ -270,8 +287,8 @@ export function SimulatorStressLab() {
       setFeedback('Agent 종료 명령을 전송했습니다. heartbeat 손실과 자동복구 상태를 확인하세요.', target);
       toast.show(`${vm.name}: Agent 종료 명령 전송`, 'ok');
     } catch (error) {
-      setFeedback(errorMessage(error), target);
-      toast.show(errorMessage(error), 'fault', 5000);
+      setFeedback(sendErrorText(error), target, true);
+      toast.show(sendErrorText(error), 'fault', 5000);
     }
   }
 
@@ -506,16 +523,16 @@ export function SimulatorStressLab() {
                 </div>
               )}
             </div>
-            {(feedback || command.data) && (
+            {(feedback || command.data || command.isError) && (
+              // 상태·사유는 한글로만. 명령 ID 는 글자로 보이지 않고 title 에만 남긴다
               <div
                 className={styles.stressCommand}
-                data-tone={
-                  command.data?.status === 'FAILED' || command.data?.status === 'REJECTED' ? 'fault' : 'ok'
-                }
+                data-tone={commandFault || shown?.fault ? 'fault' : 'ok'}
+                title={commandId ?? undefined}
+                role="status"
               >
-                <strong>{command.data ? `명령 ${command.data.status}` : '명령 전송'}</strong>
-                <span>{feedback}</span>
-                {commandId && <code>{commandId}</code>}
+                <strong>{commandHeadline}</strong>
+                <span>{commandDetail}</span>
               </div>
             )}
           </section>

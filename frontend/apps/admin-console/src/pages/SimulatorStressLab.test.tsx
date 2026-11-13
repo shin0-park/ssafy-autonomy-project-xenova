@@ -2,6 +2,8 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../api/client';
+import { AGENT_ERROR_TEXT, ERROR_TEXT } from '../api/errorText';
 import type { CommandStatusResponse, Vm } from '../api/types';
 import { SimulatorStressLab } from './SimulatorStressLab';
 
@@ -24,6 +26,7 @@ const state = vi.hoisted(() => ({
   /** 명령 상태 조회 기록 [vmId, commandId] */
   queried: [] as [string, string | null][],
   status: undefined as Partial<CommandStatusResponse> | undefined,
+  statusError: null as unknown,
   stress: vi.fn(),
   delay: vi.fn(),
   exit: vi.fn(),
@@ -41,7 +44,12 @@ vi.mock('../api/queries', () => {
     useStartAgentExit: () => mutation(state.exit),
     useCommandStatus: (vmId: string, commandId: string | null) => {
       state.queried.push([vmId, commandId]);
-      return { data: commandId ? state.status : undefined, isError: false, error: null };
+      const failed = Boolean(commandId && state.statusError);
+      return {
+        data: commandId && !failed ? state.status : undefined,
+        isError: failed,
+        error: failed ? state.statusError : null,
+      };
     },
   };
 });
@@ -61,6 +69,7 @@ beforeEach(() => {
   state.vms = [linux('vm-a', 'interaction'), linux('vm-b', 'manual-linux'), zephyr];
   state.queried = [];
   state.status = { status: 'ACCEPTED', error: null };
+  state.statusError = null;
   state.stress.mockReset();
   state.delay.mockReset();
   state.exit.mockReset();
@@ -105,5 +114,67 @@ describe('부하 실험실 명령 조회 (S15P31E110-468)', () => {
     expect(state.queried.length).toBeGreaterThan(0);
     expect(state.queried.every(([vm, id]) => id === null || vm === 'vm-b')).toBe(true);
     expect(state.queried).not.toContainEqual(['vm-a', 'cmd-b']);
+  });
+});
+
+describe('부하 실험실 결과 문구 (영어 상태값·명령 ID·(CODE) 없이)', () => {
+  const ID = '9a1c2e3f-4b5d-4e6f-8a7b-0c1d2e3f4a5b';
+  const sendCpu = async () => {
+    renderLab();
+    await userEvent.click(screen.getByRole('button', { name: 'CPU 부하 시작' }));
+    return screen.findByRole('status');
+  };
+  const noRaw = (box: HTMLElement) => {
+    expect(box).not.toHaveTextContent(/ACCEPTED|RUNNING|SUCCEEDED|FAILED|REJECTED|BUSY|[A-Z_]{6,}/);
+    expect(box).not.toHaveTextContent(ID);
+    expect(box).not.toHaveTextContent(/\(/);
+  };
+
+  it.each([
+    ['ACCEPTED', null, '명령 접수'],
+    ['RUNNING', null, '명령 실행 중'],
+    ['SUCCEEDED', null, '명령 완료'],
+  ] as const)('%s → "%s"', async (status, error, headline) => {
+    state.stress.mockResolvedValue({ command_id: ID });
+    state.status = { status, error };
+    const box = await sendCpu();
+    expect(box).toHaveTextContent(headline);
+    expect(box).toHaveAttribute('title', ID);
+    expect(box).toHaveAttribute('data-tone', 'ok');
+    noRaw(box);
+  });
+
+  it('거절(BUSY)·실패는 한글 사유와 위험색, 모르는 코드는 일반 문구', async () => {
+    state.stress.mockResolvedValue({ command_id: ID });
+    state.status = { status: 'REJECTED', error: { code: 'BUSY', message: 'stress x is running' } };
+    const box = await sendCpu();
+    expect(box).toHaveTextContent(`명령 거절${AGENT_ERROR_TEXT.BUSY}`);
+    expect(box).toHaveAttribute('data-tone', 'fault');
+    noRaw(box);
+  });
+
+  it('실패 사유 형식이 달라도 일반 문구', async () => {
+    state.stress.mockResolvedValue({ command_id: ID });
+    state.status = { status: 'FAILED', error: { code: 404 } as never };
+    const box = await sendCpu();
+    expect(box).toHaveTextContent('명령 실패명령을 처리하지 못했습니다.');
+    noRaw(box);
+  });
+
+  it('보내기 실패는 공용 한글 문구, 명령 조회 404 는 "명령을 찾을 수 없습니다"', async () => {
+    state.stress.mockRejectedValue(new ApiError(503, { code: 'MQTT_UNAVAILABLE', message: 'broker down' }));
+    const box = await sendCpu();
+    expect(box).toHaveTextContent(`명령 전송 실패${ERROR_TEXT.MQTT_UNAVAILABLE}`);
+    expect(box).toHaveAttribute('data-tone', 'fault');
+    noRaw(box);
+  });
+
+  it('명령 조회가 404 면 "명령을 찾을 수 없습니다"', async () => {
+    state.stress.mockResolvedValue({ command_id: ID });
+    state.statusError = new ApiError(404, { code: 'COMMAND_NOT_FOUND', message: 'x' });
+    const box = await sendCpu();
+    expect(box).toHaveTextContent(ERROR_TEXT.COMMAND_NOT_FOUND);
+    expect(box).toHaveAttribute('data-tone', 'fault');
+    noRaw(box);
   });
 });
