@@ -543,7 +543,7 @@ const AGENT_LINK_TONE = {
   UNKNOWN: 'stopped',
 } satisfies Record<NonNullable<Vm['agent_status']>, Health>;
 
-function VmOverviewCard({
+export function VmOverviewCard({
   vm,
   drive,
   socket,
@@ -567,24 +567,31 @@ function VmOverviewCard({
   const heartbeat = useTelemetryHeartbeat(linux ? '' : vm.vm_id);
   const publisher = publisherObservation(vm.vm_id, heartbeat);
   // LINK tracks heartbeat freshness; publisher collection health stays in the detailed diagnostics.
-  const telemetryFresh = !heartbeat.isError && !heartbeat.isPending && publisher.report?.status === 'FRESH';
+  // 꺼진 VM 은 메트릭 창(Zephyr 1분·Linux 5분)에 마지막 표본이 남아도 보이지 않는다 — 강제 종료가 화면에서 드러나게
+  const off = vm.state !== 'running';
+  const telemetryFresh =
+    !off && !heartbeat.isError && !heartbeat.isPending && publisher.report?.status === 'FRESH';
   const agent = vm.agent_status ?? 'UNKNOWN';
   const linkLabel = linux
     ? vmStatusError
       ? '조회 불가'
       : AGENT_LABEL[agent]
-    : telemetryFresh
-      ? '연결됨'
-      : publisher.label;
+    : off
+      ? 'VM 꺼짐'
+      : telemetryFresh
+        ? '연결됨'
+        : publisher.label;
   const linkTone = linux
     ? vmStatusError
       ? 'fault'
       : AGENT_LINK_TONE[agent]
-    : telemetryFresh
-      ? 'ok'
-      : publisher.tone;
-  const telemetryAge = !heartbeat.isError && !heartbeat.isPending ? publisher.report?.age_ms : null;
-  const samples = metrics.data?.items ?? [];
+    : off
+      ? 'stopped'
+      : telemetryFresh
+        ? 'ok'
+        : publisher.tone;
+  const telemetryAge = !off && !heartbeat.isError && !heartbeat.isPending ? publisher.report?.age_ms : null;
+  const samples = off ? [] : (metrics.data?.items ?? []);
   const cpu = latest(samples, cpuPercentOf);
   const ram = linux ? null : buildManagedRamSeries(samples, vm.vm_id, now);
   const ramDisplay = ram?.recentObservation ?? ram?.current;
@@ -599,7 +606,7 @@ function VmOverviewCard({
   const eventSummary = latestEvent
     ? `${clock(latestEvent.occurred_at)} · ${describe(latestEvent, () => vm.name).title}`
     : '최근 중요 이벤트 없음';
-  const unavailable = overviewMetricUnavailable(metrics.isPending, samples.length);
+  const unavailable = off ? OFF_METRIC_TEXT : overviewMetricUnavailable(metrics.isPending, samples.length);
   const driving = role ? role.driving : vm.guest_kind === 'zephyr';
 
   const style = { '--vm-accent': role?.color ?? UNASSIGNED_COLOR } as CSSProperties;
@@ -649,7 +656,7 @@ function VmOverviewCard({
         <OverviewMetricBar
           label="CPU"
           value={cpu}
-          unavailable={metrics.isError ? '메트릭 조회 불가' : unavailable}
+          unavailable={metrics.isError && !off ? '메트릭 조회 불가' : unavailable}
         />
         <OverviewMetricBar
           label="Memory"
@@ -657,7 +664,7 @@ function VmOverviewCard({
           precision={linux ? 0 : 3}
           layers={appMemory}
           unavailable={
-            metrics.isError
+            metrics.isError && !off
               ? '메트릭 조회 불가'
               : (unavailable ??
                 (ram && ram.current.status !== 'ok'
@@ -814,6 +821,8 @@ function overviewAppSignal(
   if (labels.size === 1) return reports[0]![field];
   return reports.map((report) => `${report.appLabel}: ${report[field]}`).join(' · ');
 }
+
+const OFF_METRIC_TEXT = 'VM 꺼짐 · 측정 없음';
 
 function overviewMetricUnavailable(pending: boolean, sampleCount: number): string | null {
   if (pending) return 'Loading metrics';

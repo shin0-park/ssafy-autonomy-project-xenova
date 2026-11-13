@@ -1,12 +1,23 @@
-import { Button, Card, Modal, StatusBadge } from '@xenova/ui';
+import { Button, Card, Modal, StatusBadge, useToast } from '@xenova/ui';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { ApiError } from '../api/client';
-import { useCommandStatus, useStartAppExit, useStartDomainKill, useVms } from '../api/queries';
+import { cancelResume, requestResume } from '../api/drive';
+import {
+  LIVE_POLL_MS,
+  useCommandStatus,
+  useEvents,
+  useStartAppExit,
+  useStartDomainKill,
+  useVms,
+} from '../api/queries';
 import type { Vm } from '../api/types';
+import { clock, describe } from '../domain/events';
 import { MODE_HEALTH, MODE_LABEL, ROLES, vmOf } from '../domain/roles';
 import { STATE_LABEL } from '../format';
 import { useDrive } from '../layout/DriveContext';
+import { useNow } from '../useNow';
+import { VmOverviewCard } from './DashboardPage';
 import styles from './pages.module.css';
 
 /**
@@ -33,6 +44,7 @@ export function DemoPage() {
         <Link to="/simulator/stress">부하 테스트</Link>
       </nav>
       <FaultCard />
+      <Observation />
     </div>
   );
 }
@@ -126,7 +138,98 @@ function FaultCard() {
         </div>
         {vm && <AppExitAction vm={vm} open={confirm === 'app'} onClose={() => setConfirm(null)} />}
         {vm && <DomainKillAction vm={vm} open={confirm === 'vm'} onClose={() => setConfirm(null)} />}
+        <Resume />
       </div>
+    </Card>
+  );
+}
+
+/**
+ * 장애 뒤 복구되면 게이트웨이는 재개 가능(AUTO_READY)에서 멈춘다 — 자율주행으로 스스로 돌아가지 않는다(계약 v1.7).
+ * 콘솔에서 돌리는 곳은 여기 하나다 (대시보드 배너가 이 화면을 가리킨다). 3·2·1 중에는 취소할 수 있다.
+ */
+function Resume() {
+  const { drive } = useDrive();
+  const toast = useToast();
+  const [sending, setSending] = useState(false);
+  const ready = drive?.control?.mode === 'AUTO_READY';
+  const counting = drive?.resume ?? null;
+  const send = async (job: () => Promise<void>) => {
+    setSending(true);
+    try {
+      await job();
+    } catch (error) {
+      toast.show(error instanceof Error ? error.message : '요청을 처리하지 못했습니다.', 'fault', 5000);
+    } finally {
+      setSending(false);
+    }
+  };
+  return (
+    <div className={styles.row}>
+      <Button
+        style={{ flex: 1 }}
+        disabled={!ready || !!counting || sending}
+        onClick={() => void send(requestResume)}
+      >
+        {counting ? `${Math.max(1, Math.ceil(counting.remaining_ms / 1000))}초 뒤 자율주행` : '자율주행 재개'}
+      </Button>
+      {counting && (
+        <Button
+          variant="danger"
+          style={{ flex: 1 }}
+          disabled={sending}
+          onClick={() => void send(cancelResume)}
+        >
+          취소 — 수동주행 유지
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 누른 결과를 같은 화면에서 본다: VM1(주 구동)·VM2(백업) 카드는 대시보드 Overview 와 같은 카드라
+ * VM1 이 꺼지면 CPU·메모리가 "VM 꺼짐 · 측정 없음" 으로 바뀌고 VM2 가 제어를 넘겨받는 것이 나란히 보인다.
+ * 아래 줄은 VM1 과 게이트웨이(모드 전환) 이벤트만 — VM2·인터랙션 VM 은 섞지 않는다.
+ */
+function Observation() {
+  const { drive, socket } = useDrive();
+  const vms = useVms(LIVE_POLL_MS, { keepLastData: true });
+  const events = useEvents({ limit: 30 });
+  const now = useNow();
+  const items = vms.data?.items;
+  const vm1 = vmOf('autonomous', items, drive);
+  const vm2 = vmOf('manual', items, drive);
+  const nameOf = (vmId: string | null) => items?.find((vm) => vm.vm_id === vmId)?.name ?? '';
+  const recent = (events.data?.items ?? [])
+    .filter((event) => event.vm_id === null || (vm1 && event.vm_id === vm1.vm_id))
+    .slice(0, 6);
+  return (
+    <Card title="관측 — VM1 · VM2">
+      <div className={styles.cols2}>
+        {[vm1, vm2].map((vm) =>
+          vm ? (
+            <VmOverviewCard
+              key={vm.vm_id}
+              vm={vm}
+              drive={drive}
+              socket={socket}
+              now={now}
+              vmStatusError={vms.isError}
+              latestEvent={undefined}
+            />
+          ) : null,
+        )}
+      </div>
+      <div className={styles.rows} role="list" aria-label="VM1 최근 이벤트">
+        {recent.map((event) => (
+          <div key={event.event_id} role="listitem">
+            <span className={styles.mono}>{clock(event.occurred_at)}</span>
+            <span>{describe(event, nameOf).title}</span>
+          </div>
+        ))}
+      </div>
+      {recent.length === 0 && <p className={styles.dim}>VM1·게이트웨이 이벤트가 아직 없습니다.</p>}
     </Card>
   );
 }
