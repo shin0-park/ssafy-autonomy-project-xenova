@@ -25,12 +25,24 @@
 .user {
   display: flex;
   align-items: center;
+  min-width: 0;
+  max-width: min(40vw, 260px);
   gap: var(--x-space-2);
   padding: 4px 10px;
   border-radius: var(--x-radius-sm);
   background: var(--x-surface-2);
   font-family: var(--x-font-mono);
   font-size: var(--x-text-sm);
+}
+/* 닉네임이 길면 말줄임 (전체는 title) */
+.userName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.avatar {
+  flex: none;
 }
 .avatar {
   display: grid;

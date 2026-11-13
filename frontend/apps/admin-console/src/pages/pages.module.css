@@ -148,9 +148,15 @@
   border-color: var(--x-primary);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--x-primary) 12%, transparent);
 }
+.stressVmGrid button {
+  min-width: 0;
+}
 .stressVmGrid button > strong {
   margin-top: 4px;
   font-size: var(--x-text-md);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .stressVmGrid button > small {
   overflow: hidden;
@@ -817,7 +823,16 @@ button.chip:hover:not(.chipOn) {
   display: flex;
   flex-direction: column;
   gap: var(--x-space-1);
+  min-width: 0;
   border-top-width: 3px;
+}
+/* 콘솔 VM 선택: 긴 이름은 말줄임 (전체 이름은 title) */
+.pickName {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .consoleStates {
   display: inline-flex;
@@ -1183,7 +1198,15 @@ button.chip:hover:not(.chipOn) {
   justify-content: space-between;
   gap: var(--x-space-3);
 }
+.vmCardTop > div {
+  min-width: 0;
+}
+.vmCardTop > span {
+  flex: none;
+}
 .vmCardTop h3 {
+  /* 공백 없는 긴 이름도 카드 안에서 줄바꿈해 오른쪽 ACTIVE 배지를 밀어내지 않는다 */
+  overflow-wrap: anywhere;
   margin: 6px 0 2px;
   font-size: 36px;
   letter-spacing: -0.04em;
@@ -2182,6 +2205,8 @@ button.chip:hover:not(.chipOn) {
 .eventChip {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
+  min-width: 0;
   height: var(--x-space-6);
   padding: 0 var(--x-space-2);
   border: 0;
@@ -2192,6 +2217,13 @@ button.chip:hover:not(.chipOn) {
   font-size: var(--x-text-xs);
   white-space: nowrap;
   cursor: pointer;
+}
+/* 칩 글자: 긴 VM 이름은 말줄임 (전체 이름은 title) */
+.eventChipLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .eventChip > i {
   top: 0;
@@ -2339,6 +2371,7 @@ button.chip:hover:not(.chipOn) {
   display: flex;
   align-items: center;
   gap: var(--x-space-2);
+  min-width: 0;
 }
 .cpuCardTitle > i {
   width: 10px;
@@ -2350,11 +2383,18 @@ button.chip:hover:not(.chipOn) {
 .cpuCardTitle > span {
   display: grid;
   gap: 2px;
+  min-width: 0;
 }
 .cpuCardTitle strong {
   font-size: var(--x-text-lg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .cpuCardTitle small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--x-text-muted);
   font-size: var(--x-text-xs);
   font-weight: 500;

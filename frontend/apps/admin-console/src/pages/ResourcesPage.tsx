@@ -369,7 +369,7 @@ function CpuVmChart({ role, vm }: { role: Role | null; vm: Vm }) {
         <span className={styles.cpuCardTitle}>
           <i aria-hidden="true" />
           <span>
-            <strong>{vm.name}</strong>
+            <strong title={vm.name}>{vm.name}</strong>
             <small>{role?.title ?? '역할 미지정'}</small>
           </span>
         </span>

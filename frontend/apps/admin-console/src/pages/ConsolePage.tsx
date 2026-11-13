@@ -62,7 +62,9 @@ export function ConsolePage() {
               onClick={() => setParams({ vm: vm.vm_id }, { replace: true })}
             >
               <span className={styles.row}>
-                <b style={{ color: role?.color }}>{vm.name}</b>
+                <b className={styles.pickName} style={{ color: role?.color }} title={vm.name}>
+                  {vm.name}
+                </b>
                 <span className={styles.grow} />
                 <span className={styles.consoleStates}>
                   <span className={styles.consoleAuthority} data-authority={authority.toLowerCase()}>
