@@ -439,6 +439,14 @@ describe('운전자 화면 공통', () => {
     expect(screen.getByTestId('steer-sub')).toHaveTextContent('수신 대기');
   });
 
+  it('세로 안내 문구를 두되 표시 여부는 CSS(@media portrait)가 정한다 (값 패널은 그대로)', () => {
+    show(driving());
+    const hint = screen.getByTestId('rotate-hint');
+    expect(hint).toHaveTextContent('가로로 돌려 주세요');
+    expect(hint).toHaveAttribute('role', 'note');
+    expect(screen.getByRole('region', { name: '속도' })).toBeInTheDocument();
+  });
+
   it('시각·주소와 상관없이 항상 어두운 Xenova 테마', () => {
     window.history.replaceState(null, '', '/display/combined?theme=light');
     vi.useFakeTimers({ toFake: ['Date'] });

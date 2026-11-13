@@ -194,6 +194,19 @@ export function CombinedPage() {
         </div>
       )}
 
+      {/*
+        세로로 든 좁은 휴대폰: 3열 배치가 겹치므로 1열 배치를 따로 두지 않고 가로로 돌리라고만 안내한다
+        (driver.module.css @media portrait 에서만 보임. 가로·HDMI 배치는 그대로). 전환 안내(handoff)보다 아래 층
+      */}
+      <div className={styles.rotate} role="note" data-testid="rotate-hint">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="7" y="2.5" width="10" height="19" rx="2" />
+          <path d="M3 15a9 9 0 0 0 6 6.5M3 15l-.5 3M3 15l3 .5" />
+        </svg>
+        <strong>가로로 돌려 주세요</strong>
+        <span>차량 화면은 가로 방향에 맞춰져 있습니다.</span>
+      </div>
+
       {/* 오른쪽: 주행 상태 · 음악 */}
       <section className={styles.panel} data-panel="status" aria-label="주행 상태와 음악">
         <header className={styles.panelHead}>

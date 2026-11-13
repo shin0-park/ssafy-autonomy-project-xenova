@@ -814,3 +814,43 @@
     transform: none;
   }
 }
+
+/* ── 세로 안내: 좁은 휴대폰을 세로로 들었을 때만 3열 배치 위를 덮는다 (전환 안내 .handoff 보다 아래) ── */
+.rotate {
+  display: none;
+}
+
+@media (orientation: portrait) and (max-width: 600px) {
+  .rotate {
+    position: absolute;
+    inset: 0;
+    z-index: 15;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 24px;
+    background: color-mix(in srgb, var(--x-bg) 94%, transparent);
+    color: var(--x-text-muted);
+    font-size: 14px;
+    line-height: 1.4;
+    text-align: center;
+  }
+
+  .rotate svg {
+    width: 48px;
+    height: 48px;
+    fill: none;
+    stroke: var(--x-text);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.6;
+  }
+
+  .rotate strong {
+    color: var(--x-text);
+    font-size: 20px;
+    font-weight: 600;
+  }
+}
