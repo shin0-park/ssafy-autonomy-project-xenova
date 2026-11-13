@@ -53,7 +53,7 @@ from .budget import StableRun, host_boot_id
 from .platform_recovery import RecoveryPlatform
 from .policy import RecoveryPolicy
 from .protection import HISTORICAL, LIVE, LOST, PROTECTED, GatewayProtection, Outcome, ProtectionHold
-from .state import RecoveryRecord, RecoveryStatus, RecoveryStore
+from .state import RecoveryRecord, RecoveryStatus, RecoveryStore, validate_event
 
 log = logging.getLogger(__name__)
 
@@ -91,6 +91,14 @@ class _Recovered(Exception):
 
 class _NotSaved(Exception):
     """시도를 저장하지 못해 플랫폼을 부르지 않았다."""
+
+
+class _JournalReadFailed(Exception):
+    """시도 원장을 읽지 못해 원 시도의 결과를 아직 모른다."""
+
+    def __init__(self, error: Dom0ManagerError) -> None:
+        super().__init__(error.message)
+        self.error = error
 
 
 class _Held(Exception):
@@ -446,7 +454,9 @@ class RecoveryEngine:
             budget_before = self._budget_used(record.vm_id)
             if self._store.budget_tracking:
                 self._store.vm_budget_used[record.vm_id] = None if budget_before is None else budget_before + 1
-            previous_closed = record.attempt_closed
+            previous_attempt = (
+                record.recovery_attempt_id, record.request, record.mode, record.attempt_started_monotonic, record.attempt_closed,
+            )
             record.attempt += 1
             record.attempt_closed = False
             record.recovery_attempt_id = UUID(spec["recovery_attempt_id"])
@@ -456,16 +466,18 @@ class RecoveryEngine:
             record.due_monotonic = None
             record.replay = False
             record.status = RecoveryStatus.EXECUTING
-            self._emit(record, "recovery.started", now)
-            if not self._save():
+            queued = self._emit(record, "recovery.started", now)
+            if not queued or not self._save():
                 if budget_present:
                     self._store.vm_budget_used[record.vm_id] = budget_before
                 else:
                     self._store.vm_budget_used.pop(record.vm_id, None)
-                record.pending_events.pop()
+                if queued:
+                    record.pending_events.pop()
                 record.attempt -= 1
-                record.attempt_closed = previous_closed
-                record.recovery_attempt_id, record.request, record.mode, record.attempt_started_monotonic = None, None, None, None
+                (
+                    record.recovery_attempt_id, record.request, record.mode, record.attempt_started_monotonic, record.attempt_closed,
+                ) = previous_attempt
                 record.status = RecoveryStatus.DETECTED if record.attempt == 0 else RecoveryStatus.BACKOFF
                 raise _NotSaved()
             self._flush_pending(record)
@@ -481,7 +493,10 @@ class RecoveryEngine:
         try:
             attempt = self._platform.attempt(attempt_id)
         except Dom0ManagerError as exc:
-            if (exc.platform_code or "") not in GONE_CODES:
+            code = exc.platform_code or exc.code
+            if code in TRANSIENT_CODES or code in REOBSERVE_CODES or isinstance(exc, DriverTimeout):
+                raise _JournalReadFailed(exc) from exc
+            if code not in GONE_CODES:
                 raise
             attempt = None  # 플랫폼에 도달한 적이 없다
         if attempt is not None and attempt.get("phase") == "completed":
@@ -558,12 +573,12 @@ class RecoveryEngine:
                             self._policy.transient_retry_s)
         except _NotSaved:
             record.due_monotonic = now + self._policy.transient_retry_s  # 상태는 _task_attempt 가 되돌렸다
-            if record.status == RecoveryStatus.DETECTED:
-                record.status = RecoveryStatus.BACKOFF if record.attempt > 0 else RecoveryStatus.DETECTED
             log.error("vm %s: recovery %s attempt not recorded; retrying in %.0fs", record.vm_id, record.recovery_id, self._policy.transient_retry_s)
+        except _JournalReadFailed as exc:
+            self._on_error(record, exc.error, now, journal_read_failed=True)
         except Dom0ManagerError as exc:
             confirmed_failure = exc.platform_code in (GONE_CODES | REOBSERVE_CODES | {'XEN_EXECUTION_FAILED','DEADLINE_EXCEEDED','RECOVERY_MODE_UNSUPPORTED'})
-            if record.cancel_requested and confirmed_failure:
+            if record.cancel_requested and (record.status != RecoveryStatus.EXECUTING or confirmed_failure):
                 self._close(record, RecoveryStatus.CANCELLED, now, error={"code": "TARGET_NOT_ELIGIBLE", "platform_code": exc.platform_code, "message": f"cancelled; last platform error: {exc.message}"})
             else:
                 self._on_error(record, exc, now)
@@ -751,7 +766,7 @@ class RecoveryEngine:
         record.last_error = None
         self._close(record, RecoveryStatus.COMPLETED, now)
 
-    def _on_error(self, record: RecoveryRecord, exc: Dom0ManagerError, now: float) -> None:
+    def _on_error(self, record: RecoveryRecord, exc: Dom0ManagerError, now: float, *, journal_read_failed: bool = False) -> None:
         code = exc.platform_code or exc.code
         error = {"code": code, "platform_code": exc.platform_code, "message": exc.message}
         log.warning("vm %s: recovery %s attempt %d: %s (%s)", record.vm_id, record.recovery_id, record.attempt, code, exc.message)
@@ -759,8 +774,15 @@ class RecoveryEngine:
             self._store.vm_budget_used.pop(record.vm_id, None)
             self._stable.pop(record.vm_id, None)  # 플랫폼이 등록 부재/영구 제거를 확인한 경우만 해제한다.
             self._close(record, RecoveryStatus.CANCELLED, now, error=error)
-        elif code in TRANSIENT_CODES or (exc.platform_code is None and
-                (isinstance(exc, DriverTimeout) or (record.request is not None and record.status==RecoveryStatus.EXECUTING))):
+        elif record.status != RecoveryStatus.EXECUTING:
+            # 다음 시도를 준비하는 중에는 직전 시도의 spec 이 남아 있어도 그 시도의 결과로 처리하지 않는다.
+            if code in TRANSIENT_CODES or code in REOBSERVE_CODES or isinstance(exc, DriverTimeout):
+                record.last_error = error
+                record.due_monotonic = now + self._policy.transient_retry_s
+                self._save()
+            else:
+                self._close(record, RecoveryStatus.FAILED, now, error=error, final=True)
+        elif journal_read_failed or code in TRANSIENT_CODES or exc.platform_code is None:
             # 일시 거절 또는 응답 유실: 결과를 모르는 시도로 두고(EXECUTING) journal 을 먼저 조회한 뒤 같은 시도를 다시 보낸다.
             # spec 의 deadline 이 지났으면 플랫폼이 DEADLINE_EXCEEDED 로 닫아 준다
             if record.request is not None and now*1000 >= record.request['deadline_monotonic_ms'] + self._policy.verify_timeout_s*1000:
@@ -769,12 +791,7 @@ class RecoveryEngine:
                     'message':'original attempt outcome unresolved after bounded journal recheck; no new physical attempt'})
                 return
             record.last_error = error
-            if record.status == RecoveryStatus.EXECUTING and record.request is not None:
-                record.replay = True
-            elif record.status == RecoveryStatus.DETECTED and record.attempt == 0:
-                pass  # 시도 전 view 가 거절됨: DETECTED 로 두고 잠시 뒤 다시 시작
-            else:
-                record.status = RecoveryStatus.BACKOFF
+            record.replay = True
             record.due_monotonic = now + self._policy.transient_retry_s
             self._save()
         elif code in REOBSERVE_CODES:
@@ -831,13 +848,13 @@ class RecoveryEngine:
                     self._emit(record, "recovery.recovered", now)
                 elif status == RecoveryStatus.CANCELLED:
                     self._emit(record, "recovery.cancelled", now)
-                else:
+                elif not record.attempt_closed:
                     self._emit(record, "recovery.failed", now, final=True)
         self._commit(record)
 
     # ---- 이벤트 (계약 2.5) ----
 
-    def _emit(self, record: RecoveryRecord, event_type: str, now: float, *, final: bool | None = None, next_retry_at: str | None = None) -> None:
+    def _emit(self, record: RecoveryRecord, event_type: str, now: float, *, final: bool | None = None, next_retry_at: str | None = None) -> bool:
         """이벤트를 레코드의 발행 대기 목록에 넣는다(event_id 는 여기서 고정). 레코드가 저장된 뒤 _flush_pending 이 outbox 로 옮긴다."""
         attempt_ms = None if record.attempt_started_monotonic is None else int((now - record.attempt_started_monotonic) * 1000)
         completed = event_type == "recovery.completed"
@@ -867,7 +884,13 @@ class RecoveryEngine:
                 "message": record.last_error.get("message"),
             },
         }
+        try:
+            validate_event(event)
+        except ValueError as exc:
+            log.error("vm %s: recovery %s %s event rejected before state save: %s", record.vm_id, record.recovery_id, event_type, exc)
+            return False
         record.pending_events.append(event)
+        return True
 
     def _commit(self, record: RecoveryRecord) -> bool:
         """상태 전이를 저장하고, 저장됐을 때만 대기 중인 이벤트를 outbox 로 옮긴다."""
