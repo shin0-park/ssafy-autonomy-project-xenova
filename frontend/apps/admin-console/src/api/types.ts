@@ -294,7 +294,25 @@ export type KnownErrorCode =
   | 'VM_CONTROL_TIMEOUT'
   | 'VM_CONTROL_BAD_RESPONSE'
   | 'RESOURCE_UNSUPPORTED'
-  | 'INTERNAL_SERVER_ERROR';
+  | 'INTERNAL_SERVER_ERROR'
+  | 'AGENT_UNAVAILABLE'
+  | 'MQTT_UNAVAILABLE'
+  | 'COMMAND_NOT_FOUND';
+
+/** VM Agent 가 명령을 거절·실패할 때 명령 상태 error.code 로 보내는 코드 (platform vm-agent commands.py) */
+export type AgentErrorCode =
+  | 'BUSY'
+  | 'INVALID_PARAMETERS'
+  | 'INVALID_COMMAND'
+  | 'AGENT_EXITING'
+  | 'RESOURCE_UNAVAILABLE'
+  | 'STATE_UNAVAILABLE'
+  | 'UNSUPPORTED_ACTION'
+  | 'DEMO_DISABLED'
+  | 'EXPIRED'
+  | 'CLOCK_UNTRUSTED'
+  | 'BOOT_MISMATCH'
+  | 'IDEMPOTENCY_CONFLICT';
 
 // ---- 이벤트 (노션 API 명세 REST-18 "이벤트 조회", 백엔드 EventResponse) -------------------
 
