@@ -45,6 +45,7 @@ export function ConsolePage() {
 
       <LiveDataAlert />
       {vms.isPending && <p className={styles.dim}>불러오는 중…</p>}
+      {vms.isSuccess && items.length === 0 && <div className={styles.statePanel}>등록된 VM이 없습니다.</div>}
 
       <div className={styles.picks} role="tablist" aria-label="콘솔을 열 VM">
         {items.map((vm) => {
