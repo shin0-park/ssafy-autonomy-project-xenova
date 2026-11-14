@@ -2,7 +2,7 @@ import { Button, Card, Modal, StatusBadge, useToast } from '@xenova/ui';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router';
 import { errorText } from '../api/errorText';
-import { useSynchronizeVms, useVms, type VmAction } from '../api/queries';
+import { useSynchronizeVms, useVms, type VmAction, useVmIdsUpdatingResources } from '../api/queries';
 import type { Vm, VmSynchronizationResult } from '../api/types';
 import { osLabel, sortVms } from '../domain/roles';
 import {
@@ -38,6 +38,7 @@ export function VmListPage() {
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState<Vm | null>(null);
   const pendingCreations = usePendingVmCreations();
+  const updatingResources = useVmIdsUpdatingResources();
 
   const registrationSync = useSynchronizeVms();
 
@@ -188,7 +189,9 @@ export function VmListPage() {
           const operation = vmOperations.operations[vm.vm_id];
           const operationPending = operation?.status === 'pending';
           const creationPending = isVmCreationPending(vm, pendingCreations);
-          const controlsDisabled = operationPending || creationPending;
+          // 서버가 "다른 작업 진행 중"(409)을 줬으면 잠시, 이 탭에서 자원 적용 중이면 시작·정지를 잠근다 (S15P31E110-473)
+          const controlsDisabled = operationPending || creationPending || vmOperations.isBusy(vm.vm_id);
+          const powerDisabled = controlsDisabled || updatingResources.includes(vm.vm_id);
           return (
             <Card
               key={vm.vm_id}
@@ -258,7 +261,7 @@ export function VmListPage() {
                     <Button
                       size="sm"
                       onClick={() => run(vm, 'start')}
-                      disabled={!canStartVm(vm.state) || controlsDisabled}
+                      disabled={!canStartVm(vm.state) || powerDisabled}
                     >
                       시작
                     </Button>
@@ -266,7 +269,7 @@ export function VmListPage() {
                       size="sm"
                       variant="secondary"
                       onClick={() => run(vm, 'stop')}
-                      disabled={!canStopVm(vm.state) || controlsDisabled}
+                      disabled={!canStopVm(vm.state) || powerDisabled}
                     >
                       정지
                     </Button>

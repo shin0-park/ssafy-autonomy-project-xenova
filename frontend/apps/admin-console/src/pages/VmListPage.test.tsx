@@ -323,3 +323,27 @@ describe('결과를 모르는 생성 기록 (S15P31E110-473)', () => {
     expect(localStorage.getItem('xenova.vm-create.pending')).toBe('[]');
   });
 });
+
+describe('자원 적용 중인 VM 카드 (S15P31E110-473)', () => {
+  it('이 탭에서 그 VM 자원 적용이 진행 중이면 카드의 시작·정지를 잠근다', async () => {
+    stubBackend(
+      () => Response.json(response('2026-11-15T01:00:00Z')),
+      async () => Response.json(sync()),
+    );
+    const client = renderPage();
+    expect(await screen.findByText('debian-dev')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '정지' })).toBeEnabled();
+
+    // 상세 화면의 자원 적용(PUT /resources)이 아직 끝나지 않았다
+    act(() => {
+      void client
+        .getMutationCache()
+        .build(client, {
+          mutationKey: ['vm-resources-update', 'vm-1'],
+          mutationFn: () => new Promise(() => {}),
+        })
+        .execute(undefined);
+    });
+    await waitFor(() => expect(screen.getByRole('button', { name: '정지' })).toBeDisabled());
+  });
+});
