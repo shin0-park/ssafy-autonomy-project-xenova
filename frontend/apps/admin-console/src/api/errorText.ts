@@ -49,6 +49,8 @@ export const ERROR_TEXT = {
   SIM_UNAVAILABLE: '시뮬레이터가 연결되어 있지 않습니다. 시뮬레이터 실행 상태를 확인해 주세요.',
   PHONE_RELAY_NOT_LISTENING:
     '휴대폰 화면 중계가 꺼져 있거나 휴대폰이 연결되지 않았습니다. 휴대폰 모드와 USB 테더링을 확인해 주세요.',
+  PHONE_LINK_UNAVAILABLE: '보드의 휴대폰 화면 중계 상태를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+  LOG_SOURCE_UNAVAILABLE: '실행 로그 수집기에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.',
   // 화면 전환 HDMI·휴대폰 (REST-41, 백엔드 d1c58849)
   PHONE_NOT_CONNECTED:
     '휴대폰이 USB로 연결되어 있지 않습니다. 케이블을 연결하고 USB 테더링을 켠 뒤 다시 시도해 주세요.',

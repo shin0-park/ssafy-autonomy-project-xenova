@@ -142,11 +142,7 @@ export const SIM_DONE_TEXT: Record<string, string> = {
 export function describeSimResult(r: SimCommandResult): string {
   if (r.ok) return SIM_DONE_TEXT[r.op] ?? '적용했어요';
   if (r.code === 'NO_RESPONSE') return SIM_NO_RESPONSE;
-  return (
-    r.message ||
-    (r.code && SIM_REJECT_TEXT[r.code]) ||
-    `시뮬레이터가 거부했어요${r.code ? ` (${r.code})` : ''}`
-  );
+  return r.message || (r.code && SIM_REJECT_TEXT[r.code]) || '시뮬레이터가 거부했어요';
 }
 
 /**

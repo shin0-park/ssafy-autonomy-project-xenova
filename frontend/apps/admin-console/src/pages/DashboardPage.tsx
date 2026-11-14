@@ -15,8 +15,9 @@ import type { Health } from '@xenova/ui';
 import { useId, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { DriveState, SocketState } from '../api/drive';
+import { errorText } from '../api/errorText';
 import { useEvents, useMetrics, useTelemetryHeartbeat, LIVE_POLL_MS, useVms } from '../api/queries';
-import { restartSimRace, selectSimTrack, useSimState, type SimView } from '../api/sim';
+import { restartSimRace, selectSimTrack, SimCommandError, useSimState, type SimView } from '../api/sim';
 import type { Vm, VmEvent } from '../api/types';
 import { cpuPercentOf, latest, memoryPercentOf } from '../domain/vmMetrics';
 import { observedControl, vmAppObservations } from '../domain/driveObservations';
@@ -378,7 +379,13 @@ function SimCard({ sim, drive, board }: { sim: SimView; drive: DriveState | null
   const circuit = sim.world && isCircuit(sim.world.track) ? circuitOf(sim.world.track) : null;
   const race = pose?.race;
   const act = (job: Promise<void>) =>
-    job.catch((e: unknown) => toast.show(e instanceof Error ? e.message : String(e), 'fault'));
+    job.catch((e: unknown) =>
+      // 시뮬레이터 거부·응답 없음은 이미 한글 한 줄(describeSimResult), HTTP 오류는 코드별 문구
+      toast.show(
+        e instanceof SimCommandError ? e.message : errorText(e, '시뮬레이터 명령을 보내지 못했습니다.'),
+        'fault',
+      ),
+    );
   return (
     <Card
       className={styles.appCard}

@@ -88,7 +88,8 @@ describe('결과 문구', () => {
     expect(text('NO_GAP')).toBe('차가 지나갈 틈이 없어요');
     expect(text('TOO_DENSE')).toContain('촘촘');
     expect(text('TOO_CLOSE')).toContain('피할 거리');
-    expect(text('SOMETHING_NEW')).toBe('시뮬레이터가 거부했어요 (SOMETHING_NEW)');
+    // 모르는 사유 코드는 화면 문구에 붙이지 않는다 (S15P31E110-471)
+    expect(text('SOMETHING_NEW')).toBe('시뮬레이터가 거부했어요');
   });
 
   it('적용은 명령별 짧은 문구', () => {
