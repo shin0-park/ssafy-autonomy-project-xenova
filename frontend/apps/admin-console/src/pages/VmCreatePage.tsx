@@ -6,6 +6,13 @@ import { errorText } from '../api/errorText';
 import { useCreateVm, useTemplates, useVms } from '../api/queries';
 import type { Template } from '../api/types';
 import { loadVmList } from '../api/vmListCache';
+import {
+  MEMORY_MAX_MIB,
+  MEMORY_STEP_MIB,
+  memoryMinMib,
+  memoryProblem,
+  vcpusProblem,
+} from '../domain/vmLimits';
 import styles from './pages.module.css';
 import {
   blockVmCreationUnload,
@@ -24,7 +31,7 @@ const TEMPLATE_ACCENTS = [
   'var(--x-app-manual)',
   'var(--x-app-interaction)',
 ] as const;
-const MAX_MEMORY = 1024;
+/** 입력칸 화살표 한 번의 증감. 검증 단위는 vmLimits.MEMORY_STEP_MIB(16) */
 const MEMORY_STEP = 64;
 const ZEPHYR_PROFILE = { vcpus: 1, memory_mib: 16 };
 
@@ -48,14 +55,11 @@ export function VmCreatePage() {
   // 같은 이름이 있으면 서버는 409(사양 다름) 또는 200(같은 사양 = 기존 VM 시작)이라 새 VM 이 생기지 않는다 (QA 1-F2)
   const duplicateName = name.length > 0 && (vms.data?.items ?? []).some((vm) => vm.name === name);
   const nameOk = name.length >= 1 && name.length <= 63 && name.trim() === name && !duplicateName;
+  // Zephyr 는 고정 프로필이라 입력을 검사하지 않는다
+  const memoryReason =
+    template && !zephyr ? memoryProblem(memory, memoryMinMib(template.min_memory_mib)) : null;
   const resourcesOk =
-    template !== null &&
-    Number.isInteger(spec.vcpus) &&
-    spec.vcpus >= 1 &&
-    spec.vcpus <= 4 &&
-    Number.isInteger(spec.memory_mib) &&
-    spec.memory_mib >= template.min_memory_mib &&
-    spec.memory_mib <= MAX_MEMORY;
+    template !== null && (zephyr || (vcpusProblem(vcpus) === null && memoryReason === null));
 
   useEffect(() => {
     mounted.current = true;
@@ -82,7 +86,7 @@ export function VmCreatePage() {
 
   const pick = (selected: Template) => {
     setTemplate(selected);
-    setMemory(Math.max(selected.min_memory_mib, Math.min(memory, MAX_MEMORY)));
+    setMemory(Math.max(selected.min_memory_mib, Math.min(memory, MEMORY_MAX_MIB)));
     create.reset();
   };
 
@@ -261,7 +265,7 @@ export function VmCreatePage() {
                       <label htmlFor="vm-memory">
                         <span>메모리</span>
                         <small>
-                          {template.min_memory_mib}~{MAX_MEMORY} MiB
+                          {template.min_memory_mib}~{MEMORY_MAX_MIB} MiB · {MEMORY_STEP_MIB} MiB 단위
                         </small>
                       </label>
                       <div className={styles.inputWithUnit}>
@@ -269,13 +273,20 @@ export function VmCreatePage() {
                           id="vm-memory"
                           type="number"
                           min={template.min_memory_mib}
-                          max={MAX_MEMORY}
+                          max={MEMORY_MAX_MIB}
                           step={MEMORY_STEP}
                           value={memory}
+                          aria-invalid={memoryReason !== null}
+                          aria-describedby={memoryReason ? 'vm-memory-reason' : undefined}
                           onChange={(event) => setMemory(Number(event.target.value))}
                         />
                         <span>MiB</span>
                       </div>
+                      {memoryReason && (
+                        <small id="vm-memory-reason" role="alert">
+                          {memoryReason}
+                        </small>
+                      )}
                     </div>
                   </div>
                 )}

@@ -229,6 +229,38 @@ describe('같은 이름의 VM (QA 1-F2)', () => {
   });
 });
 
+describe('메모리 입력 규칙 (S15P31E110-469, 조정 화면과 같은 16 MiB 단위)', () => {
+  const goToInfoStep = () => {
+    renderCreatePage();
+    fireEvent.click(screen.getByRole('button', { name: /Linux Base/ }));
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    fireEvent.change(screen.getByLabelText(/VM 이름/), { target: { value: 'drive-vm-a' } });
+  };
+  const memory = () => screen.getByLabelText(/메모리/);
+
+  it.each([
+    ['300', '메모리는 16 MiB 단위로 입력해 주세요.'],
+    ['128', '메모리는 256~1024 MiB 사이로 입력해 주세요.'],
+    ['2048', '메모리는 256~1024 MiB 사이로 입력해 주세요.'],
+  ])('%s MiB 는 입력칸 아래에 "%s" 를 보이고 다음 단계를 막는다', (value, reason) => {
+    goToInfoStep();
+    fireEvent.change(memory(), { target: { value } });
+    expect(screen.getByText(reason)).toHaveAttribute('id', 'vm-memory-reason');
+    expect(memory()).toHaveAttribute('aria-invalid', 'true');
+    expect(memory()).toHaveAttribute('aria-describedby', 'vm-memory-reason');
+    expect(screen.getByRole('button', { name: '다음' })).toBeDisabled();
+  });
+
+  it('16 MiB 단위면 통과 (화살표 단위 64 와 별개)', () => {
+    goToInfoStep();
+    fireEvent.change(memory(), { target: { value: '272' } });
+    expect(memory()).toHaveAttribute('step', '64');
+    expect(memory()).toHaveAttribute('aria-invalid', 'false');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: '다음' })).toBeEnabled();
+  });
+});
+
 describe('템플릿 목록 안내', () => {
   it('보드에 닿지 못해 템플릿을 못 읽으면 보드 연결 문제라고 안내한다', () => {
     templatesQuery.data = undefined;
