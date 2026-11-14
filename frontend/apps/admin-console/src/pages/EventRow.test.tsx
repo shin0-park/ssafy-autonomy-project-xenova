@@ -70,3 +70,13 @@ describe('모르는 이벤트 종류 (S15P31E110-471)', () => {
     expect(row.getAttribute('title')).not.toContain('vm.created');
   });
 });
+
+describe('읽을 수 없는 시각 (S15P31E110-471)', () => {
+  it('시각 title 에 Invalid Date 대신 "시각 미상"', () => {
+    const broken = { ...failed, occurred_at: 'not-a-date' } as VmEvent;
+    const { container } = render(<EventRow event={broken} time="—" />);
+    const time = container.querySelector('time')!;
+    expect(time).toHaveAttribute('title', '시각 미상');
+    expect(container).not.toHaveTextContent(/Invalid Date|NaN/);
+  });
+});

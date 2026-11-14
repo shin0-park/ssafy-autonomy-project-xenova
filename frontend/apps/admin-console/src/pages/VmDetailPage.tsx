@@ -173,7 +173,7 @@ export function VmDetailPage() {
               {vm.data.guest_kind === 'linux' && (
                 <div className={styles.collectorLine}>
                   <div>
-                    <span className={styles.collectorTitle}>Linux Agent 생존 (v1)</span>
+                    <span className={styles.collectorTitle}>Linux Agent 생존</span>
                     <StatusDot health={AGENT_HEALTH[vm.data.agent_status ?? 'UNKNOWN']}>
                       {AGENT_LABEL[vm.data.agent_status ?? 'UNKNOWN']}
                     </StatusDot>

@@ -161,6 +161,8 @@ export function describe(
 /** 14:31:20.112 (화면 시계 기준, 계약 §1) — 로캘마다 모양이 달라지지 않게 직접 만든다 */
 export const clock = (iso: string) => {
   const d = new Date(iso);
+  // 읽을 수 없는 시각은 NaN:NaN:NaN 대신
+  if (Number.isNaN(d.getTime())) return '—';
   const two = (n: number) => String(n).padStart(2, '0');
   return `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, '0')}`;
 };

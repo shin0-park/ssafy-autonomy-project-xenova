@@ -650,7 +650,7 @@ function VmOverviewCard({
         <OverviewStatusLine label="APP" labelTitle="앱 상태" value={overviewAppSignal(apps)} />
         <OverviewStatusLine
           label="LINK"
-          labelTitle={linux ? 'Linux Agent heartbeat (v1)' : 'Zephyr Telemetry heartbeat (v2)'}
+          labelTitle={linux ? 'Linux Agent 생존 신호' : 'Zephyr 텔레메트리 생존 신호'}
           value={linkLabel}
           tone={linkTone}
           detail={linux ? 'Agent' : `Telemetry${telemetryAge == null ? '' : ` · ${ago(telemetryAge)}`}`}
@@ -701,7 +701,7 @@ function VmOverviewCard({
             </Link>
           </p>
         </div>
-        <strong>View details ↗</strong>
+        <strong>상세 보기 ↗</strong>
       </div>
     </article>
   );
@@ -827,8 +827,8 @@ function overviewAppSignal(reports: ReturnType<typeof vmAppObservations>): strin
 }
 
 function overviewMetricUnavailable(pending: boolean, sampleCount: number): string | null {
-  if (pending) return 'Loading metrics';
-  if (sampleCount === 0) return 'No metric data';
+  if (pending) return '메트릭을 불러오는 중';
+  if (sampleCount === 0) return '메트릭 없음';
   return null;
 }
 
@@ -837,7 +837,8 @@ function overviewLatestEvent(events: VmEvent[] | undefined, vmId: string | undef
 }
 
 function overviewObserved(value: string | undefined): string {
-  if (!value) return 'Waiting for data';
+  if (!value) return '데이터 대기 중';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleTimeString('ko-KR', { hour12: false });
+  // 읽을 수 없는 시각은 원문 대신 — (Invalid Date·원문 노출 방지)
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleTimeString('ko-KR', { hour12: false });
 }

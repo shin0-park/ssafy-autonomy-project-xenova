@@ -402,7 +402,7 @@ describe('VM telemetry dashboard', () => {
     renderPage('/dashboard/overview');
     const autonomous = within(await screen.findByRole('article', { name: /autonomous/ }));
     expect(autonomous.getByText('대기')).toBeInTheDocument();
-    const aLink = within(autonomous.getByTitle('Zephyr Telemetry heartbeat (v2)').parentElement!);
+    const aLink = within(autonomous.getByTitle('Zephyr 텔레메트리 생존 신호').parentElement!);
     expect(await aLink.findByText('연결됨')).toBeInTheDocument();
     expect(aLink.getByText('Telemetry')).toBeInTheDocument();
     expect(autonomous.queryByText('앱 HB')).not.toBeInTheDocument();
@@ -410,7 +410,7 @@ describe('VM telemetry dashboard', () => {
     expect(within(manual.getByText('APP').parentElement!).getByText('실행 중')).toBeInTheDocument();
     expect(await within(manual.getByText('LINK').parentElement!).findByText('미수신')).toBeInTheDocument();
     const linux = within(screen.getByRole('article', { name: /interaction/ }));
-    const agentLink = within(linux.getByTitle('Linux Agent heartbeat (v1)').parentElement!);
+    const agentLink = within(linux.getByTitle('Linux Agent 생존 신호').parentElement!);
     expect(agentLink.getByText('연결됨')).toBeInTheDocument();
     expect(agentLink.getByText('Agent')).toBeInTheDocument();
     for (const card of [autonomous, manual, linux]) {
@@ -988,7 +988,7 @@ describe('VM telemetry dashboard', () => {
     renderPage(`/dashboard/vms/${VM_IDS.interaction}`);
     expect(await screen.findByText('systemd')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: '메모리 (RSS)' })).toBeInTheDocument();
-    expect(screen.getByText('Linux Agent 생존 (v1)')).toBeInTheDocument();
+    expect(screen.getByText('Linux Agent 생존')).toBeInTheDocument();
     const status = within(screen.getByRole('region', { name: '텔레메트리 수집기 상태' }));
     expect(await status.findByText('관측 만료')).toBeInTheDocument();
     expect(status.queryByText('수집 중')).not.toBeInTheDocument();

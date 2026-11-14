@@ -142,8 +142,9 @@ export const plain = (value: number | null | undefined, digits = 2, unit = '') =
 
 /** 경과 시간. 1초 미만은 소수 한 자리, 60초 이상은 "N분 전", 60분 이상은 "N시간 N분 전" */
 export const ago = (ms: number | null | undefined): string => {
-  if (ms == null) return '—';
-  if (ms < 1000) return `${(ms / 1000).toFixed(1)}초 전`;
+  if (ms == null || !Number.isFinite(ms)) return '—';
+  // 시계 차이로 음수가 와도 "-0.3초 전" 대신 0초로
+  if (ms < 1000) return `${(Math.max(0, ms) / 1000).toFixed(1)}초 전`;
   const seconds = Math.round(ms / 1000);
   if (seconds < 60) return `${seconds}초 전`;
   const minutes = Math.floor(seconds / 60);
