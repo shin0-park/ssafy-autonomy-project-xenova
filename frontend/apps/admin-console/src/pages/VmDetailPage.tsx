@@ -2,7 +2,7 @@ import { Card } from '@xenova/ui';
 import { lazy, Suspense, type CSSProperties } from 'react';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '../api/client';
-import { useEvents, useVm } from '../api/queries';
+import { useEvents, useVm, vmGone } from '../api/queries';
 import { AGENT_LABEL, STATE_HEALTH, STATE_LABEL } from '../format';
 import { MODE_LABEL, osLabel, roleOf } from '../domain/roles';
 import { observedControl, vmAppObservations } from '../domain/driveObservations';
@@ -74,7 +74,8 @@ const VM_LOAD_FAILED_TEXT = 'VM 정보를 불러오지 못했습니다.';
 export function VmDetailPage() {
   const { vmId = '' } = useParams();
   const vm = useVm(vmId);
-  const events = useEvents({ vm_id: vmId, limit: 8 });
+  // 없는 VM(404)이면 이 VM 의 이벤트도 다시 읽지 않는다 (S15P31E110-469)
+  const events = useEvents({ vm_id: vmId, limit: 8 }, { enabled: !vmGone(vm.error) });
   const { drive, socket } = useDrive();
   const role = vm.data ? roleOf(vm.data, drive) : null;
   const control = observedControl(drive, socket);
