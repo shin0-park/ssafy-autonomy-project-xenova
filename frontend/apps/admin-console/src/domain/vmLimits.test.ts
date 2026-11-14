@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MEMORY_MIN_MIB, memoryMinMib, memoryProblem, vcpusProblem } from './vmLimits';
+import { DEFAULT_MEMORY_MIN_MIB, memoryMinMib, memoryProblem, vcpusProblem, vmNameProblem } from './vmLimits';
 
 describe('VM 메모리·vCPU 규칙 (생성·조정 공용)', () => {
   it('메모리는 템플릿 최소값~1024 MiB, 16 MiB 단위', () => {
@@ -17,6 +17,22 @@ describe('VM 메모리·vCPU 규칙 (생성·조정 공용)', () => {
     expect(memoryMinMib(512)).toBe(512);
     expect(memoryMinMib(undefined)).toBe(DEFAULT_MEMORY_MIN_MIB);
     expect(memoryMinMib(null)).toBe(DEFAULT_MEMORY_MIN_MIB);
+  });
+
+  it('VM 이름: 빈 값·앞뒤 공백·제어문자·63자 초과마다 다른 이유', () => {
+    expect(vmNameProblem('drive-vm-a')).toBeNull();
+    expect(vmNameProblem('가운데 공백 허용')).toBeNull();
+    expect(vmNameProblem('a'.repeat(63))).toBeNull();
+    expect(vmNameProblem('가'.repeat(63))).toBeNull();
+    expect(vmNameProblem('')).toBe('VM 이름을 입력해 주세요.');
+    expect(vmNameProblem(' a')).toBe('VM 이름 앞뒤에는 공백을 넣을 수 없습니다.');
+    expect(vmNameProblem('a\t')).toBe('VM 이름 앞뒤에는 공백을 넣을 수 없습니다.');
+    expect(vmNameProblem('a\nb')).toBe('VM 이름에는 줄바꿈·탭 같은 제어문자를 쓸 수 없습니다.');
+    expect(vmNameProblem('a\u0007b')).toBe('VM 이름에는 줄바꿈·탭 같은 제어문자를 쓸 수 없습니다.');
+    expect(vmNameProblem(`a${String.fromCharCode(0x2028)}b`)).toBe(
+      'VM 이름에는 줄바꿈·탭 같은 제어문자를 쓸 수 없습니다.',
+    );
+    expect(vmNameProblem('a'.repeat(64))).toBe('VM 이름은 63자 이하로 입력해 주세요. (지금 64자)');
   });
 
   it('vCPU 는 1~4 정수', () => {
