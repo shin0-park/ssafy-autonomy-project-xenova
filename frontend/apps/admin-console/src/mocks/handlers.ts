@@ -333,8 +333,9 @@ export const handlers = [
     if (!body.mappings || !validMappings(vm, body.mappings)) {
       return error(400, 'INVALID_ARGUMENT', '각 vCPU에는 하나 이상의 유효한 pCPU를 선택해야 합니다.');
     }
-    if (vms.some((item) => live(item).state !== 'stopped')) {
-      return error(409, 'INVALID_VM_STATE', 'CPU 핀닝은 모든 VM이 정지된 상태에서만 변경할 수 있습니다.');
+    // 플랫폼 1e41ea73: 배치가 바뀌는 VM 만 정지하면 된다
+    if (live(vm).state !== 'stopped') {
+      return error(409, 'INVALID_VM_STATE', '배치가 바뀌는 VM이 실행 중입니다.');
     }
     const masks = new Set(body.mappings.map((row) => [...row.pcpus].sort((a, b) => a - b).join(',')));
     if (masks.size !== 1) {
@@ -356,7 +357,11 @@ export const handlers = [
       vm.vm_id,
       body.mappings.map(({ vcpu, pcpus }) => ({ vcpu, pcpus: [...pcpus].sort((a, b) => a - b) })),
     );
-    return HttpResponse.json(resourcesOf(vm) as unknown as JsonBodyType);
+    // 게스트 배치만 바뀐 변경이라 호스트 준비가 필요 없다
+    return HttpResponse.json({
+      ...resourcesOf(vm),
+      host_preparation_required: false,
+    } as unknown as JsonBodyType);
   }),
 
   http.put('*/api/v1/vms/:vmId/resources', async ({ request, params }) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizePinning, pinningEqual, togglePcpu, toggleVmPcpu } from './vcpuPinning';
+import { appliedMessage, normalizePinning, pinningEqual, togglePcpu, toggleVmPcpu } from './vcpuPinning';
 
 describe('vCPU pinning draft', () => {
   it('서버 순서와 무관하게 같은 affinity를 같은 값으로 본다', () => {
@@ -37,5 +37,15 @@ describe('vCPU pinning draft', () => {
     expect(togglePcpu(current, 0, 1)).toEqual(current);
     expect(togglePcpu(togglePcpu(current, 0, 3), 0, 1)).toEqual([{ vcpu: 0, pcpus: [3] }]);
     expect(normalizePinning([{ vcpu: 0, pcpus: [3, 0, 3] }])).toEqual([{ vcpu: 0, pcpus: [0, 3] }]);
+  });
+});
+
+describe('핀닝 적용 문구 (host_preparation_required)', () => {
+  it('false 면 바로 시작, true 면 호스트 준비 뒤 시작, 값이 없으면 사실만', () => {
+    expect(appliedMessage(false)).toBe('CPU 배치를 바꿨습니다. 바로 VM을 시작할 수 있습니다.');
+    expect(appliedMessage(true)).toBe(
+      'CPU 배치를 바꿨습니다. 보드 호스트 준비가 끝난 뒤 VM을 시작할 수 있습니다.',
+    );
+    expect(appliedMessage(undefined)).toBe('CPU 배치를 바꿨습니다.');
   });
 });

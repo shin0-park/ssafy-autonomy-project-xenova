@@ -122,6 +122,11 @@ export interface VmResources {
   pcpus: PcpuStatus[];
   limits: ResourceLimits;
   observed_at: string;
+  /**
+   * 핀닝 변경 응답에만 있다. true 면 보드 호스트 준비가 끝나야 VM 을 시작할 수 있고(1차 보드는 늘 true),
+   * false 면 바로 시작할 수 있다(게스트 배치만 바뀐 변경). 조회에서는 null.
+   */
+  host_preparation_required?: boolean | null;
 }
 
 /** PUT /api/v1/vms/{id}/resources/vcpu-pinning */
@@ -285,6 +290,7 @@ export type KnownErrorCode =
   | 'VM_NAME_CONFLICT'
   | 'INVALID_VM_STATE'
   | 'VM_OPERATION_IN_PROGRESS'
+  | 'CPU_NOT_READY'
   | 'VM_ALREADY_EXISTS'
   | 'INVALID_ARGUMENT'
   | 'INSUFFICIENT_RESOURCES'

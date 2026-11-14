@@ -36,3 +36,12 @@ export function toggleVmPcpu(mappings: VcpuPinning[], pcpu: number): VcpuPinning
 export function mappingLabel(mapping: VcpuPinning): string {
   return mapping.pcpus.map((pcpu) => `pCPU ${pcpu}`).join(', ');
 }
+
+/** 변경 응답의 host_preparation_required 에 따라 (백엔드 fix/backend/pinning-host-preparation) */
+export function appliedMessage(hostPreparationRequired: boolean | null | undefined): string {
+  if (hostPreparationRequired === false) return 'CPU 배치를 바꿨습니다. 바로 VM을 시작할 수 있습니다.';
+  if (hostPreparationRequired === true) {
+    return 'CPU 배치를 바꿨습니다. 보드 호스트 준비가 끝난 뒤 VM을 시작할 수 있습니다.';
+  }
+  return 'CPU 배치를 바꿨습니다.';
+}

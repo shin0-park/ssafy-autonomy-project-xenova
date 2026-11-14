@@ -4,7 +4,13 @@ import { ApiError } from '../api/client';
 import { useAuthedSocket } from '../api/drive';
 import { useUpdateVcpuPinning, useVmResources } from '../api/queries';
 import type { MetricSample, PcpuStatus, VcpuPinning, Vm } from '../api/types';
-import { mappingLabel, normalizePinning, pinningEqual, toggleVmPcpu } from '../domain/vcpuPinning';
+import {
+  appliedMessage,
+  mappingLabel,
+  normalizePinning,
+  pinningEqual,
+  toggleVmPcpu,
+} from '../domain/vcpuPinning';
 import styles from './pages.module.css';
 
 const MOCK = import.meta.env.VITE_MOCK === 'true';
@@ -68,7 +74,7 @@ function errorMessage(error: unknown): string {
     return '선택한 코어는 dom0 공유 영역이거나 다른 VM이 전용으로 사용 중입니다. 최신 배치를 다시 확인해 주세요.';
   }
   if (error.code === 'INVALID_VM_STATE') {
-    return 'CPU 핀닝을 변경하려면 모든 VM을 먼저 정지해야 합니다.';
+    return '배치가 바뀌는 VM이 실행 중입니다. 정지한 뒤 다시 시도해 주세요. (Zephyr 코어를 맞바꾸면 두 VM 모두)';
   }
   return `${error.message} (${error.code})`;
 }
@@ -115,7 +121,7 @@ export function VcpuPinningPanel({ vm, accent }: VcpuPinningPanelProps) {
     const requested = normalizePinning(draft);
     setFeedback(null);
     try {
-      await update.mutateAsync({ mappings: requested });
+      const changed = await update.mutateAsync({ mappings: requested });
       const refreshed = await resources.refetch();
       if (!refreshed.data || !pinningEqual(refreshed.data.vcpu_pinning, requested)) {
         setDraftOverride(null);
@@ -125,10 +131,7 @@ export function VcpuPinningPanel({ vm, accent }: VcpuPinningPanelProps) {
         return;
       }
       setDraftOverride(null);
-      setFeedback({
-        tone: 'ok',
-        message: 'CPU 정책을 저장했습니다. 호스트 준비가 끝난 뒤 VM을 시작할 수 있습니다.',
-      });
+      setFeedback({ tone: 'ok', message: appliedMessage(changed.host_preparation_required) });
       toast.show(`${vm.name}: vCPU 핀닝 적용 완료`, 'ok');
     } catch (error) {
       setDraftOverride(null);
@@ -170,7 +173,9 @@ export function VcpuPinningPanel({ vm, accent }: VcpuPinningPanelProps) {
       {resources.data && !stopped && (
         <div className={styles.pinningState} data-tone="waiting" role="status">
           <strong>실행 중에는 CPU 핀닝을 변경할 수 없습니다.</strong>
-          <span>대상 VM을 포함해 모든 VM을 정지한 뒤 변경하세요.</span>
+          <span>
+            배치가 바뀌는 VM을 정지한 뒤 변경하세요. Zephyr 코어를 서로 맞바꾸면 두 VM 모두 정지해야 합니다.
+          </span>
         </div>
       )}
 

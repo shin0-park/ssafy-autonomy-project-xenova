@@ -170,15 +170,22 @@ describe('MSW mock API', () => {
     const before = await request<VmResources>(`/api/v1/vms/${id}/resources`);
     expect(before.vcpu_pinning).toEqual([{ vcpu: 0, pcpus: [0, 3] }]);
 
-    await Promise.all(
-      Object.values(VM_IDS).map((vmId) => request(`/api/v1/vms/${vmId}/stop`, { method: 'POST' })),
-    );
+    // 실행 중이면 거절, 배치가 바뀌는 이 VM 만 정지하면 된다 (다른 VM 은 실행 중이어도 됨, 플랫폼 1e41ea73)
+    await expect(
+      request(`/api/v1/vms/${id}/resources/vcpu-pinning`, {
+        method: 'PUT',
+        body: { mappings: [{ vcpu: 0, pcpus: [3] }] },
+        headers: { 'Idempotency-Key': 'pinning-test-0' },
+      }),
+    ).rejects.toMatchObject({ status: 409, code: 'INVALID_VM_STATE' });
+    await request(`/api/v1/vms/${id}/stop`, { method: 'POST' });
 
-    await request<VmResources>(`/api/v1/vms/${id}/resources/vcpu-pinning`, {
+    const changed = await request<VmResources>(`/api/v1/vms/${id}/resources/vcpu-pinning`, {
       method: 'PUT',
       body: { mappings: [{ vcpu: 0, pcpus: [3] }] },
       headers: { 'Idempotency-Key': 'pinning-test-1' },
     });
+    expect(changed.host_preparation_required).toBe(false);
 
     const after = await request<VmResources>(`/api/v1/vms/${id}/resources`);
     expect(after.vcpu_pinning).toEqual([{ vcpu: 0, pcpus: [3] }]);

@@ -20,6 +20,9 @@ export const ERROR_TEXT = {
   VM_NAME_CONFLICT: '같은 이름의 VM이 있습니다. 다른 이름을 입력해 주세요.',
   INVALID_VM_STATE: '지금 VM 상태에서는 할 수 없는 작업입니다. VM 상태를 확인해 주세요.',
   // 다른 탭·사용자가 같은 VM 에 작업을 보낸 상태 (백엔드 QA 1-B2). 요청은 쌓이지 않는다
+  // 핀닝 변경 뒤 보드 호스트 준비 전에 VM 을 시작함 (백엔드 409 CPU_NOT_READY)
+  CPU_NOT_READY:
+    'CPU 배치를 바꾼 뒤 보드 호스트 준비가 끝나지 않아 VM을 시작할 수 없습니다. 보드에서 호스트 준비를 실행하거나 보드를 재부팅해 주세요.',
   VM_OPERATION_IN_PROGRESS: '이 VM에 다른 작업이 진행 중입니다. 끝난 뒤 다시 시도해 주세요.',
   VM_ALREADY_EXISTS: '이미 같은 VM이 있습니다.',
   INVALID_ARGUMENT: '보드가 요청 값을 받아들이지 않았습니다. 템플릿과 자원 값을 확인해 주세요.',
