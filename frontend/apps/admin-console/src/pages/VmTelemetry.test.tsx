@@ -546,6 +546,9 @@ describe('VM telemetry dashboard', () => {
     const link = await within(article).findByRole('link', { name: /기타 이벤트/ });
     expect(article).not.toHaveTextContent('vm.migrated');
     expect(link).toHaveAttribute('title', expect.stringContaining('원문 vm.migrated'));
+    // 카드 링크 라벨은 디자인 요소라 영어 그대로, 안내·빈 상태 문구만 한글
+    expect(within(article).getByText('View details ↗')).toBeInTheDocument();
+    expect(article).not.toHaveTextContent(/Loading metrics|No metric data/);
   });
 
   it('opens the VM detail when the card body is clicked, as the whole-card link did', async () => {

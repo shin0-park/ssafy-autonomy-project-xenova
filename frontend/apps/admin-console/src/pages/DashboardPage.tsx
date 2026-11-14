@@ -701,7 +701,7 @@ function VmOverviewCard({
             </Link>
           </p>
         </div>
-        <strong>상세 보기 ↗</strong>
+        <strong>View details ↗</strong>
       </div>
     </article>
   );
