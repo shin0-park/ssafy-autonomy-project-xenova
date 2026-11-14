@@ -50,10 +50,18 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
+/** 프론트가 만드는 코드: 성공 응답 본문이 JSON 이 아님 (프록시 HTML 등). 영어 SyntaxError 대신 (S15P31E110-472) */
+export const BAD_RESPONSE = 'BAD_RESPONSE';
+
 async function parse<T>(response: Response): Promise<T> {
   if (response.status === 204) return undefined as T;
   const text = await response.text();
-  return (text ? JSON.parse(text) : undefined) as T;
+  if (!text) return undefined as T;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new ApiError(response.status, { code: BAD_RESPONSE, message: '서버 응답을 해석하지 못했습니다.' });
+  }
 }
 
 async function send(path: string, options: RequestOptions): Promise<Response> {
