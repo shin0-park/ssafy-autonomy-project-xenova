@@ -7,6 +7,7 @@ import { useCreateVm, useTemplates, useVms } from '../api/queries';
 import type { Template } from '../api/types';
 import { loadVmList } from '../api/vmListCache';
 import {
+  sameVmName,
   MEMORY_MAX_MIB,
   MEMORY_STEP_MIB,
   memoryMinMib,
@@ -56,7 +57,8 @@ export function VmCreatePage() {
   const spec = zephyr ? ZEPHYR_PROFILE : { vcpus, memory_mib: memory };
   const vms = useVms();
   // 같은 이름이 있으면 서버는 409(사양 다름) 또는 200(같은 사양 = 기존 VM 시작)이라 새 VM 이 생기지 않는다 (QA 1-F2)
-  const duplicateName = name.length > 0 && (vms.data?.items ?? []).some((vm) => vm.name === name);
+  // 비교는 DB 기준(대소문자·악센트 무시) — 서버는 Drive-VM 요청에 drive-vm 을 찾는다
+  const duplicateName = name.length > 0 && (vms.data?.items ?? []).some((vm) => sameVmName(vm.name, name));
   /** 서버 422 errors[] 를 입력칸별 한글 이유로 바꾼 것. 그 칸을 고치면 지운다 */
   const [serverReasons, setServerReasons] = useState<FieldReasons>({});
   /** 한 번도 입력하지 않은 빈 이름에는 이유를 띄우지 않는다 */
@@ -573,5 +575,5 @@ function isCreationTimeout(error: ApiError): boolean {
 
 /** 이 탭이 마지막으로 받은 VM 목록에서 같은 이름의 VM. 목록이 없으면 비워 두고 응답으로 정리한다 */
 function existingVmIdsNamed(name: string): string[] {
-  return (loadVmList()?.data.items ?? []).filter((vm) => vm.name === name).map((vm) => vm.vm_id);
+  return (loadVmList()?.data.items ?? []).filter((vm) => sameVmName(vm.name, name)).map((vm) => vm.vm_id);
 }

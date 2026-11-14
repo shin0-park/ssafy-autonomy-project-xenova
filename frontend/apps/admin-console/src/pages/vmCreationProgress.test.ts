@@ -6,6 +6,7 @@ import {
   finishVmCreation,
   formatVmCreationTime,
   isVmCreationPending,
+  matchesVmCreation,
   PENDING_CREATION_TTL_MS,
   readLastVmCreationDuration,
   saveLastVmCreationDuration,
@@ -106,5 +107,18 @@ describe('VM 생성 진행 상태', () => {
       window.dispatchEvent(new StorageEvent('storage', { key: PENDING_KEY, newValue: '[]' }));
     });
     expect(result.current).toEqual([]);
+  });
+});
+
+describe('생성 기록과 VM 맞추기 — DB 기준 이름 (S15P31E110-473)', () => {
+  it('대소문자·악센트만 다른 이름도 같은 생성으로 본다 (서버가 같은 VM 으로 찾으므로)', () => {
+    const creation = { name: 'Drive-VM', startedAt: 0 };
+    expect(matchesVmCreation({ vm_id: 'vm-1', name: 'drive-vm' }, creation)).toBe(true);
+    expect(matchesVmCreation({ vm_id: 'vm-1', name: 'drivé-vm' }, creation)).toBe(true);
+    expect(matchesVmCreation({ vm_id: 'vm-1', name: 'drive-vm-2' }, creation)).toBe(false);
+    // 요청 전부터 있던 VM 은 여전히 제외
+    expect(
+      matchesVmCreation({ vm_id: 'vm-1', name: 'drive-vm' }, { ...creation, excludedVmIds: ['vm-1'] }),
+    ).toBe(false);
   });
 });

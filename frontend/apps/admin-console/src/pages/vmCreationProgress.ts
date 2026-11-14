@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { sameVmName } from '../domain/vmLimits';
 import { formatElapsedTime } from '../format';
 
 export const VM_CREATION_LEAVE_MESSAGE =
@@ -43,9 +44,9 @@ export function finishVmCreation(name: string): void {
   replacePendingCreations(next);
 }
 
-/** 이름이 같고, 요청 전부터 있던 VM이 아닐 때만 그 생성 기록에 해당하는 VM으로 본다 */
+/** 이름이 같고(DB 기준, 대소문자·악센트 무시), 요청 전부터 있던 VM이 아닐 때만 그 생성 기록에 해당하는 VM으로 본다 */
 export function matchesVmCreation(vm: VmIdentity, creation: PendingVmCreation): boolean {
-  return creation.name === vm.name && !(creation.excludedVmIds ?? []).includes(vm.vm_id);
+  return sameVmName(creation.name, vm.name) && !(creation.excludedVmIds ?? []).includes(vm.vm_id);
 }
 
 export function isVmCreationPending(

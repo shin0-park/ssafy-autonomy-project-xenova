@@ -211,6 +211,21 @@ describe('같은 이름의 VM (QA 1-F2)', () => {
     expect(screen.getByRole('button', { name: '다음' })).toBeEnabled();
   });
 
+  it.each([
+    ['Drive-VM-A', '대소문자만 다름'],
+    ['drivé-vm-a', '악센트만 다름'],
+  ])('%s 처럼 DB 기준으로 같은 이름(%s)도 막는다 (S15P31E110-473)', (typed) => {
+    listedVms.items = [{ vm_id: 'vm-existing', name: 'drive-vm-a', state: 'stopped' }];
+    renderCreatePage();
+    fireEvent.click(screen.getByRole('button', { name: /Linux Base/ }));
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    fireEvent.change(screen.getByLabelText(/VM 이름/), { target: { value: typed } });
+    expect(
+      screen.getByText('같은 이름의 VM이 이미 있습니다. 다른 이름을 입력해 주세요.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다음' })).toBeDisabled();
+  });
+
   it('서버가 200(같은 사양 재요청 = 기존 VM 시작)이면 "생성 완료"가 아니라 기존 VM 을 시작했다고 알린다', () => {
     createMutation.data = { vm: { vm_id: 'vm-existing', name: 'drive-vm-a' }, created: false };
     renderCreatePage();
