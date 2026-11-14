@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatElapsedTime } from '../format';
 import { tooltipTime } from '../pages/resourceFormat';
+import { shortClock } from '../pages/vmDetailEventFormat';
 import { clock } from './events';
 import { ago } from './roles';
 
@@ -19,6 +20,12 @@ describe('시각·경과 시간 문구', () => {
     expect(clock('not-a-date')).toBe('—');
     expect(clock('')).toBe('—');
     expect(clock('2026-11-14T01:02:03.004Z')).not.toMatch(BROKEN);
+  });
+
+  it('shortClock(VM 상세 이벤트 시계): 읽을 수 없는 시각은 —', () => {
+    expect(shortClock('not-a-date')).toBe('—');
+    expect(shortClock('')).toBe('—');
+    expect(shortClock('2026-11-14T01:02:03.004Z')).toMatch(/^\d{2}:\d{2}:\d{2}$/);
   });
 
   it('formatElapsedTime: NaN·음수는 00:00', () => {

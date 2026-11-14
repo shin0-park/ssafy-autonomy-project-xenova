@@ -153,7 +153,9 @@ export function LegacyDashboardPage() {
               </div>
             ))}
           </div>
-          <p className={styles.dim}>항목에 마우스를 올리면 뜻이 나온다. 셋 중 하나라도 켜지면 차는 선다.</p>
+          <p className={styles.dim}>
+            항목에 마우스를 올리면 뜻이 나옵니다. 셋 중 하나라도 켜지면 차는 섭니다.
+          </p>
         </Card>
         <Card
           title="인지 (젯슨)"
@@ -191,7 +193,7 @@ export function LegacyDashboardPage() {
           </div>
           {perception && !perception.valid && (
             <p className={styles.dim}>
-              인지가 끊기면 자율주행이 정지 명령을 낸다. 모드는 그대로다 (시나리오 D5).
+              인지가 끊기면 자율주행이 정지 명령을 냅니다. 모드는 그대로입니다 (시나리오 D5).
             </p>
           )}
         </Card>
@@ -216,7 +218,7 @@ export function LegacyDashboardPage() {
           );
         })}
         {events.data?.items.length === 0 && <p className={styles.dim}>이벤트 없음</p>}
-        {events.error && <p className={styles.dim}>이벤트를 불러오지 못했다</p>}
+        {events.error && <p className={styles.dim}>이벤트를 불러오지 못했습니다.</p>}
       </Card>
     </div>
   );
