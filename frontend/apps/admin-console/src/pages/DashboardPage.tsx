@@ -21,7 +21,7 @@ import { restartSimRace, selectSimTrack, SimCommandError, useSimState, type SimV
 import type { Vm, VmEvent } from '../api/types';
 import { cpuPercentOf, latest, memoryPercentOf } from '../domain/vmMetrics';
 import { observedControl, vmAppObservations } from '../domain/driveObservations';
-import { clock, describe } from '../domain/events';
+import { clock, describe, unknownEventType } from '../domain/events';
 import { publisherObservation } from '../domain/telemetryPublisher';
 import { buildManagedRamSeries, managedRamReason } from '../domain/managedRam';
 import { APP_MEMORY_REGIONS, buildAppMemorySeries, formatAppBytes } from '../domain/appMemory';
@@ -207,7 +207,7 @@ export function LegacyDashboardPage() {
                   {clock(event.occurred_at)}{' '}
                   <span className={`${styles.sev} ${styles[`sev${event.severity}`]}`}>{event.severity}</span>
                 </span>
-                <span>
+                <span title={unknownEventType(event) ?? undefined}>
                   {title}
                   {detail && <span className={styles.dim}> · {detail}</span>}
                 </span>
@@ -606,6 +606,11 @@ function VmOverviewCard({
   const eventSummary = latestEvent
     ? `${clock(latestEvent.occurred_at)} · ${describe(latestEvent, () => vm.name).title}`
     : '최근 중요 이벤트 없음';
+  // 모르는 이벤트 종류는 화면에 "기타 이벤트" — 원문 type 은 title 로만 (S15P31E110-471)
+  const latestRawType = latestEvent ? unknownEventType(latestEvent) : null;
+  const eventLinkTitle = latestRawType
+    ? `${vm.name} 이벤트 보기 · 원문 ${latestRawType}`
+    : `${vm.name} 이벤트 보기`;
   const unavailable = overviewMetricUnavailable(metrics.isPending, samples.length);
   const driving = role ? role.driving : vm.guest_kind === 'zephyr';
 
@@ -690,7 +695,7 @@ function VmOverviewCard({
             <Link
               className={styles.vmCardEventLink}
               to={`/dashboard/events?vm=${encodeURIComponent(vm.vm_id)}`}
-              title={`${vm.name} 이벤트 보기`}
+              title={eventLinkTitle}
             >
               {eventSummary}
             </Link>

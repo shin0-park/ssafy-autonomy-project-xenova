@@ -521,6 +521,33 @@ describe('VM telemetry dashboard', () => {
     expect(await screen.findByText(`events route ?vm=${VM_IDS.autonomous}`)).toBeInTheDocument();
   });
 
+  it('RECENT SIGNAL 은 모르는 이벤트 종류를 "기타 이벤트"로, 원문 type 은 title 로만 보인다 (S15P31E110-471)', async () => {
+    const fetch = fixture();
+    const original = fetch.getMockImplementation()!;
+    fetch.mockImplementation(async (url: string) => {
+      if (new URL(url, 'http://fixture').pathname !== '/api/v1/events') return original(url);
+      return Response.json({
+        items: [
+          {
+            event_id: 'unknown-1',
+            type: 'vm.migrated',
+            severity: 'INFO',
+            vm_id: VM_IDS.autonomous,
+            operation_id: null,
+            occurred_at: received,
+            recorded_at: received,
+            payload: {},
+          },
+        ],
+      });
+    });
+    renderPage('/dashboard/overview');
+    const article = await screen.findByRole('article', { name: /autonomous/ });
+    const link = await within(article).findByRole('link', { name: /기타 이벤트/ });
+    expect(article).not.toHaveTextContent('vm.migrated');
+    expect(link).toHaveAttribute('title', expect.stringContaining('원문 vm.migrated'));
+  });
+
   it('opens the VM detail when the card body is clicked, as the whole-card link did', async () => {
     fixture();
     renderPage('/dashboard/overview');

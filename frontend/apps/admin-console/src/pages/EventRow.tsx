@@ -32,7 +32,7 @@ export function EventRow({
       className={styles.detailEventRow}
       data-target={withTarget || undefined}
       data-open={open || undefined}
-      title={line.full}
+      title={line.rawType ? `${line.full} · 원문 ${line.rawType}` : line.full}
       onClick={toggle}
     >
       <time dateTime={event.occurred_at} title={new Date(event.occurred_at).toLocaleString('ko-KR')}>
