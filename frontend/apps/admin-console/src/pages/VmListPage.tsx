@@ -20,6 +20,8 @@ import { VmOperationNotice } from './VmOperationProgress';
 import { useVmOperationProgress } from './useVmOperationProgress';
 import {
   finishVmCreation,
+  clearVmCreation,
+  isOwnedVmCreation,
   isVmCreationPending,
   matchesVmCreation,
   usePendingVmCreations,
@@ -78,6 +80,8 @@ export function VmListPage() {
       ),
     [items, pendingCreations],
   );
+  const ownedPendingCreations = visiblePendingCreations.filter(isOwnedVmCreation);
+  const unknownPendingCreations = visiblePendingCreations.filter((creation) => !isOwnedVmCreation(creation));
 
   useEffect(() => {
     pendingCreations.forEach((creation) => {
@@ -140,16 +144,43 @@ export function VmListPage() {
         </div>
       )}
 
-      {visiblePendingCreations.length > 0 && (
+      {ownedPendingCreations.length > 0 && (
         <div className={styles.pendingCreationSummary} role="status">
           <i aria-hidden="true" />
           <div>
             <strong>VM 생성 작업 진행 중</strong>
-            <span>{visiblePendingCreations.map((creation) => creation.name).join(', ')}</span>
+            <span>{ownedPendingCreations.map((creation) => creation.name).join(', ')}</span>
           </div>
           <small>목록을 자동으로 갱신해 완료 상태를 확인합니다.</small>
         </div>
       )}
+
+      {/* 다른 탭·새로고침 전에 보낸 생성 — 결과를 이 탭이 받지 못해 성공·실패를 모른다 (S15P31E110-473) */}
+      {unknownPendingCreations.map((creation) => (
+        <div
+          key={`${creation.startedAt}:${creation.name}`}
+          className={styles.pendingCreationSummary}
+          data-unknown="true"
+          role="status"
+        >
+          <span aria-hidden="true" />
+          <div>
+            <strong>생성 결과 확인 필요</strong>
+            <span>
+              {creation.name} · 이 화면에서 보낸 요청이 아니라 결과를 알 수 없습니다. 목록에서 상태를 확인한
+              뒤 기록을 지워 주세요.
+            </span>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-label={`${creation.name} 생성 기록 지우기`}
+            onClick={() => clearVmCreation(creation)}
+          >
+            기록 지우기
+          </Button>
+        </div>
+      ))}
 
       <div className={styles.controlGrid}>
         {items.map((vm, index) => {

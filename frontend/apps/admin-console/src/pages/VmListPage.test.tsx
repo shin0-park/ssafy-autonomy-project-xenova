@@ -287,3 +287,39 @@ describe('VM 삭제 — 정지된 VM만 (QA 1-F1·1-F9)', () => {
     expect(screen.queryByText(/VM을 종료하고 연결된 디스크를 삭제합니다/)).toBeNull();
   });
 });
+
+describe('결과를 모르는 생성 기록 (S15P31E110-473)', () => {
+  afterEach(() => {
+    localStorage.clear();
+    window.dispatchEvent(new StorageEvent('storage', { key: 'xenova.vm-create.pending' }));
+  });
+
+  it('다른 탭에서 남은 기록은 "생성 결과 확인 필요"와 [기록 지우기]로 보이고 카드는 잠그지 않는다', async () => {
+    stubBackend(
+      () => Response.json({ items: [{ ...VM, state: 'stopped' }], observed_at: '2026-11-15T01:00:00Z' }),
+      async () => Response.json(sync()),
+    );
+    renderPage();
+    const user = userEvent.setup();
+    expect(await screen.findByText('debian-dev')).toBeInTheDocument();
+    // 다른 탭이 생성 기록을 남겼다 (이 탭이 보낸 요청이 아님)
+    localStorage.setItem(
+      'xenova.vm-create.pending',
+      JSON.stringify([{ name: 'debian-dev', startedAt: Date.now() }]),
+    );
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'xenova.vm-create.pending' }));
+    });
+
+    expect(await screen.findByText('생성 결과 확인 필요')).toBeInTheDocument();
+    expect(screen.queryByText('VM 생성 작업 진행 중')).toBeNull();
+    // 카드는 '생성 중'으로 잠기지 않는다 — 상세로 갈 수 있고 시작할 수 있다
+    expect(screen.getByRole('link', { name: 'debian-dev 상세' })).toBeInTheDocument();
+    expect(screen.queryByText('dom0에서 VM을 생성하고 있습니다.')).toBeNull();
+    expect(screen.getByRole('button', { name: '시작' })).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: 'debian-dev 생성 기록 지우기' }));
+    expect(screen.queryByText('생성 결과 확인 필요')).toBeNull();
+    expect(localStorage.getItem('xenova.vm-create.pending')).toBe('[]');
+  });
+});
