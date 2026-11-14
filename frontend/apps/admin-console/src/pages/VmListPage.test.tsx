@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@xenova/ui';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -117,6 +117,38 @@ describe('VM 등록 동기화 버튼', () => {
     expect(await screen.findByText('debian-dev')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'VM 동기화' }));
     expect(await screen.findByText('VM 동기화 완료: 보드 1대, 바뀐 것 없음')).toBeInTheDocument();
+  });
+
+  it('vm_id·이름이 모두 없는 항목은 "알 수 없는 VM", 같은 문구가 겹쳐도 토스트가 깨지지 않는다 (S15P31E110-473)', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    stubBackend(
+      () => Response.json(response('2026-11-12T01:00:00Z')),
+      async () =>
+        Response.json(
+          sync({
+            discovered: 3,
+            unchanged: 0,
+            conflicts: 2,
+            incomplete: 1,
+            results: [
+              { vm_id: null, name: null, action: 'incomplete', reason: 'invalid_vm_id' },
+              { vm_id: 'dup-0001-0000', name: 'twin', action: 'conflict', reason: 'duplicate_board_vm_id' },
+              { vm_id: 'dup-0001-0000', name: 'twin', action: 'conflict', reason: 'duplicate_board_vm_id' },
+            ],
+          }),
+        ),
+    );
+    renderPage();
+    const user = userEvent.setup();
+    expect(await screen.findByText('debian-dev')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'VM 동기화' }));
+
+    const problems = await screen.findByRole('list', { name: '동기화 확인 필요' });
+    expect(problems).toHaveTextContent('알 수 없는 VM: UUID 형식이 아님');
+    expect(within(problems).getAllByText('twin: 보드에 같은 UUID가 두 번 있음')).toHaveLength(2);
+    // React key 중복 경고가 없다
+    expect(errors.mock.calls.flat().join(' ')).not.toMatch(/same key/);
+    errors.mockRestore();
   });
 
   it('보류·충돌·정보 부족은 성공 응답이어도 VM 이름과 사유를 같이 보인다', async () => {

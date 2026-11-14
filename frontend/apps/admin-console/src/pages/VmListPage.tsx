@@ -346,12 +346,15 @@ const SYNC_REASON_LABEL: Record<string, string> = {
   registration_metadata_missing: '보드 등록 정보가 부족함',
 };
 
-/** 사용자가 확인해야 할 항목(보류·충돌·정보 부족)을 VM 이름과 사유로. 화면에 없는 VM 이라 이름이 없으면 UUID 앞부분 */
+/**
+ * 사용자가 확인해야 할 항목(보류·충돌·정보 부족)을 VM 이름과 사유로. 화면에 없는 VM 이라 이름이 없으면 UUID 앞부분,
+ * 보드가 vm_id 도 주지 않았으면(invalid_vm_id, 백엔드 VmSynchronizationService) "알 수 없는 VM" (S15P31E110-473)
+ */
 function synchronizationProblems(result: VmSynchronizationResult): string[] {
   return result.results
     .filter((item) => item.action === 'skipped' || item.action === 'conflict' || item.action === 'incomplete')
     .map((item) => {
-      const who = item.name ?? item.vm_id.slice(0, 8);
+      const who = item.name ?? item.vm_id?.slice(0, 8) ?? '알 수 없는 VM';
       const why = (item.reason && SYNC_REASON_LABEL[item.reason]) ?? item.reason ?? item.action;
       return `${who}: ${why}`;
     });
@@ -364,8 +367,9 @@ function SynchronizationToast({ result }: { result: VmSynchronizationResult }) {
       <div>{synchronizationSummary(result)}</div>
       {problems.length > 0 && (
         <ul className={styles.syncProblems} aria-label="동기화 확인 필요">
-          {problems.map((problem) => (
-            <li key={problem}>{problem}</li>
+          {/* 같은 이름·같은 사유가 겹칠 수 있다 (duplicate_board_vm_id) — key 가 겹치지 않게 순서를 섞는다 */}
+          {problems.map((problem, index) => (
+            <li key={`${index}:${problem}`}>{problem}</li>
           ))}
         </ul>
       )}
