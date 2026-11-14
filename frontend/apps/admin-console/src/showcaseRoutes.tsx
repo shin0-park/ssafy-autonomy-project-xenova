@@ -5,7 +5,14 @@ export const DEV_TOOLS = import.meta.env.DEV || import.meta.env.VITE_MOCK === 't
 
 const showcase = (path: string, enabled: boolean): RouteObject =>
   enabled
-    ? { path, lazy: async () => ({ Component: (await import('./pages/ShowcasePage')).ShowcasePage }) }
+    ? {
+        path,
+        // DEV_TOOLS 는 빌드 상수라 운영 빌드에서는 견본 화면 import 가 번들(청크)에서 빠진다
+        lazy: async () =>
+          DEV_TOOLS
+            ? { Component: (await import('./pages/ShowcasePage')).ShowcasePage }
+            : { element: <Navigate to="/dashboard/overview" replace /> },
+      }
     : // 운영 빌드: 개발용 견본 화면 대신 콘솔 첫 화면으로
       { path, element: <Navigate to="/dashboard/overview" replace /> };
 
