@@ -68,6 +68,9 @@ function AppStateTile({
 }
 
 /** S15P31E110-299: 제어 작업과 분리한 관측 중심 VM 상세 화면. */
+/** 조회가 실패했는데 '불러오는 중'이 남지 않게 (QA S15P31E110-469) */
+const VM_LOAD_FAILED_TEXT = 'VM 정보를 불러오지 못했습니다.';
+
 export function VmDetailPage() {
   const { vmId = '' } = useParams();
   const vm = useVm(vmId);
@@ -117,7 +120,8 @@ export function VmDetailPage() {
             )}
           </div>
           <p>
-            {role?.title ?? '역할 미지정'} · {vm.data ? osLabel(vm.data) : 'VM 정보를 불러오는 중입니다.'}
+            {role?.title ?? '역할 미지정'} ·{' '}
+            {vm.data ? osLabel(vm.data) : vm.error ? VM_LOAD_FAILED_TEXT : 'VM 정보를 불러오는 중입니다.'}
           </p>
         </div>
       </header>
