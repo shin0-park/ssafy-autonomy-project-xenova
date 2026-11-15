@@ -154,8 +154,6 @@ class Driver:
 
     def _avoid(self, now, pose, obstacles):
         """내 차로의 물체를 보고 차로를 옮기거나 서야 하면 True(서야 함)를 돌려준다."""
-        if self.rejoin_until is not None and now <= self.rejoin_until:
-            return False  # 모서리를 막 돌고 나와 차로를 다시 잡는 동안에는 차로의 자리가 아직 틀릴 수 있다
         left = self.straight_left(pose) if self._fixed(pose) else None
         # 직선 끝 너머로 보이는 것은 트랙 밖의 물체다
         reach = AVOID_RANGE_M if left is None else min(AVOID_RANGE_M, left + 0.1)
