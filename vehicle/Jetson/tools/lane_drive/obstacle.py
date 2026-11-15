@@ -10,12 +10,13 @@ from collections import deque
 from .lane import LANE_M, WHEELBASE_M
 
 STRIDE = 2
-HEIGHT_M = (0.05, 0.30)   # 바닥의 깊이 오차보다 높고 차보다 낮은 범위만 본다
+HEIGHT_M = (0.07, 0.30)   # 바닥의 깊이 오차보다 높고 차보다 낮은 범위만 본다
 AHEAD_M = (0.35, 1.6)    # 깊이 값은 뒤 차축에서 0.6 m 쯤부터 나온다
 BIN_M = 0.05
 MIN_POINTS = 25           # 5 cm 구간에 이만큼의 점이 있어야 물체로 본다
 EDGE_M = 0.02             # 차선 표시 위의 점은 어느 차로에도 넣지 않는다
 CORRIDOR_M = 0.145        # 차 폭의 절반에 3 cm 를 더한 값
+PATH_CORRIDOR_M = 0.125   # 경로를 따라 물체 옆을 지날 때의 폭. 깊이 영상의 물체는 가장자리가 2~3 cm 부풀어 보인다
 KEEP = 4                  # 최근 이만큼의 장 가운데
 AGREE = 3                 # 이만큼에서 보인 물체만 쓴다. 가까운 곳에 한두 장씩 헛것이 생긴다
 SAME_M = 0.15
@@ -66,18 +67,7 @@ def lane_obstacles(points, straight):
 
 
 def on_track(points, straight):
-    """두 차로의 바깥 선 안쪽에 있는 점만 남긴다. 트랙 밖과 가운데 섬의 물건은 버린다.
-
-    straight 는 직선 차로이거나, 가운데 점선을 따라 찍은 차체 기준의 점들이다.
-    """
-    import numpy as np
-
-    if not hasattr(straight, 'heading_rad'):
-        if len(points) == 0 or len(straight) == 0:
-            return points[:0]
-        line = np.asarray(straight, dtype=np.float64)
-        gaps = np.hypot(points[:, None, 0] - line[None, :, 0], points[:, None, 1] - line[None, :, 1]).min(axis=1)
-        return points[gaps <= min(LANE_M.values()) - EDGE_M]
+    """두 차로의 바깥 선 안쪽에 있는 점만 남긴다. 트랙 밖과 가운데 섬의 물건은 버린다."""
     c, s = math.cos(straight.heading_rad), math.sin(straight.heading_rad)
     side = -s * points[:, 0] + c * (points[:, 1] - straight.divider_m)
     return points[(side >= -LANE_M['right'] + EDGE_M) & (side <= LANE_M['left'] - EDGE_M)]
@@ -99,7 +89,7 @@ def front_obstacle(points, steer_rad=0., path=None, lanes=None):
         line = np.asarray(path, dtype=np.float64)
         gaps = np.hypot(points[:, None, 0] - line[None, :, 0], points[:, None, 1] - line[None, :, 1])
         index = gaps.argmin(axis=1)
-        inside = gaps[np.arange(len(points)), index] <= CORRIDOR_M
+        inside = gaps[np.arange(len(points)), index] <= PATH_CORRIDOR_M
         start = float(np.hypot(line[0, 0], line[0, 1]))
         return _nearest(start + index[inside] * 0.02, points[inside, 2])
     if abs(steer_rad) < 0.02:

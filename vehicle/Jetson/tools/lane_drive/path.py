@@ -116,23 +116,6 @@ def corner_path(origin, direction, end_m, lane, *, radius_m=0.7, after_m=0.4, sh
     return _to_odometry(origin, direction, points)
 
 
-def divider_path(origin, direction, end_m, short_m=None, after_m=1.6):
-    """엔코더 좌표의 가운데 점선: 직선 → 왼쪽 90도 호 → (짧은 변 → 호) → 다음 직선.
-
-    origin 은 차 옆의 가운데 점선 위의 점이고 end_m 은 거기서 직선 끝까지의 거리다.
-    """
-    points = [(0., 0.)]
-    at = _line(points, (0., 0.), 0., max(0., end_m))
-    at = _left_arc(points, at, 0., DIVIDER_ARC_M)
-    heading = math.pi / 2
-    if short_m is not None:
-        at = _line(points, at, heading, short_m)
-        at = _left_arc(points, at, heading, DIVIDER_ARC_M)
-        heading = math.pi
-    _line(points, at, heading, after_m)
-    return _to_odometry(origin, direction, points)
-
-
 def change_path(origin, direction, lane, target, extra_m=0.):
     """지금 차로 가운데(origin, direction)에서 옆 차로 가운데로 옮겨 가는 경로. extra_m 만큼 더 멀리 옮긴다."""
     shift = (LANE_M[lane] + LANE_M[target]) / 2 - CHANGE_SHORT_M + extra_m
