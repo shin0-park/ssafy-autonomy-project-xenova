@@ -66,7 +66,18 @@ def lane_obstacles(points, straight):
 
 
 def on_track(points, straight):
-    """두 차로의 바깥 선 안쪽에 있는 점만 남긴다. 트랙 밖과 가운데 섬의 물건은 버린다."""
+    """두 차로의 바깥 선 안쪽에 있는 점만 남긴다. 트랙 밖과 가운데 섬의 물건은 버린다.
+
+    straight 는 직선 차로이거나, 가운데 점선을 따라 찍은 차체 기준의 점들이다.
+    """
+    import numpy as np
+
+    if not hasattr(straight, 'heading_rad'):
+        if len(points) == 0 or len(straight) == 0:
+            return points[:0]
+        line = np.asarray(straight, dtype=np.float64)
+        gaps = np.hypot(points[:, None, 0] - line[None, :, 0], points[:, None, 1] - line[None, :, 1]).min(axis=1)
+        return points[gaps <= min(LANE_M.values()) - EDGE_M]
     c, s = math.cos(straight.heading_rad), math.sin(straight.heading_rad)
     side = -s * points[:, 0] + c * (points[:, 1] - straight.divider_m)
     return points[(side >= -LANE_M['right'] + EDGE_M) & (side <= LANE_M['left'] - EDGE_M)]

@@ -8,7 +8,7 @@ from collections import deque
 import math
 
 from .lane import LANE_M, Straight, observe_straight, pursue, steady
-from .path import DIVIDER_ARC_M, change_length, change_path, corner_path, pursue_path, straight_end
+from .path import DIVIDER_ARC_M, change_length, change_path, corner_path, divider_path, pursue_path, straight_end
 
 LOST_S = 0.5
 FIX_M = 1.5           # 엔코더 좌표에 적어 둔 차로를 차가 이만큼 움직일 때까지 믿는다
@@ -43,6 +43,7 @@ class Driver:
         self.fix = None               # (그때 차의 위치, 가운데 점선 위의 점, 차로 방향) — 엔코더 좌표
         self.model_end = None         # 트랙 치수로 따진 직선 끝의 엔코더 좌표. 모서리를 돌고 나온 뒤에만 안다
         self.path = self.path_kind = self.remaining = None
+        self.track = None             # 모서리를 도는 동안 쓰는, 트랙 치수로 그린 가운데 점선(엔코더 좌표)
         self.seen = self.rejoin_until = self.exit_heading = None
         self.steer = 0.
         self.state = 'follow'
@@ -109,6 +110,9 @@ class Driver:
         self._start('corner', path, '모서리 경로(%s, %s 차로에서): 직선 끝까지 %.2f m, 길이 %.2f m' % (
             source, self.lane, left, len(path) * 0.02))
         self.exit_heading = direction + (math.pi / 2 if self.short_m is None else math.pi)
+        half = LANE_M[self.lane] / 2 * (1. if self.lane == 'right' else -1.)
+        self.track = divider_path((center[0] - math.sin(direction) * half, center[1] + math.cos(direction) * half),
+                                  direction, left, self.short_m)
         self.lane = 'right'
         self.ends.clear()
         # 적어 둔 차로는 지나온 직선의 것이다. 모서리를 돌고 나면 쓰지 않는다
@@ -126,6 +130,15 @@ class Driver:
         if abs(heading) > 1.2:
             return None
         return Straight(by - math.tan(heading) * bx, heading, 0, 0, {})
+
+    def divider(self, pose, reach_m=2.2):
+        """모서리를 도는 중이면 가운데 점선의 가까운 부분을 차체 기준 점들로 돌려준다. 아니면 None 이다."""
+        if self.track is None or pose is None:
+            return None
+        x, y, yaw = pose
+        c, s = math.cos(yaw), math.sin(yaw)
+        return tuple((c * (px - x) + s * (py - y), -s * (px - x) + c * (py - y))
+                     for px, py in self.track if math.hypot(px - x, py - y) <= reach_m)
 
     def ahead(self, pose, reach_m=1.2):
         """경로를 따라가는 중이면 앞으로 지나갈 경로의 점들을 차체 기준으로 돌려준다. 아니면 None 이다."""
@@ -229,7 +242,7 @@ class Driver:
                     (ax, ay), (bx, by) = self.path[-2], self.path[-1]
                     scale = (self.long_m - self.after_m) / math.hypot(bx - ax, by - ay)
                     self.model_end = (bx + (bx - ax) * scale, by + (by - ay) * scale)
-            self.state, self.path, self.remaining = 'follow', None, None
+            self.state, self.path, self.remaining, self.track = 'follow', None, None, None
             self.seen = now
 
         if lane is not None and straight is not None:
