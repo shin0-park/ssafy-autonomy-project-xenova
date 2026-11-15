@@ -65,13 +65,23 @@ def lane_obstacles(points, straight):
     return result
 
 
-def front_obstacle(points, steer_rad=0., path=None):
+def on_track(points, straight):
+    """두 차로의 바깥 선 안쪽에 있는 점만 남긴다. 트랙 밖과 가운데 섬의 물건은 버린다."""
+    c, s = math.cos(straight.heading_rad), math.sin(straight.heading_rad)
+    side = -s * points[:, 0] + c * (points[:, 1] - straight.divider_m)
+    return points[(side >= -LANE_M['right'] + EDGE_M) & (side <= LANE_M['left'] - EDGE_M)]
+
+
+def front_obstacle(points, steer_rad=0., path=None, lanes=None):
     """차가 지나갈 폭 안에서 뒤 차축부터 가장 가까운 물체까지의 거리(달리는 길을 따라 잰다). 없으면 None 이다.
 
     path(차체 기준의 경로 점들, 2 cm 간격)를 주면 그 경로를, 안 주면 지금 조향각으로 도는 호를 지나갈 길로 본다.
+    lanes(직선 차로)를 주면 두 차로 안의 점만 본다.
     """
     import numpy as np
 
+    if lanes is not None:
+        points = on_track(points, lanes)
     if len(points) == 0:
         return None
     if path is not None and len(path) >= 2:

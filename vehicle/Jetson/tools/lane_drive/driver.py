@@ -7,7 +7,7 @@
 from collections import deque
 import math
 
-from .lane import LANE_M, observe_straight, pursue, steady
+from .lane import LANE_M, Straight, observe_straight, pursue, steady
 from .path import DIVIDER_ARC_M, change_length, change_path, corner_path, pursue_path, straight_end
 
 LOST_S = 0.5
@@ -113,6 +113,19 @@ class Driver:
         self.ends.clear()
         # 적어 둔 차로는 지나온 직선의 것이다. 모서리를 돌고 나면 쓰지 않는다
         self.model_end = self.fix = None
+
+    def lanes(self, pose):
+        """엔코더 좌표에 적어 둔 직선 차로를 지금 차체 기준으로 옮긴 것. 차로를 옮기는 중에도 쓸 수 있다. 모르면 None 이다."""
+        if not self._fixed(pose):
+            return None
+        _, (px, py), direction = self.fix
+        x, y, yaw = pose
+        c, s = math.cos(yaw), math.sin(yaw)
+        bx, by = c * (px - x) + s * (py - y), -s * (px - x) + c * (py - y)
+        heading = (direction - yaw + math.pi) % (2 * math.pi) - math.pi
+        if abs(heading) > 1.2:
+            return None
+        return Straight(by - math.tan(heading) * bx, heading, 0, 0, {})
 
     def ahead(self, pose, reach_m=1.2):
         """경로를 따라가는 중이면 앞으로 지나갈 경로의 점들을 차체 기준으로 돌려준다. 아니면 None 이다."""
