@@ -28,6 +28,8 @@ OFF_PATH_M = 0.2        # 경로에서 이보다 멀어지면 선다
 CHECK_M = 0.05          # 엔코더 자세를 이만큼 움직일 때마다 살핀다
 TIGHTEST_M = 0.3        # 차가 돌 수 있는 것보다 한참 작은 반경. 이보다 급하게 돈 것으로 읽히면 엔코더를 믿지 않는다
 AVOID_EXTRA_M = 0.055   # 물체를 피할 때는 옆 차로 가운데보다 이만큼 더 비킨다. 차 옆면이 옆 차로의 바깥 선에 2 cm 까지 간다
+STALL_S = 1.5           # 속도를 보내는데 이 시간 동안 엔코더 자세가 안 움직이면 바퀴가 막힌 것으로 보고 선다
+STALL_M = 0.01
 INNER_RADIUS_M = 0.65  # 안쪽 차로에서 모서리로 들어갈 때의 반경. 크면 가운데 섬의 모서리를 더 밟고, 작으면 조향이 모자란다
 
 
@@ -50,6 +52,7 @@ class Driver:
         self.holding = False
         self.fault = None  # 더 달리면 안 되는 까닭. 한 번 생기면 풀리지 않는다
         self.lined_at = None  # 가운데 점선과 나란한 실선까지 함께 보인 마지막 시각
+        self.moved_from = self.moved_at = None
         self.checked = None
 
     def _trust(self, pose):
@@ -175,7 +178,20 @@ class Driver:
         return ahead <= HOLD_RANGE_M
 
     def step(self, now, marks, pose, obstacles=None, front=None):
-        """(속도 mm/s, 조향 rad). pose 는 엔코더 자세 (x, y, yaw) 이고 없으면 None 이다.
+        """(속도 mm/s, 조향 rad). pose 는 엔코더 자세 (x, y, yaw) 이고 없으면 None 이다. 바퀴가 막힌 채로 계속 밀지 않는다."""
+        speed, steer = self._decide(now, marks, pose, obstacles, front)
+        if speed <= 0 or pose is None:
+            self.moved_from = None
+        elif (self.moved_from is None
+              or math.hypot(pose[0] - self.moved_from[0], pose[1] - self.moved_from[1]) > STALL_M):
+            self.moved_from, self.moved_at = pose, now
+        elif now - self.moved_at > STALL_S:
+            self.fault = self.note = '속도를 보내는데 %.1f초 동안 바퀴가 돌지 않음, 섬' % STALL_S
+            return 0, steer
+        return speed, steer
+
+    def _decide(self, now, marks, pose, obstacles, front):
+        """(속도 mm/s, 조향 rad).
 
         obstacles 는 차로마다 가장 가까운 물체까지의 거리({'right': m 또는 None, 'left': …})이고,
         front 는 차가 지나갈 폭 안에서 뒤 차축부터 가장 가까운 물체까지의 거리다.
