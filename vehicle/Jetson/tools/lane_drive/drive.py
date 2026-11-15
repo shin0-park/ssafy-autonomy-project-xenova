@@ -102,10 +102,10 @@ def main():
                 if depth is not None:
                     raised, raised_at = depth_view.raised(depth.getFrame()), now
                     lanes = driver.lanes(pose) or (steady(driver.recent) if len(driver.recent) >= 3 else None)
-                    # 모서리에서는 카메라가 트랙 밖을 정면으로 봐서 깊이 값이 헛것을 만든다. 가까운 물체는 ESP32 의 앞 ToF 가 막는다
-                    cornering = driver.state == 'path' and driver.path_kind == 'corner'
-                    front = held['front'].push(None if cornering else front_obstacle(
-                        raised, driver.steer, driver.ahead(pose), lanes))
+                    # 경로를 따라가는 동안에는 깊이 영상으로 서지 않는다. 모서리에서는 트랙 밖을 정면으로 봐서 헛것이 생기고,
+                    # 차로를 옮길 때는 피하는 물체의 가장자리가 걸린다. 가까운 물체는 ESP32 의 앞 ToF 가 막는다
+                    front = held['front'].push(None if driver.state == 'path' else front_obstacle(
+                        raised, driver.steer, None, lanes))
                     seen = lane_obstacles(raised, lanes) if lanes is not None else {}
                     obstacles = {lane: held[lane].push(seen.get(lane)) for lane in ('right', 'left')}
                 elif raised is None or now - raised_at > DEPTH_STALE_S:

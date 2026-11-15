@@ -190,8 +190,7 @@ def main():
     while travelled < args.laps * perimeter and now < 400:
         mmps, steer = driver.step(now, track.marks(pose), tuple(odometry),
                                   track.obstacles(pose, items) if items else None,
-                                  track.front(pose, items, driver.steer, driver.ahead(tuple(odometry)))
-                                  if items and not (driver.state == 'path' and driver.path_kind == 'corner') else None)
+                                  track.front(pose, items, driver.steer) if items and driver.state != 'path' else None)
         if driver.note and not args.quiet:
             print('%6.1fs %.2f m  %s' % (now, travelled, driver.note))
         driver.note = None
