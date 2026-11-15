@@ -1,0 +1,145 @@
+"""차선 표시와 엔코더 자세를 받아 속도와 조향각을 정한다. 카메라·통신과는 떨어져 있어 모형으로 돌릴 수 있다.
+
+긴 직선에서는 영상의 차로를 따라가고, 직선 끝이 가까워지면 왼쪽 모서리를 엔코더로 돈다. 트랙은 반시계 방향으로 돈다고 본다.
+영상에서 본 차로와 직선 끝은 엔코더 좌표에 적어 두므로, 차로를 바꾼 직후처럼 차로가 안 보일 때도 경로를 세울 수 있다.
+"""
+
+from collections import deque
+import math
+
+from .lane import LANE_M, observe_straight, pursue, steady
+from .path import DIVIDER_ARC_M, change_length, change_path, corner_path, pursue_path, straight_end
+
+LOST_S = 0.5
+FIX_M = 1.5           # 엔코더 좌표에 적어 둔 차로를 차가 이만큼 움직일 때까지 믿는다
+PATH_LOOKAHEAD_M = 0.3
+HANDOVER_M = 0.5      # 경로의 마지막 이만큼에서는 직선 차로가 보이면 바로 영상 추종으로 넘어간다
+REJOIN_S = 3.0        # 넘어간 뒤 이 시간 동안은 차로와 많이 어긋나 있어도 받아들인다
+PLAN_AT_M = 1.0       # 직선 끝이 이만큼 앞에 오면 모서리 경로를 세운다. 이보다 가까우면 직선 차로가 안 보인다
+CHANGE_AFTER_M = 0.2  # 차로를 옮긴 뒤 모서리 호가 시작하기 전에 남아야 하는 직선
+INNER_RADIUS_M = 0.65  # 안쪽 차로에서 모서리로 들어갈 때의 반경. 크면 가운데 섬의 모서리를 더 밟고, 작으면 조향이 모자란다
+
+
+class Driver:
+    def __init__(self, *, lane='right', mmps=120, corner_mmps=100, lookahead_m=0.6, radius_m=0.65, after_m=0.4,
+                 short_m=None, long_m=None, corners=True, inset_m=0.08):
+        self.lane, self.mmps, self.corner_mmps = lane, mmps, corner_mmps
+        self.lookahead_m, self.radius_m, self.after_m = lookahead_m, radius_m, after_m
+        self.short_m, self.long_m, self.corners, self.inset_m = short_m, long_m, corners, inset_m
+        self.recent = deque(maxlen=5)
+        self.ends = deque(maxlen=7)   # 직선 끝의 엔코더 좌표
+        self.fix = None               # (그때 차의 위치, 가운데 점선 위의 점, 차로 방향) — 엔코더 좌표
+        self.model_end = None         # 트랙 치수로 따진 직선 끝의 엔코더 좌표. 모서리를 돌고 나온 뒤에만 안다
+        self.path = self.path_kind = self.remaining = None
+        self.seen = self.rejoin_until = None
+        self.steer = 0.
+        self.state = 'follow'
+        self.note = None  # 방금 일어난 일을 한 번 알리는 글
+
+    def _center(self, pose, lane):
+        """lane 차로 가운데 선에서 차에 가장 가까운 점."""
+        _, (px, py), direction = self.fix
+        half = LANE_M[lane] / 2 * (-1. if lane == 'right' else 1.)
+        cx, cy = px - math.sin(direction) * half, py + math.cos(direction) * half
+        along = (pose[0] - cx) * math.cos(direction) + (pose[1] - cy) * math.sin(direction)
+        return cx + along * math.cos(direction), cy + along * math.sin(direction)
+
+    def _fixed(self, pose):
+        return (self.fix is not None and pose is not None
+                and math.hypot(pose[0] - self.fix[0][0], pose[1] - self.fix[0][1]) <= FIX_M)
+
+    def _end(self):
+        if len(self.ends) >= 5:
+            return (sorted(p[0] for p in self.ends)[len(self.ends) // 2],
+                    sorted(p[1] for p in self.ends)[len(self.ends) // 2]), '영상'
+        return (self.model_end, '트랙 치수') if self.model_end is not None else (None, None)
+
+    def straight_left(self, pose):
+        """뒤 차축에서 직선 끝까지 남은 거리. 직선 끝을 모르면 None 이다."""
+        end, _ = self._end()
+        if end is None or self.fix is None or pose is None:
+            return None
+        direction = self.fix[2]
+        return (end[0] - pose[0]) * math.cos(direction) + (end[1] - pose[1]) * math.sin(direction)
+
+    def _start(self, kind, path, note):
+        self.path, self.path_kind, self.state, self.note = path, kind, 'path', note
+        self.recent.clear()
+
+    def _plan_corner(self, pose, left, source):
+        radius = self.radius_m if self.lane == 'right' else min(self.radius_m, INNER_RADIUS_M)
+        center, direction = self._center(pose, self.lane), self.fix[2]
+        path = corner_path(center, direction, left, self.lane, radius_m=radius,
+                           after_m=self.after_m, short_m=self.short_m, inset_m=self.inset_m)
+        self._start('corner', path, '모서리 경로(%s, %s 차로에서): 직선 끝까지 %.2f m, 길이 %.2f m' % (
+            source, self.lane, left, len(path) * 0.02))
+        self.lane = 'right'
+        self.ends.clear()
+        # 적어 둔 차로는 지나온 직선의 것이다. 모서리를 돌고 나면 쓰지 않는다
+        self.model_end = self.fix = None
+
+    def change_lane(self, now, pose):
+        """지금 직선에서 옆 차로로 옮기는 경로를 세운다. 차로를 모르거나 직선이 모자라면 False 다."""
+        if self.state != 'follow' or not self._fixed(pose):
+            return False
+        left = self.straight_left(pose)
+        # 옮긴 뒤 안쪽 차로에서 시작하는 모서리 호가 직선 끝보다 얼마나 앞에서 시작하는지
+        lead = min(self.radius_m, INNER_RADIUS_M) - (DIVIDER_ARC_M + LANE_M['right'] / 2)
+        if left is not None and left < change_length() + CHANGE_AFTER_M + max(0., lead):
+            return False
+        target = 'left' if self.lane == 'right' else 'right'
+        self._start('change', change_path(self._center(pose, self.lane), self.fix[2], self.lane, target),
+                    '차로 변경 → %s (직선 %s 남음)' % (target, '?' if left is None else '%.2f m' % left))
+        self.lane = target
+        return True
+
+    def step(self, now, marks, pose):
+        """(속도 mm/s, 조향 rad). pose 는 엔코더 자세 (x, y, yaw) 이고 없으면 None 이다."""
+        wide = (self.state == 'path' and self.remaining is not None and self.remaining <= HANDOVER_M
+                or self.rejoin_until is not None and now <= self.rejoin_until)
+        straight = observe_straight(marks, wide=wide)
+        if straight is not None:
+            self.recent.append(straight)
+        elif self.seen is not None and now - self.seen > LOST_S:
+            self.recent.clear()
+        lane = steady(self.recent) if len(self.recent) >= 3 else None
+        if (lane is not None and straight is not None and pose is not None
+                and not (self.state == 'path' and self.path_kind == 'corner')):
+            x, y, yaw = pose
+            self.fix = ((x, y), (x - math.sin(yaw) * lane.divider_m, y + math.cos(yaw) * lane.divider_m),
+                        yaw + lane.heading_rad)
+            end = straight_end(marks, lane)
+            if end is not None:
+                side = lane.divider_m + math.tan(lane.heading_rad) * end
+                self.ends.append((x + math.cos(yaw) * end - math.sin(yaw) * side,
+                                  y + math.sin(yaw) * end + math.cos(yaw) * side))
+
+        if self.state == 'path':
+            if pose is None:
+                return 0, self.steer
+            self.steer, self.remaining = pursue_path(pose, self.path, PATH_LOOKAHEAD_M)
+            seen = (self.path_kind == 'corner' and self.remaining <= HANDOVER_M
+                    and straight is not None and lane is not None)
+            if self.remaining > 0.04 and not seen:
+                return self.corner_mmps, self.steer
+            self.note = '%s 경로 끝(남은 %.2f m)' % ('모서리' if self.path_kind == 'corner' else '차로 변경', self.remaining)
+            if self.path_kind == 'corner':
+                self.rejoin_until = now + REJOIN_S
+                if self.long_m is not None:
+                    # 경로의 마지막 after_m 이 새 직선 위에 있다. 경로를 그린 좌표에서 직선 끝을 따진다
+                    (ax, ay), (bx, by) = self.path[-2], self.path[-1]
+                    scale = (self.long_m - self.after_m) / math.hypot(bx - ax, by - ay)
+                    self.model_end = (bx + (bx - ax) * scale, by + (by - ay) * scale)
+            self.state, self.path, self.remaining = 'follow', None, None
+            self.seen = now
+
+        if lane is not None and straight is not None:
+            self.seen = now
+            self.steer = pursue(lane, self.lane, self.lookahead_m)
+        if self.corners and self._fixed(pose):
+            left = self.straight_left(pose)
+            if left is not None and left <= PLAN_AT_M:
+                self._plan_corner(pose, left, self._end()[1])
+                return self.corner_mmps, self.steer
+        visible = self.seen is not None and now - self.seen <= LOST_S
+        return (self.mmps if visible else 0), self.steer

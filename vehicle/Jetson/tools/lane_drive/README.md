@@ -1,0 +1,51 @@
+# lane_drive
+
+젯슨이 OAK 영상의 차선 표시와 RPi4 가 돌려주는 엔코더 자세로 속도와 조향각을 정하고, RPi4 의 중계 도구가 ESP32 에 DRIVE 로 넘긴다. 주행 VM 과 World 는 쓰지 않는다. 트랙은 반시계 방향으로 돈다고 본다.
+
+## 구성
+
+| 파일 | 하는 일 |
+| --- | --- |
+| `ground.py` | 영상을 바닥 격자로 펴서 흰색 표시를 점선 조각과 실선으로 나눈다 |
+| `lane.py` | 직선 구간의 차로 방향과 가운데를 구하고 가운데 선을 따라가는 조향각을 정한다 |
+| `path.py` | 엔코더 좌표에 모서리 경로와 차로 변경 경로를 그리고 따라가는 조향각을 정한다 |
+| `driver.py` | 위 셋을 묶은 주행 판단. 카메라와 통신에서 떨어져 있다 |
+| `drive.py` | 젯슨에서 실행. 카메라를 열고 `driver.py` 의 값을 RPi4 로 보낸다 |
+| `pi_bridge.py` | RPi4 에서 실행. 받은 값을 ESP32 에 보내고 엔코더 자세를 돌려준다 |
+| `sim.py` | 트랙과 차를 흉내 낸 모형으로 `driver.py` 를 돌린다 |
+| `look.py`, `probe.py` | 지금 보이는 표시를 한 장 찍거나 녹화한 장으로 관측을 확인한다 |
+
+## 실행
+
+RPi4 (게이트웨이가 시리얼을 쥐고 있으면 안 된다. ESP32 통신 도구 `fb3.py`, `link_bench.py` 와 같은 폴더에 둔다):
+
+```
+python3 pi_bridge.py --port /dev/ttyUSB0 --seconds 30 --max-mmps 130 --max-m 1.2            # 찍기만
+python3 pi_bridge.py --port /dev/ttyUSB0 --seconds 30 --max-mmps 130 --max-m 1.2 --drive    # 바퀴가 돈다
+```
+
+젯슨 (`vehicle/Jetson` 에서, `PYTHONPATH` 에 `src` 를 넣고):
+
+```
+python -m tools.lane_drive.drive <보정 json> <mapper json> --pi <RPi4 주소> --seconds 8 --mmps 0       # 보기만
+python -m tools.lane_drive.drive <보정 json> <mapper json> --pi <RPi4 주소> --seconds 14 --mmps 120    # 직선만
+python -m tools.lane_drive.drive <보정 json> <mapper json> --pi <RPi4 주소> --seconds 70 --mmps 120 \
+    --corners --long 1.51 --short <짧은 변 직선 길이>
+```
+
+모형:
+
+```
+python -m tools.lane_drive.sim --know-short --laps 2
+python -m tools.lane_drive.sim --know-short --laps 2 --change 3.2 --gain 0.8
+```
+
+## 멈추는 조건
+
+- 젯슨: 직선 차로가 0.5초 넘게 안 보이거나, 경로를 따라가는 중에 RPi4 의 답이 0.3초 넘게 끊기면 속도 0 을 보낸다.
+- RPi4: 젯슨의 값이 0.3초 넘게 끊기면 STOP 을 보낸다. `--seconds`, `--max-m` 을 넘으면 STOP 하고 끝낸다.
+- ESP32: DRIVE 하나의 기한은 80 ms 다. 앞 ToF 가 가까우면 스스로 멈춘다.
+
+## 트랙에 맞춘 값
+
+가운데 점선의 모서리 반경 0.32 m, 차로 폭 0.285 m, 긴 변 직선 1.51 m 는 2026-11-15 에 이 트랙에서 잰 값이다(`path.py`, `lane.py`, `sim.py`). 안쪽 차로는 모서리 반경이 차의 회전 한계보다 작아서, 모서리는 바깥 차로에서 들어가 안쪽으로 8 cm 당긴 경로로 돈다.
