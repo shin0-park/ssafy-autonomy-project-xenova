@@ -102,9 +102,11 @@ def main():
                 if depth is not None:
                     raised, raised_at = depth_view.raised(depth.getFrame()), now
                     lanes = driver.lanes(pose) or (steady(driver.recent) if len(driver.recent) >= 3 else None)
+                    if not driver.lined(now):
+                        lanes = None  # 차로의 자리가 확인되지 않았으면 트랙 밖의 물건이 차로 안으로 들어온다
                     # 경로를 따라가는 동안에는 깊이 영상으로 서지 않는다. 모서리에서는 트랙 밖을 정면으로 봐서 헛것이 생기고,
                     # 차로를 옮길 때는 피하는 물체의 가장자리가 걸린다. 가까운 물체는 ESP32 의 앞 ToF 가 막는다
-                    front = held['front'].push(None if driver.state == 'path' else front_obstacle(
+                    front = held['front'].push(None if driver.state == 'path' or lanes is None else front_obstacle(
                         raised, driver.steer, None, lanes))
                     seen = lane_obstacles(raised, lanes) if lanes is not None else {}
                     obstacles = {lane: held[lane].push(seen.get(lane)) for lane in ('right', 'left')}
@@ -129,6 +131,8 @@ def main():
                     t=round(now - began, 3), took_ms=round((time.monotonic() - now) * 1000, 1), command=command,
                     state=driver.state, lane=driver.lane, remaining=driver.remaining, note=note, bridge=report,
                     obstacles=obstacles, front=front, raised=None if raised is None else len(raised),
+                    raised_points=[[round(float(v), 2) for v in point] for point in raised[::max(1, len(raised) // 120)]]
+                    if raised is not None and (front is not None or obstacles and any(obstacles.values())) else None,
                     dashes=[[round(v, 3) for v in mark.points[0]] for mark in marks if mark.kind == 'dash'][:24],
                     solids=[[[round(v, 3) for v in mark.points[0]], [round(v, 3) for v in mark.points[-1]],
                              len(mark.points)] for mark in marks if mark.kind == 'solid'][:8]), separators=(',', ':')) + '\n')

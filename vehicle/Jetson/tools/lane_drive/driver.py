@@ -49,6 +49,7 @@ class Driver:
         self.note = None  # 방금 일어난 일을 한 번 알리는 글
         self.holding = False
         self.fault = None  # 더 달리면 안 되는 까닭. 한 번 생기면 풀리지 않는다
+        self.lined_at = None  # 가운데 점선과 나란한 실선까지 함께 보인 마지막 시각
         self.checked = None
 
     def _trust(self, pose):
@@ -127,6 +128,10 @@ class Driver:
             return None
         return Straight(by - math.tan(heading) * bx, heading, 0, 0, {})
 
+    def lined(self, now):
+        """방금 본 차로가 점선과 실선 둘로 확인된 것인지. 점선만으로 잡은 차로는 자리가 틀릴 수 있다."""
+        return self.lined_at is not None and now - self.lined_at <= LOST_S
+
     def ahead(self, pose, reach_m=1.2):
         """경로를 따라가는 중이면 앞으로 지나갈 경로의 점들을 차체 기준으로 돌려준다. 아니면 None 이다."""
         if self.state != 'path' or pose is None:
@@ -186,6 +191,8 @@ class Driver:
             straight = None
         if straight is not None:
             self.recent.append(straight)
+            if straight.width_m:
+                self.lined_at = now
         elif self.seen is not None and now - self.seen > LOST_S:
             self.recent.clear()
         lane = steady(self.recent) if len(self.recent) >= 3 else None
