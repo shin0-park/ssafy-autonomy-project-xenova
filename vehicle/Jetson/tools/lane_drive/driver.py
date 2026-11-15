@@ -17,15 +17,21 @@ HANDOVER_M = 0.5      # 경로의 마지막 이만큼에서는 직선 차로가 
 REJOIN_S = 3.0        # 넘어간 뒤 이 시간 동안은 차로와 많이 어긋나 있어도 받아들인다
 PLAN_AT_M = 1.0       # 직선 끝이 이만큼 앞에 오면 모서리 경로를 세운다. 이보다 가까우면 직선 차로가 안 보인다
 CHANGE_AFTER_M = 0.2  # 차로를 옮긴 뒤 모서리 호가 시작하기 전에 남아야 하는 직선
+AVOID_RANGE_M = 1.3    # 내 차로의 물체가 이 안에 들어오면 피할지 정한다
+AVOID_MIN_M = 0.95     # 물체가 이보다 가까우면 차로를 옮길 자리가 없다 (변경 0.82 + 앞 범퍼 0.30 − 옆으로 먼저 비키는 몫)
+FRONT_STOP_M = 0.5     # 차가 지나갈 폭 안의 물체가 뒤 차축에서 이 안에 있으면 어느 상태에서든 선다 (앞 범퍼에서 20 cm)
+HOLD_RANGE_M = 0.6     # 못 피하는 물체가 이 안에 들어오면 선다
+OTHER_CLEAR_M = 0.9    # 옆 차로는 물체보다 이만큼 더 뒤까지 비어 있어야 한다
 INNER_RADIUS_M = 0.65  # 안쪽 차로에서 모서리로 들어갈 때의 반경. 크면 가운데 섬의 모서리를 더 밟고, 작으면 조향이 모자란다
 
 
 class Driver:
     def __init__(self, *, lane='right', mmps=120, corner_mmps=100, lookahead_m=0.6, radius_m=0.65, after_m=0.4,
-                 short_m=None, long_m=None, corners=True, inset_m=0.08):
+                 short_m=None, long_m=None, corners=True, inset_m=0.08, first_left_m=None):
         self.lane, self.mmps, self.corner_mmps = lane, mmps, corner_mmps
         self.lookahead_m, self.radius_m, self.after_m = lookahead_m, radius_m, after_m
         self.short_m, self.long_m, self.corners, self.inset_m = short_m, long_m, corners, inset_m
+        self.first_left_m = first_left_m  # 출발할 때 뒤 차축에서 직선 끝까지의 거리. 알려 주면 첫 직선의 끝으로 쓴다
         self.recent = deque(maxlen=5)
         self.ends = deque(maxlen=7)   # 직선 끝의 엔코더 좌표
         self.fix = None               # (그때 차의 위치, 가운데 점선 위의 점, 차로 방향) — 엔코더 좌표
@@ -35,6 +41,7 @@ class Driver:
         self.steer = 0.
         self.state = 'follow'
         self.note = None  # 방금 일어난 일을 한 번 알리는 글
+        self.holding = False
 
     def _center(self, pose, lane):
         """lane 차로 가운데 선에서 차에 가장 가까운 점."""
@@ -93,8 +100,23 @@ class Driver:
         self.lane = target
         return True
 
-    def step(self, now, marks, pose):
-        """(속도 mm/s, 조향 rad). pose 는 엔코더 자세 (x, y, yaw) 이고 없으면 None 이다."""
+    def _avoid(self, now, pose, obstacles):
+        """내 차로의 물체를 보고 차로를 옮기거나 서야 하면 True(서야 함)를 돌려준다."""
+        ahead = obstacles.get(self.lane)
+        if ahead is None or ahead > AVOID_RANGE_M:
+            return False
+        other = obstacles.get('left' if self.lane == 'right' else 'right')
+        if ahead >= AVOID_MIN_M and (other is None or other > ahead + OTHER_CLEAR_M) and self.change_lane(now, pose):
+            self.note += ', 물체 %.2f m 앞' % ahead
+            return False
+        return ahead <= HOLD_RANGE_M
+
+    def step(self, now, marks, pose, obstacles=None, front=None):
+        """(속도 mm/s, 조향 rad). pose 는 엔코더 자세 (x, y, yaw) 이고 없으면 None 이다.
+
+        obstacles 는 차로마다 가장 가까운 물체까지의 거리({'right': m 또는 None, 'left': …})이고,
+        front 는 차가 지나갈 폭 안에서 뒤 차축부터 가장 가까운 물체까지의 거리다.
+        """
         wide = (self.state == 'path' and self.remaining is not None and self.remaining <= HANDOVER_M
                 or self.rejoin_until is not None and now <= self.rejoin_until)
         straight = observe_straight(marks, wide=wide)
@@ -108,12 +130,20 @@ class Driver:
             x, y, yaw = pose
             self.fix = ((x, y), (x - math.sin(yaw) * lane.divider_m, y + math.cos(yaw) * lane.divider_m),
                         yaw + lane.heading_rad)
+            if self.first_left_m is not None:
+                self.model_end = (x + math.cos(self.fix[2]) * self.first_left_m, y + math.sin(self.fix[2]) * self.first_left_m)
+                self.first_left_m = None
             end = straight_end(marks, lane)
             if end is not None:
                 side = lane.divider_m + math.tan(lane.heading_rad) * end
                 self.ends.append((x + math.cos(yaw) * end - math.sin(yaw) * side,
                                   y + math.sin(yaw) * end + math.cos(yaw) * side))
 
+        if front is not None and front <= FRONT_STOP_M:
+            if not self.holding:
+                self.note = '바로 앞 물체 %.2f m, 섬' % front
+            self.holding = True
+            return 0, self.steer
         if self.state == 'path':
             if pose is None:
                 return 0, self.steer
@@ -141,5 +171,13 @@ class Driver:
             if left is not None and left <= PLAN_AT_M:
                 self._plan_corner(pose, left, self._end()[1])
                 return self.corner_mmps, self.steer
+        if obstacles is not None and self._avoid(now, pose, obstacles):
+            if self.note is None:
+                self.note = '물체 앞에서 섬 (%.2f m)' % obstacles[self.lane] if not self.holding else None
+            self.holding = True
+            return 0, self.steer
+        self.holding = False
+        if self.state == 'path':
+            return self.corner_mmps, self.steer
         visible = self.seen is not None and now - self.seen <= LOST_S
         return (self.mmps if visible else 0), self.steer

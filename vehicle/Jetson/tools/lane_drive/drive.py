@@ -43,6 +43,7 @@ def main():
     parser.add_argument('--after', type=float, default=0.4, help='모서리를 돈 뒤 경로로 더 가는 거리')
     parser.add_argument('--long', type=float, help='긴 변의 직선 길이. 주면 영상으로 직선 끝을 못 잡아도 모서리를 돈다')
     parser.add_argument('--short', type=float, help='짧은 변의 직선 길이. 주면 짧은 변의 모서리까지 이어서 돈다')
+    parser.add_argument('--first-left', type=float, help='출발할 때 뒤 차축에서 직선 끝까지의 거리')
     parser.add_argument('--change-after', type=float, help='모서리를 처음 돌고 나온 뒤 이만큼 달렸을 때 옆 차로로 옮겨 본다')
     parser.add_argument('--log', type=Path, help='장마다의 관측과 중계 도구의 답을 적을 jsonl')
     args = parser.parse_args()
@@ -54,7 +55,7 @@ def main():
                       value_min=args.value_min)
     driver = Driver(lane=args.lane, mmps=args.mmps, corner_mmps=args.corner_mmps, lookahead_m=args.lookahead,
                     radius_m=args.radius, after_m=args.after, short_m=args.short, long_m=args.long,
-                    corners=args.corners)
+                    corners=args.corners, first_left_m=args.first_left)
     link = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     link.setblocking(False)
     log = None if args.log is None else args.log.open('w', buffering=1)

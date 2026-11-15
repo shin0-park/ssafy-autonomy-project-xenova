@@ -3,6 +3,8 @@
   python -m tools.lane_drive.look <보정 json> <mapper json> <출력 폴더>
 """
 import json
+import math
+import os
 import sys
 import time
 from pathlib import Path
@@ -14,6 +16,7 @@ from xenova_vehicle.perception.calibration import CalibrationProfile
 from xenova_vehicle.runtime.mapper_profile import MapperProfile
 
 from .ground import GroundView
+from .lane import observe_straight, pursue
 
 
 def main():
@@ -21,7 +24,6 @@ def main():
     from xenova_vehicle.oak.device import _pipeline
 
     calibration = CalibrationProfile.from_dict(json.loads(Path(sys.argv[1]).read_bytes()))
-    import os
     value_min = int(os.environ['VALUE_MIN']) if os.environ.get('VALUE_MIN') else None
     view = GroundView(calibration, MapperProfile.from_bytes(Path(sys.argv[2]).read_bytes()).pipeline.tape,
                       value_min=value_min)
@@ -45,9 +47,13 @@ def main():
     cv2.imwrite(str(out / f'rgb-{stamp}.jpg'), cv2.cvtColor(nv12, cv2.COLOR_YUV2BGR_NV12))
     cv2.imwrite(str(out / f'mask-{stamp}.png'), mask * 255)
     print('SAVED', stamp)
-    from .lane import observe_straight, pursue
     straight = observe_straight(marks)
-    print('STRAIGHT', straight, None if straight is None else ('center', straight.center('right'), 'steer_deg', round(__import__('math').degrees(pursue(straight, 'right', 0.6)), 2)))
+    if straight is None:
+        print('직선 차로 없음')
+    else:
+        print('점선 y %+.3f 방향 %+.1f도, 오른쪽 차로 가운데 %+.3f, 조향 %+.1f도' % (
+            straight.divider_m, math.degrees(straight.heading_rad), straight.center('right')[0],
+            math.degrees(pursue(straight, 'right', 0.6))))
     for mark in sorted(marks, key=lambda mark: mark.points[0][0]):
         if mark.kind == 'dash':
             print('dash  x %.2f y %+.2f' % mark.points[0])

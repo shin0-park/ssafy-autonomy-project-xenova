@@ -10,6 +10,7 @@
 | `lane.py` | 직선 구간의 차로 방향과 가운데를 구하고 가운데 선을 따라가는 조향각을 정한다 |
 | `path.py` | 엔코더 좌표에 모서리 경로와 차로 변경 경로를 그리고 따라가는 조향각을 정한다 |
 | `driver.py` | 위 셋을 묶은 주행 판단. 카메라와 통신에서 떨어져 있다 |
+| `obstacle.py` | 깊이 영상에서 바닥보다 높은 점을 찾아 차로마다 가장 가까운 물체까지의 거리를 구한다 (실기 확인 전) |
 | `drive.py` | 젯슨에서 실행. 카메라를 열고 `driver.py` 의 값을 RPi4 로 보낸다 |
 | `pi_bridge.py` | RPi4 에서 실행. 받은 값을 ESP32 에 보내고 엔코더 자세를 돌려준다 |
 | `sim.py` | 트랙과 차를 흉내 낸 모형으로 `driver.py` 를 돌린다 |
@@ -38,6 +39,7 @@ python -m tools.lane_drive.drive <보정 json> <mapper json> --pi <RPi4 주소> 
 ```
 python -m tools.lane_drive.sim --know-short --laps 2
 python -m tools.lane_drive.sim --know-short --laps 2 --change 3.2 --gain 0.8
+python -m tools.lane_drive.sim --know-short --laps 1.3 --obstacle 4.3:right
 ```
 
 ## 멈추는 조건

@@ -89,6 +89,58 @@ class Track:
             inside = min(inside, LANE_M['left'] - lateral)
         return outside, inside
 
+    def obstacles(self, pose, items):
+        """차의 실제 자세에서 깊이 카메라가 본 것으로 친 차로별 가장 가까운 물체 거리. items 는 (x, y, 반경)."""
+        x0, y0, yaw = pose
+        c, s = math.cos(yaw), math.sin(yaw)
+        result = {'right': None, 'left': None}
+        for ox, oy, radius in items:
+            dx, dy = ox - x0, oy - y0
+            bx, by = c * dx + s * dy, -s * dx + c * dy
+            near = bx - radius
+            if not 0.35 <= near <= 1.6 or abs(by) > (bx - LENS_X_M) * math.tan(HALF_FOV) + radius:
+                continue
+            px, py, heading = min(self.center, key=lambda p: (p[0] - ox) ** 2 + (p[1] - oy) ** 2)
+            lateral = -math.sin(heading) * (ox - px) + math.cos(heading) * (oy - py)
+            lane = 'left' if lateral > 0 else 'right'
+            if result[lane] is None or near < result[lane]:
+                result[lane] = near
+        return result
+
+    def front(self, pose, items):
+        """차가 지나갈 폭 안에서 뒤 차축부터 가장 가까운 물체까지의 거리. 깊이 카메라의 시야 안만 본다."""
+        x0, y0, yaw = pose
+        c, s = math.cos(yaw), math.sin(yaw)
+        best = None
+        for ox, oy, radius in items:
+            dx, dy = ox - x0, oy - y0
+            bx, by = c * dx + s * dy, -s * dx + c * dy
+            near = bx - radius
+            if (near >= 0.35 and abs(by) <= HALF_WIDTH_M + 0.03 + radius
+                    and abs(by) <= (bx - LENS_X_M) * math.tan(HALF_FOV) + radius and (best is None or near < best)):
+                best = near
+        return best
+
+    def gap(self, pose, items):
+        """차체와 물체 사이의 가장 좁은 틈. 음수면 닿은 것이다."""
+        x0, y0, yaw = pose
+        c, s = math.cos(yaw), math.sin(yaw)
+        best = math.inf
+        for ox, oy, radius in items:
+            dx, dy = ox - x0, oy - y0
+            bx, by = c * dx + s * dy, -s * dx + c * dy
+            nx = min(max(bx, -REAR_M), FRONT_M)
+            ny = min(max(by, -HALF_WIDTH_M), HALF_WIDTH_M)
+            best = min(best, math.hypot(bx - nx, by - ny) - radius)
+        return best
+
+    def place(self, along_m, lane, radius):
+        """첫 긴 직선의 시작에서 along_m 만큼 간 곳의 lane 차로 가운데에 물체를 둔다. 한 바퀴를 넘으면 그만큼 돈 곳이다."""
+        index = int(along_m / 0.005) % len(self.center)
+        px, py, heading = self.center[index]
+        lateral = LANE_M['left'] / 2 if lane == 'left' else -LANE_M['right'] / 2
+        return px - math.sin(heading) * lateral, py + math.cos(heading) * lateral, radius
+
     def lane_offset(self, pose):
         """뒤 차축이 가운데 점선에서 왼쪽으로 얼마나 떨어져 있는지."""
         px, py, heading = min(self.center, key=lambda p: (p[0] - pose[0]) ** 2 + (p[1] - pose[1]) ** 2)
@@ -106,11 +158,16 @@ def main():
     parser.add_argument('--radius', type=float, default=0.65)
     parser.add_argument('--inset', type=float, default=0.08)
     parser.add_argument('--change', type=float, help='긴 직선에서 이만큼 달린 뒤 옆 차로로 옮긴다')
+    parser.add_argument('--obstacle', action='append', default=[], metavar='거리:차로',
+                        help='가운데 점선을 따라 잰 거리와 차로(right/left)에 반경 5 cm 물체를 둔다. 여러 번 줄 수 있다')
     parser.add_argument('--quiet', action='store_true')
     args = parser.parse_args()
     track = Track(args.short)
     driver = Driver(radius_m=args.radius, short_m=args.short if args.know_short else None, inset_m=args.inset,
-                    long_m=LONG_M if args.know_short else None)
+                    long_m=LONG_M if args.know_short else None,
+                    first_left_m=LONG_M - 0.05 if args.know_short else None)
+    items = [track.place(float(text.split(':')[0]), text.split(':')[1], 0.05) for text in args.obstacle]
+    closest = math.inf
     pose = [0.05, -LANE_M['right'] / 2, 0.]
     odometry = [0., 0., 0.]
     perimeter = 2 * (LONG_M + args.short) + 2 * math.pi * (DIVIDER_ARC_M + LANE_M['right'] / 2)
@@ -121,7 +178,9 @@ def main():
     stopped_at = None
     period, tick = 0.09, 0.01
     while travelled < args.laps * perimeter and now < 400:
-        mmps, steer = driver.step(now, track.marks(pose), tuple(odometry))
+        mmps, steer = driver.step(now, track.marks(pose), tuple(odometry),
+                                  track.obstacles(pose, items) if items else None,
+                                  track.front(pose, items) if items else None)
         if driver.note and not args.quiet:
             print('%6.1fs %.2f m  %s' % (now, travelled, driver.note))
         driver.note = None
@@ -149,8 +208,11 @@ def main():
         now += period
         outside, inside = track.clearance(pose)
         worst = [min(worst[0], outside), min(worst[1], inside)]
-    print('끝: %.1f초, %.2f m (한 바퀴 %.2f m), 바깥 실선 여유 최소 %+.3f m, 섬 여유 최소 %+.3f m, 마지막 점선에서 %+.3f m' % (
-        now, travelled, perimeter, worst[0], worst[1], track.lane_offset(pose)))
+        if items:
+            closest = min(closest, track.gap(pose, items))
+    print('끝: %.1f초, %.2f m (한 바퀴 %.2f m), 바깥 실선 여유 최소 %+.3f m, 섬 여유 최소 %+.3f m, 마지막 점선에서 %+.3f m%s' % (
+        now, travelled, perimeter, worst[0], worst[1], track.lane_offset(pose),
+        ', 물체와의 틈 최소 %+.3f m' % closest if items else ''))
 
 
 if __name__ == '__main__':
