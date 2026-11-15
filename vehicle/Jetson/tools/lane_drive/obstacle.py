@@ -13,6 +13,7 @@ AHEAD_M = (0.35, 1.6)
 BIN_M = 0.05
 MIN_POINTS = 25           # 5 cm 구간에 이만큼의 점이 있어야 물체로 본다
 EDGE_M = 0.02             # 차선 표시 위의 점은 어느 차로에도 넣지 않는다
+CORRIDOR_M = 0.145        # 차 폭의 절반에 3 cm 를 더한 값
 
 
 class DepthView:
@@ -53,11 +54,25 @@ def lane_obstacles(points, straight):
     along = c * points[:, 0] + s * (points[:, 1] - straight.divider_m)
     side = -s * points[:, 0] + c * (points[:, 1] - straight.divider_m)  # 가운데 점선에서 왼쪽으로
     for lane, low, high in (('right', -LANE_M['right'] + EDGE_M, -EDGE_M), ('left', EDGE_M, LANE_M['left'] - EDGE_M)):
-        inside = along[(side >= low) & (side <= high)]
-        if len(inside) < MIN_POINTS:
-            continue
-        counts = np.bincount(((inside - AHEAD_M[0]) / BIN_M).astype(int).clip(0), minlength=1)
-        filled = np.flatnonzero(counts >= MIN_POINTS)
-        if len(filled):
-            result[lane] = AHEAD_M[0] + float(filled[0]) * BIN_M
+        result[lane] = _nearest(along[(side >= low) & (side <= high)])
     return result
+
+
+def front_obstacle(points):
+    """차가 곧게 갈 때 지나갈 폭 안에서 뒤 차축부터 가장 가까운 물체까지의 거리. 없으면 None 이다."""
+    import numpy as np
+
+    if len(points) == 0:
+        return None
+    return _nearest(points[np.abs(points[:, 1]) <= CORRIDOR_M][:, 0])
+
+
+def _nearest(along):
+    import numpy as np
+
+    along = along[along >= AHEAD_M[0]]
+    if len(along) < MIN_POINTS:
+        return None
+    counts = np.bincount(((along - AHEAD_M[0]) / BIN_M).astype(int))
+    filled = np.flatnonzero(counts >= MIN_POINTS)
+    return AHEAD_M[0] + float(filled[0]) * BIN_M if len(filled) else None

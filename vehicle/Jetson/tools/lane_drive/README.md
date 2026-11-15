@@ -31,7 +31,8 @@ python3 pi_bridge.py --port /dev/ttyUSB0 --seconds 30 --max-mmps 130 --max-m 1.2
 python -m tools.lane_drive.drive <보정 json> <mapper json> --pi <RPi4 주소> --seconds 8 --mmps 0       # 보기만
 python -m tools.lane_drive.drive <보정 json> <mapper json> --pi <RPi4 주소> --seconds 14 --mmps 120    # 직선만
 python -m tools.lane_drive.drive <보정 json> <mapper json> --pi <RPi4 주소> --seconds 70 --mmps 120 \
-    --corners --long 1.51 --short <짧은 변 직선 길이>
+    --corners --long 1.51 --short 0.46
+python -m tools.lane_drive.drive <보정 json> <mapper json> --pi <RPi4 주소> --seconds 8 --mmps 0 --obstacles   # 물체 거리 보기
 ```
 
 모형:
@@ -50,4 +51,4 @@ python -m tools.lane_drive.sim --know-short --laps 1.3 --obstacle 4.3:right
 
 ## 트랙에 맞춘 값
 
-가운데 점선의 모서리 반경 0.32 m, 차로 폭 0.285 m, 긴 변 직선 1.51 m 는 2026-11-15 에 이 트랙에서 잰 값이다(`path.py`, `lane.py`, `sim.py`). 안쪽 차로는 모서리 반경이 차의 회전 한계보다 작아서, 모서리는 바깥 차로에서 들어가 안쪽으로 8 cm 당긴 경로로 돈다.
+가운데 점선의 모서리 반경 0.32 m, 차로 폭 0.285 m, 긴 변 직선 1.51 m, 짧은 변 직선 0.46 m 는 2026-11-15 에 이 트랙에서 잰 값이다(`path.py`, `lane.py`, `sim.py`). 안쪽 차로는 모서리 반경이 차의 회전 한계보다 작아서, 모서리는 바깥 차로에서 들어가 안쪽으로 8 cm 당긴 경로로 돈다.

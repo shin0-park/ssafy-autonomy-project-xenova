@@ -2,7 +2,7 @@
 
 트랙은 긴 직선 둘과 왼쪽 90도 모서리 넷이고 차는 반시계 방향으로 돈다. 좌표의 x 는 첫 긴 직선의 방향이다.
 
-  python -m tools.lane_drive.sim [--short 0.4] [--laps 1] [--gain 1.0] [--bias-deg 0] [--yaw-scale 1.0] [--change 0.3]
+  python -m tools.lane_drive.sim [--short 0.46] [--laps 1] [--gain 1.0] [--bias-deg 0] [--yaw-scale 1.0] [--change 0.3]
 """
 import argparse
 import math
@@ -12,7 +12,7 @@ from .ground import Mark
 from .lane import LANE_M, WHEELBASE_M
 from .path import DIVIDER_ARC_M
 
-LONG_M = 1.51
+LONG_M, SHORT_M = 1.51, 0.46
 DASH_PITCH_M = 0.13
 LENS_X_M, NEAR_X_M, FAR_X_M, HALF_FOV = 0.294, 0.63, 2.0, math.radians(34.5)
 HALF_WIDTH_M, FRONT_M, REAR_M = 0.115, 0.30, 0.10
@@ -149,7 +149,7 @@ class Track:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--short', type=float, default=0.4, help='짧은 변의 직선 길이')
+    parser.add_argument('--short', type=float, default=SHORT_M, help='짧은 변의 직선 길이')
     parser.add_argument('--know-short', action='store_true', help='Driver 에 짧은 변 길이를 알려 준다')
     parser.add_argument('--laps', type=float, default=1.0)
     parser.add_argument('--gain', type=float, default=1.0, help='실제 조향 / 명령 조향')

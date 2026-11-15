@@ -4,7 +4,7 @@
 
   python -m tools.lane_drive.drive <보정 json> <mapper json> --pi 192.168.40.17 --seconds 8 --mmps 0     (보기만)
   python -m tools.lane_drive.drive <보정 json> <mapper json> --pi 192.168.40.17 --seconds 14 --mmps 120  (직선만)
-  python -m tools.lane_drive.drive <보정 json> <mapper json> --pi 192.168.40.17 --seconds 70 --corners --long 1.51 --short 0.4
+  python -m tools.lane_drive.drive <보정 json> <mapper json> --pi 192.168.40.17 --seconds 70 --corners --long 1.51 --short 0.46
 """
 import argparse
 import json
@@ -20,8 +20,11 @@ from xenova_vehicle.runtime.mapper_profile import MapperProfile
 
 from .driver import Driver
 from .ground import GroundView
+from .lane import steady
+from .obstacle import DepthView, front_obstacle, lane_obstacles
 
 BRIDGE_STALE_S = 0.3
+DEPTH_STALE_S = 0.3
 
 
 def main():
@@ -45,6 +48,7 @@ def main():
     parser.add_argument('--short', type=float, help='짧은 변의 직선 길이. 주면 짧은 변의 모서리까지 이어서 돈다')
     parser.add_argument('--first-left', type=float, help='출발할 때 뒤 차축에서 직선 끝까지의 거리')
     parser.add_argument('--change-after', type=float, help='모서리를 처음 돌고 나온 뒤 이만큼 달렸을 때 옆 차로로 옮겨 본다')
+    parser.add_argument('--obstacles', action='store_true', help='깊이 영상으로 물체를 보고 차로를 옮기거나 선다')
     parser.add_argument('--log', type=Path, help='장마다의 관측과 중계 도구의 답을 적을 jsonl')
     args = parser.parse_args()
     import depthai as dai
@@ -56,6 +60,8 @@ def main():
     driver = Driver(lane=args.lane, mmps=args.mmps, corner_mmps=args.corner_mmps, lookahead_m=args.lookahead,
                     radius_m=args.radius, after_m=args.after, short_m=args.short, long_m=args.long,
                     corners=args.corners, first_left_m=args.first_left)
+    depth_view = DepthView(calibration.right) if args.obstacles else None
+    raised = raised_at = None
     link = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     link.setblocking(False)
     log = None if args.log is None else args.log.open('w', buffering=1)
@@ -65,6 +71,7 @@ def main():
     changed = False
     with dai.Device(_pipeline(dai, 15, rgb_sensor_mode='full')) as device:
         queue = device.getOutputQueue('rgb_video', maxSize=1, blocking=False)
+        depth_queue = device.getOutputQueue('depth_right', maxSize=1, blocking=False) if args.obstacles else None
         began = time.monotonic()
         last_print = began
         print('CAMERA_OPEN', device.getUsbSpeed(), flush=True)
@@ -88,7 +95,16 @@ def main():
             frames += 1
             current = report is not None and now - report_at <= BRIDGE_STALE_S
             pose = (report['x'], report['y'], report['yaw']) if current else None
-            speed, steer = driver.step(now, marks, pose)
+            obstacles = front = None
+            if depth_queue is not None:
+                depth = depth_queue.tryGet()
+                if depth is not None:
+                    raised, raised_at = depth_view.raised(depth.getFrame()), now
+                if raised is not None and now - raised_at <= DEPTH_STALE_S:
+                    front = front_obstacle(raised)
+                    if len(driver.recent) >= 3:
+                        obstacles = lane_obstacles(raised, steady(driver.recent))
+            speed, steer = driver.step(now, marks, pose, obstacles, front)
             if driver.note:
                 print('%5.1fs %s' % (now - began, driver.note), flush=True)
                 if driver.note.startswith('모서리 경로 끝') and corner_done_at is None:
@@ -106,17 +122,19 @@ def main():
                 log.write(json.dumps(dict(
                     t=round(now - began, 3), took_ms=round((time.monotonic() - now) * 1000, 1), command=command,
                     state=driver.state, lane=driver.lane, remaining=driver.remaining, note=note, bridge=report,
+                    obstacles=obstacles, front=front, raised=None if raised is None else len(raised),
                     dashes=[[round(v, 3) for v in mark.points[0]] for mark in marks if mark.kind == 'dash'][:24],
                     solids=[[[round(v, 3) for v in mark.points[0]], [round(v, 3) for v in mark.points[-1]],
                              len(mark.points)] for mark in marks if mark.kind == 'solid'][:8]), separators=(',', ':')) + '\n')
             if now - last_print >= 0.5:
                 last_print = now
                 seen = driver.recent[-1] if driver.recent else None
-                print('%5.1fs %-6s %s 조향 %+5.1f도 속도 %d | 중계 %s' % (
+                print('%5.1fs %-6s %s 조향 %+5.1f도 속도 %d%s | 중계 %s' % (
                     now - began, driver.state if driver.remaining is None else '남은 %.2f' % driver.remaining,
                     '차로 없음' if seen is None else '점선 y %+.3f 방향 %+5.1f도 (점선 %d, 실선 점 %d)' % (
                         seen.divider_m, math.degrees(seen.heading_rad), seen.dashes, seen.solid_points),
                     math.degrees(steer), speed,
+                    '' if depth_queue is None else ' | 물체 %s 정면 %s' % (obstacles, front),
                     '답 없음' if not current else '이동 (%.3f, %.3f, %+.1f도) 앞막힘 %d' % (
                         report['x'], report['y'], math.degrees(report['yaw']), report['front_blocked'])), flush=True)
         link.sendto(json.dumps(dict(seq=sequence + 1, mmps=0, mrad=0)).encode(), (args.pi, args.port))
