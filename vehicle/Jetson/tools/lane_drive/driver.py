@@ -24,11 +24,14 @@ HOLD_RANGE_M = 0.6     # 못 피하는 물체가 이 안에 들어오면 선다
 OTHER_CLEAR_M = 0.9    # 옆 차로는 물체보다 이만큼 더 뒤까지 비어 있어야 한다
 REJOIN_TURN_RAD = 0.45  # 모서리를 돌고 나와 잡은 차로의 방향이 경로가 끝나는 방향과 이보다 다르면 다른 줄을 본 것이다
 REJOIN_SIDE_M = 0.2     # 경로를 따라온 차에서 그 차로 가운데가 이보다 멀면 다른 줄을 본 것이다
+OFF_PATH_M = 0.2        # 경로에서 이보다 멀어지면 선다
+CHECK_M = 0.05          # 엔코더 자세를 이만큼 움직일 때마다 살핀다
+TIGHTEST_M = 0.3        # 차가 돌 수 있는 것보다 한참 작은 반경. 이보다 급하게 돈 것으로 읽히면 엔코더를 믿지 않는다
 INNER_RADIUS_M = 0.65  # 안쪽 차로에서 모서리로 들어갈 때의 반경. 크면 가운데 섬의 모서리를 더 밟고, 작으면 조향이 모자란다
 
 
 class Driver:
-    def __init__(self, *, lane='right', mmps=120, corner_mmps=100, lookahead_m=0.6, radius_m=0.65, after_m=0.4,
+    def __init__(self, *, lane='right', mmps=120, corner_mmps=100, lookahead_m=0.6, radius_m=0.7, after_m=0.4,
                  short_m=None, long_m=None, corners=True, inset_m=0.08, first_left_m=None):
         self.lane, self.mmps, self.corner_mmps = lane, mmps, corner_mmps
         self.lookahead_m, self.radius_m, self.after_m = lookahead_m, radius_m, after_m
@@ -44,6 +47,21 @@ class Driver:
         self.state = 'follow'
         self.note = None  # 방금 일어난 일을 한 번 알리는 글
         self.holding = False
+        self.fault = None  # 더 달리면 안 되는 까닭. 한 번 생기면 풀리지 않는다
+        self.checked = None
+
+    def _trust(self, pose):
+        """엔코더 자세가 차가 실제로 움직일 수 있는 범위 안에서 바뀌었는지 살핀다."""
+        if self.checked is None:
+            self.checked = pose
+            return
+        moved = math.hypot(pose[0] - self.checked[0], pose[1] - self.checked[1])
+        turned = abs(pose[2] - self.checked[2])
+        if turned > max(moved, CHECK_M) / TIGHTEST_M + 0.05:
+            self.fault = self.note = '엔코더 자세가 %.2f m 에 %.0f도 돌았음. 한쪽 바퀴 값이 멈춘 것으로 보고 섬' % (
+                moved, math.degrees(turned))
+        elif moved >= CHECK_M:
+            self.checked = pose
 
     def _center(self, pose, lane):
         """lane 차로 가운데 선에서 차에 가장 가까운 점."""
@@ -127,6 +145,10 @@ class Driver:
         obstacles 는 차로마다 가장 가까운 물체까지의 거리({'right': m 또는 None, 'left': …})이고,
         front 는 차가 지나갈 폭 안에서 뒤 차축부터 가장 가까운 물체까지의 거리다.
         """
+        if pose is not None and self.fault is None:
+            self._trust(pose)
+        if self.fault is not None:
+            return 0, self.steer
         wide = (self.state == 'path' and self.remaining is not None and self.remaining <= HANDOVER_M
                 or self.rejoin_until is not None and now <= self.rejoin_until)
         straight = observe_straight(marks, wide=wide)
@@ -160,6 +182,10 @@ class Driver:
             if pose is None:
                 return 0, self.steer
             self.steer, self.remaining = pursue_path(pose, self.path, PATH_LOOKAHEAD_M)
+            away = min(math.hypot(px - pose[0], py - pose[1]) for px, py in self.path)
+            if away > OFF_PATH_M:
+                self.fault = self.note = '경로에서 %.2f m 벗어남, 섬' % away
+                return 0, self.steer
             seen = (self.path_kind == 'corner' and self.remaining <= HANDOVER_M
                     and straight is not None and lane is not None
                     and abs(lane.center(self.lane)[0]) <= REJOIN_SIDE_M)

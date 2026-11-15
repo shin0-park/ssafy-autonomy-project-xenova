@@ -4,7 +4,7 @@ import math
 
 from .lane import LANE_M, MAX_STEER_RAD, WHEELBASE_M
 
-DIVIDER_ARC_M = 0.32  # 모서리에서 가운데 점선의 반경
+DIVIDER_ARC_M = 0.47  # 모서리에서 가운데 점선의 반경
 STEP_M = 0.02
 INLIER_M = 0.025
 CURVE_SIDE_M = (0.035, 0.26)  # 직선에서 왼쪽으로 이만큼 벗어난 조각을 호 위의 조각으로 본다
@@ -86,7 +86,7 @@ def _left_arc(points, start, heading, radius):
     return points[-1]
 
 
-def corner_path(origin, direction, end_m, lane, *, radius_m=0.65, after_m=0.4, short_m=None, inset_m=0.08):
+def corner_path(origin, direction, end_m, lane, *, radius_m=0.7, after_m=0.4, short_m=None, inset_m=0.08):
     """엔코더 좌표의 점 목록: 직선 → 왼쪽 90도 호 → (짧은 직선 → 호) → 다음 직선 after_m.
 
     origin 은 차 옆의 lane 차로 가운데 점, direction 은 차로 방향, end_m 은 거기서 직선 끝까지의 거리다.

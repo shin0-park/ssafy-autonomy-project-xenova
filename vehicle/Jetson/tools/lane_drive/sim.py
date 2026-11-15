@@ -155,7 +155,7 @@ def main():
     parser.add_argument('--gain', type=float, default=1.0, help='실제 조향 / 명령 조향')
     parser.add_argument('--bias-deg', type=float, default=0.0, help='조향 가운데의 치우침')
     parser.add_argument('--yaw-scale', type=float, default=1.0, help='엔코더가 보는 회전 / 실제 회전')
-    parser.add_argument('--radius', type=float, default=0.65)
+    parser.add_argument('--radius', type=float, default=0.7)
     parser.add_argument('--inset', type=float, default=0.08)
     parser.add_argument('--change', type=float, help='긴 직선에서 이만큼 달린 뒤 옆 차로로 옮긴다')
     parser.add_argument('--obstacle', action='append', default=[], metavar='거리:차로',

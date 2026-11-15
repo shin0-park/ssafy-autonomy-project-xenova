@@ -42,7 +42,7 @@ def main():
     parser.add_argument('--value-min', type=int, help='흰색으로 볼 밝기 하한. 안 주면 mapper profile 의 값')
     parser.add_argument('--corners', action='store_true', help='직선 끝이 가까워지면 왼쪽 모서리를 엔코더로 돈다')
     parser.add_argument('--corner-mmps', type=int, default=100)
-    parser.add_argument('--radius', type=float, default=0.65)
+    parser.add_argument('--radius', type=float, default=0.7)
     parser.add_argument('--after', type=float, default=0.4, help='모서리를 돈 뒤 경로로 더 가는 거리')
     parser.add_argument('--long', type=float, help='긴 변의 직선 길이. 주면 영상으로 직선 끝을 못 잡아도 모서리를 돈다')
     parser.add_argument('--short', type=float, help='짧은 변의 직선 길이. 주면 짧은 변의 모서리까지 이어서 돈다')
