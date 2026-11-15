@@ -181,6 +181,8 @@ def main():
     parser.add_argument('--change', type=float, help='긴 직선에서 이만큼 달린 뒤 옆 차로로 옮긴다')
     parser.add_argument('--obstacle', action='append', default=[], metavar='거리:차로',
                         help='가운데 점선을 따라 잰 거리와 차로(right/left)에 반경 5 cm 물체를 둔다. 여러 번 줄 수 있다')
+    parser.add_argument('--no-anchor', action='store_true', help='모서리를 도는 동안 보이는 선으로 경로를 바로잡지 않는다')
+    parser.add_argument('--end-error', type=float, default=0., help='알려 주는 첫 직선 끝을 이만큼 멀리 잡는다')
     parser.add_argument('--stay-inner', action='store_true', help='안쪽 차로에서 모서리를 만나면 안쪽 차로를 그대로 돈다')
     parser.add_argument('--quiet', action='store_true')
     parser.add_argument('--trace', type=float, help='이 거리마다 차로 가운데에서 벗어난 양과 조향을 적는다')
@@ -188,7 +190,8 @@ def main():
     track = Track(args.short)
     driver = Driver(short_m=args.short if args.know_short else None, inset_m=args.inset,
                     long_m=LONG_M if args.know_short else None,
-                    first_left_m=LONG_M - 0.05 if args.know_short else None, stay_inner=args.stay_inner)
+                    first_left_m=LONG_M - 0.05 + args.end_error if args.know_short else None,
+                    stay_inner=args.stay_inner, anchor=not args.no_anchor)
     items = [track.place(float(text.split(':')[0]), text.split(':')[1], 0.05) for text in args.obstacle]
     closest = math.inf
     pose = [0.05, -LANE_M['right'] / 2, 0.]

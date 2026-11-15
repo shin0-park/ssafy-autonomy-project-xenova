@@ -30,12 +30,18 @@ TIGHTEST_M = 0.3        # 차가 돌 수 있는 것보다 한참 작은 반경. 
 AVOID_EXTRA_M = 0.055   # 물체를 피할 때는 옆 차로 가운데보다 이만큼 더 비킨다. 차 옆면이 옆 차로의 바깥 선에 2 cm 까지 간다
 STALL_S = 1.5           # 속도를 보내는데 이 시간 동안 엔코더 자세가 안 움직이면 바퀴가 막힌 것으로 보고 선다
 STALL_M = 0.01
+ANCHOR_GATE_M = 0.07    # 모서리의 선이 있어야 할 자리에서 이보다 먼 점은 그 선의 점으로 보지 않는다
+ANCHOR_MIN = 6          # 이만큼의 점이 맞아야 경로를 옮긴다
+ANCHOR_RIDGE = 2.0      # 점이 적거나 한쪽 방향으로만 보일 때 옮기는 양을 줄인다
+ANCHOR_STEP_M = 0.005   # 한 장에 경로를 옮기는 최대 거리
+ANCHOR_VIEW_M = (0.6, 1.5, 0.6)  # 이 범위(앞 최소, 앞 최대, 좌우)의 표시만 쓴다
 EXIT_RADIUS_M = 0.65    # 안쪽 차로에서 들어가 바깥 차로로 나올 때의 호 반경
 
 
 class Driver:
     def __init__(self, *, lane='right', mmps=120, corner_mmps=100, lookahead_m=0.6, after_m=0.4,
-                 short_m=None, long_m=None, corners=True, inset_m=0.04, first_left_m=None, stay_inner=False):
+                 short_m=None, long_m=None, corners=True, inset_m=0.04, first_left_m=None, stay_inner=False, anchor=True):
+        self.anchor = anchor  # 모서리를 도는 동안 보이는 선으로 경로를 바로잡는다
         self.stay_inner = stay_inner  # 안쪽 차로에서 모서리를 만나면 안쪽 차로를 그대로 돈다. 아니면 바깥 차로로 나온다
         self.lane, self.mmps, self.corner_mmps = lane, mmps, corner_mmps
         self.lookahead_m, self.after_m = lookahead_m, after_m
@@ -54,6 +60,8 @@ class Driver:
         self.fault = None  # 더 달리면 안 되는 까닭. 한 번 생기면 풀리지 않는다
         self.lined_at = None  # 가운데 점선과 나란한 실선까지 함께 보인 마지막 시각
         self.moved_from = self.moved_at = None
+        self.arcs = ()      # 도는 중인 모서리마다 (트랙 모서리의 중심, 들어가는 방향) — 엔코더 좌표
+        self.shifted = 0.   # 이번 모서리 경로를 영상으로 옮긴 거리의 합
         self.checked = None
 
     def _trust(self, pose):
@@ -108,6 +116,15 @@ class Driver:
 
     def _plan_corner(self, pose, left, source):
         center, direction = self._center(pose, self.lane), self.fix[2]
+        # 가운데 점선은 들어가는 차로 가운데에서 왼쪽(바깥 차로) 또는 오른쪽(안쪽 차로)으로 반 차로 떨어져 있다
+        side = LANE_M[self.lane] / 2 * (1. if self.lane == 'right' else -1.)
+        c, s = math.cos(direction), math.sin(direction)
+        turns = [(left, side + DIVIDER_ARC_M, direction)]
+        if self.short_m is not None:
+            turns.append((left, side + DIVIDER_ARC_M + self.short_m, direction + math.pi / 2))
+        self.arcs = tuple(((center[0] + c * px - s * py, center[1] + s * px + c * py), heading)
+                          for px, py, heading in turns)
+        self.shifted = 0.
         exit_lane = self.lane if self.stay_inner else 'right'
         path = corner_path(center, direction, left, self.lane, exit_lane=exit_lane, radius_m=EXIT_RADIUS_M,
                            after_m=self.after_m, short_m=self.short_m, inset_m=self.inset_m)
@@ -145,6 +162,54 @@ class Driver:
         nearest = min(range(len(self.path)), key=lambda i: (self.path[i][0] - x) ** 2 + (self.path[i][1] - y) ** 2)
         return tuple((c * (px - x) + s * (py - y), -s * (px - x) + c * (py - y))
                      for px, py in self.path[nearest:nearest + int(reach_m / 0.02)])
+
+    def _anchor(self, marks, pose):
+        """모서리의 점선과 실선이 트랙 모서리의 중심에서 정해진 반경에 보이도록 경로를 조금 옮긴다.
+
+        모서리를 도는 동안에는 내 차로가 안 보여 엔코더 좌표의 경로만 따라간다. 직선 끝을 잘못 봤거나 엔코더 자세가
+        틀어진 만큼 경로가 트랙과 어긋나는데, 앞에 보이는 휘어진 선으로 그 어긋남을 줄인다.
+        """
+        x, y, yaw = pose
+        c, s = math.cos(yaw), math.sin(yaw)
+        near, far, wide = ANCHOR_VIEW_M
+        rows = []
+        for mark in marks:
+            if mark.kind == 'dash':
+                points, radii = mark.points[:1], (DIVIDER_ARC_M,)
+            else:
+                points, radii = mark.points[::3], (DIVIDER_ARC_M - LANE_M['left'], DIVIDER_ARC_M + LANE_M['right'])
+            for bx, by in points:
+                if not (near <= bx <= far and abs(by) <= wide):
+                    continue
+                px, py = x + c * bx - s * by, y + s * bx + c * by
+                best = None
+                for (cx, cy), heading in self.arcs:
+                    vx, vy = px - cx, py - cy
+                    # 호는 중심에서 볼 때 들어가는 방향의 앞쪽·오른쪽 사분면에 있다
+                    if (vx * math.cos(heading) + vy * math.sin(heading) < -0.03
+                            or -vx * math.sin(heading) + vy * math.cos(heading) > 0.03):
+                        continue
+                    distance = math.hypot(vx, vy)
+                    for radius in radii:
+                        gap = distance - radius
+                        if abs(gap) <= ANCHOR_GATE_M and (best is None or abs(gap) < abs(best[2])):
+                            best = (vx / distance, vy / distance, gap)
+                if best is not None:
+                    rows.append(best)
+        if len(rows) < ANCHOR_MIN:
+            return
+        a11 = sum(u * u for u, _, _ in rows) + ANCHOR_RIDGE
+        a22 = sum(v * v for _, v, _ in rows) + ANCHOR_RIDGE
+        a12 = sum(u * v for u, v, _ in rows)
+        b1, b2 = sum(u * gap for u, _, gap in rows), sum(v * gap for _, v, gap in rows)
+        det = a11 * a22 - a12 * a12
+        dx, dy = (a22 * b1 - a12 * b2) / det, (a11 * b2 - a12 * b1) / det
+        size = math.hypot(dx, dy)
+        if size > ANCHOR_STEP_M:
+            dx, dy = dx * ANCHOR_STEP_M / size, dy * ANCHOR_STEP_M / size
+        self.path = tuple((px + dx, py + dy) for px, py in self.path)
+        self.arcs = tuple(((cx + dx, cy + dy), heading) for (cx, cy), heading in self.arcs)
+        self.shifted += math.hypot(dx, dy)
 
     def change_lane(self, now, pose, extra_m=0.):
         """지금 직선에서 옆 차로로 옮기는 경로를 세운다. 차로를 모르거나 직선이 모자라면 False 다."""
@@ -235,6 +300,8 @@ class Driver:
         if self.state == 'path':
             if pose is None:
                 return 0, self.steer
+            if self.path_kind == 'corner' and self.anchor:
+                self._anchor(marks, pose)
             self.steer, self.remaining = pursue_path(pose, self.path, PATH_LOOKAHEAD_M)
             away = min(math.hypot(px - pose[0], py - pose[1]) for px, py in self.path)
             if away > OFF_PATH_M:
@@ -246,6 +313,8 @@ class Driver:
             if self.remaining > 0.04 and not seen:
                 return self.corner_mmps, self.steer
             self.note = '%s 경로 끝(남은 %.2f m)' % ('모서리' if self.path_kind == 'corner' else '차로 변경', self.remaining)
+            if self.path_kind == 'corner' and self.shifted:
+                self.note += ', 영상으로 경로를 모두 %.2f m 옮김' % self.shifted
             if self.path_kind == 'corner':
                 self.rejoin_until = now + REJOIN_S
                 if self.long_m is not None:

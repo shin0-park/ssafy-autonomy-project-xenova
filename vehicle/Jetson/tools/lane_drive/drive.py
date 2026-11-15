@@ -46,6 +46,7 @@ def main():
     parser.add_argument('--long', type=float, help='긴 변의 직선 길이. 주면 영상으로 직선 끝을 못 잡아도 모서리를 돈다')
     parser.add_argument('--short', type=float, help='짧은 변의 직선 길이. 주면 짧은 변의 모서리까지 이어서 돈다')
     parser.add_argument('--stay-inner', action='store_true', help='안쪽 차로에서 모서리를 만나면 바깥으로 나오지 않고 안쪽 차로를 그대로 돈다')
+    parser.add_argument('--no-anchor', action='store_true', help='모서리를 도는 동안 보이는 선으로 경로를 바로잡지 않는다')
     parser.add_argument('--first-left', type=float, help='출발할 때 뒤 차축에서 직선 끝까지의 거리')
     parser.add_argument('--change-after', type=float, help='모서리를 처음 돌고 나온 뒤 이만큼 달렸을 때 옆 차로로 옮겨 본다')
     parser.add_argument('--obstacles', action='store_true', help='깊이 영상으로 물체를 보고 차로를 옮기거나 선다')
@@ -59,7 +60,8 @@ def main():
                       value_min=args.value_min)
     driver = Driver(lane=args.lane, mmps=args.mmps, corner_mmps=args.corner_mmps, lookahead_m=args.lookahead,
                     after_m=args.after, short_m=args.short, long_m=args.long,
-                    corners=args.corners, first_left_m=args.first_left, stay_inner=args.stay_inner)
+                    corners=args.corners, first_left_m=args.first_left, stay_inner=args.stay_inner,
+                    anchor=not args.no_anchor)
     depth_view = DepthView(calibration.right) if args.obstacles else None
     raised = raised_at = None
     held = {'right': Steady(), 'left': Steady(), 'front': Steady()}
