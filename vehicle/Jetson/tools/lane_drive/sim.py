@@ -16,6 +16,7 @@ LONG_M, SHORT_M = 1.51, 0.46
 DASH_PITCH_M = 0.13
 LENS_X_M, NEAR_X_M, FAR_X_M, HALF_FOV = 0.294, 0.63, 2.0, math.radians(34.5)
 HALF_WIDTH_M, FRONT_M, REAR_M = 0.115, 0.30, 0.10
+WHEELS = tuple((dx, dy) for dx in (WHEELBASE_M, 0.) for dy in (HALF_WIDTH_M, -HALF_WIDTH_M))  # 선을 밟는지는 네 바퀴로 본다
 
 
 def divider(short_m, step=0.005):
@@ -76,11 +77,10 @@ class Track:
         return tuple(result)
 
     def clearance(self, pose):
-        """차체 네 모서리가 바깥 실선 안쪽·섬 바깥쪽에 얼마나 남는지 (바깥 여유, 섬 여유). 음수면 넘은 것이다."""
+        """네 바퀴가 바깥 실선 안쪽·섬 바깥쪽에 얼마나 남는지 (바깥 여유, 섬 여유). 음수면 넘은 것이다."""
         x0, y0, yaw = pose
         c, s = math.cos(yaw), math.sin(yaw)
-        corners = [(x0 + c * dx - s * dy, y0 + s * dx + c * dy)
-                   for dx in (FRONT_M, -REAR_M) for dy in (HALF_WIDTH_M, -HALF_WIDTH_M)]
+        corners = [(x0 + c * dx - s * dy, y0 + s * dx + c * dy) for dx, dy in WHEELS]
         outside = inside = math.inf
         for corner in corners:
             px, py, heading = min(self.center, key=lambda p: (p[0] - corner[0]) ** 2 + (p[1] - corner[1]) ** 2)
@@ -90,15 +90,14 @@ class Track:
         return outside, inside
 
     def over_divider(self, pose):
-        """차체가 뒤 차축이 있는 차로에서 가운데 점선을 얼마나 넘었는지. 음수면 안 넘은 것이다."""
+        """바퀴가 뒤 차축이 있는 차로에서 가운데 점선을 얼마나 넘었는지. 음수면 안 넘은 것이다."""
         x0, y0, yaw = pose
         c, s = math.cos(yaw), math.sin(yaw)
         sides = []
-        for dx in (FRONT_M, -REAR_M):
-            for dy in (HALF_WIDTH_M, -HALF_WIDTH_M):
-                corner = (x0 + c * dx - s * dy, y0 + s * dx + c * dy)
-                px, py, heading = min(self.center, key=lambda p: (p[0] - corner[0]) ** 2 + (p[1] - corner[1]) ** 2)
-                sides.append(-math.sin(heading) * (corner[0] - px) + math.cos(heading) * (corner[1] - py))
+        for dx, dy in WHEELS:
+            corner = (x0 + c * dx - s * dy, y0 + s * dx + c * dy)
+            px, py, heading = min(self.center, key=lambda p: (p[0] - corner[0]) ** 2 + (p[1] - corner[1]) ** 2)
+            sides.append(-math.sin(heading) * (corner[0] - px) + math.cos(heading) * (corner[1] - py))
         return max(sides) if self.lane_offset(pose) < 0 else -min(sides)
 
     def obstacles(self, pose, items):
@@ -181,6 +180,7 @@ def main():
     parser.add_argument('--change', type=float, help='긴 직선에서 이만큼 달린 뒤 옆 차로로 옮긴다')
     parser.add_argument('--obstacle', action='append', default=[], metavar='거리:차로',
                         help='가운데 점선을 따라 잰 거리와 차로(right/left)에 반경 5 cm 물체를 둔다. 여러 번 줄 수 있다')
+    parser.add_argument('--keep-right', action='store_true', help='안쪽 차로에서 모서리를 돌고 나온 직선에서 바깥 차로로 돌아간다')
     parser.add_argument('--no-anchor', action='store_true', help='모서리를 도는 동안 보이는 선으로 경로를 바로잡지 않는다')
     parser.add_argument('--end-error', type=float, default=0., help='알려 주는 첫 직선 끝을 이만큼 멀리 잡는다')
     parser.add_argument('--stay-inner', action='store_true', help='안쪽 차로에서 모서리를 만나면 안쪽 차로를 그대로 돈다')
@@ -191,7 +191,7 @@ def main():
     driver = Driver(short_m=args.short if args.know_short else None, inset_m=args.inset,
                     long_m=LONG_M if args.know_short else None,
                     first_left_m=LONG_M - 0.05 + args.end_error if args.know_short else None,
-                    stay_inner=args.stay_inner, anchor=not args.no_anchor)
+                    stay_inner=args.stay_inner, anchor=not args.no_anchor, keep_right=args.keep_right)
     items = [track.place(float(text.split(':')[0]), text.split(':')[1], 0.05) for text in args.obstacle]
     closest = math.inf
     pose = [0.05, -LANE_M['right'] / 2, 0.]

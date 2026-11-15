@@ -40,7 +40,10 @@ EXIT_RADIUS_M = 0.65    # 안쪽 차로에서 들어가 바깥 차로로 나올 
 
 class Driver:
     def __init__(self, *, lane='right', mmps=120, corner_mmps=100, lookahead_m=0.6, after_m=0.4,
-                 short_m=None, long_m=None, corners=True, inset_m=0.04, first_left_m=None, stay_inner=False, anchor=True):
+                 short_m=None, long_m=None, corners=True, inset_m=0.04, first_left_m=None, stay_inner=False, anchor=True,
+                 keep_right=False):
+        self.keep_right = keep_right  # 안쪽 차로에서 모서리를 돌고 나온 직선에서 바깥 차로가 비어 있으면 돌아간다
+        self.cornered = True          # 마지막으로 물체를 피한 뒤 모서리를 돌았는지. 피한 물체 옆에서는 돌아가지 않는다
         self.anchor = anchor  # 모서리를 도는 동안 보이는 선으로 경로를 바로잡는다
         self.stay_inner = stay_inner  # 안쪽 차로에서 모서리를 만나면 안쪽 차로를 그대로 돈다. 아니면 바깥 차로로 나온다
         self.lane, self.mmps, self.corner_mmps = lane, mmps, corner_mmps
@@ -240,6 +243,7 @@ class Driver:
         if (ahead >= AVOID_MIN_M and (other is None or other > ahead + OTHER_CLEAR_M)
                 and self.change_lane(now, pose, AVOID_EXTRA_M)):
             self.note += ', 물체 %.2f m 앞' % ahead
+            self.cornered = False
             return False
         return ahead <= HOLD_RANGE_M
 
@@ -317,6 +321,7 @@ class Driver:
                 self.note += ', 영상으로 경로를 모두 %.2f m 옮김' % self.shifted
             if self.path_kind == 'corner':
                 self.rejoin_until = now + REJOIN_S
+                self.cornered = True
                 if self.long_m is not None:
                     # 경로의 마지막 after_m 이 새 직선 위에 있다. 경로를 그린 좌표에서 직선 끝을 따진다
                     (ax, ay), (bx, by) = self.path[-2], self.path[-1]
@@ -333,6 +338,12 @@ class Driver:
             if left is not None and left <= PLAN_AT_M:
                 self._plan_corner(pose, left, self._end()[1])
                 return self.corner_mmps, self.steer
+        if (self.keep_right and self.lane == 'left' and self.state == 'follow' and self.cornered
+                and obstacles is not None and self.straight_left(pose) is not None
+                and (obstacles.get('right') is None or obstacles['right'] > change_length() + OTHER_CLEAR_M)
+                and self.change_lane(now, pose)):
+            self.note += ', 바깥 차로로 돌아감'
+            return self.corner_mmps, self.steer
         if obstacles is not None and self._avoid(now, pose, obstacles):
             if self.note is None:
                 self.note = '물체 앞에서 섬 (%.2f m)' % obstacles[self.lane] if not self.holding else None
