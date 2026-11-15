@@ -13,6 +13,7 @@ PARALLEL_RAD = 0.12  # 점선과 실선의 방향이 이보다 다르면 같은 
 MAX_HEADING_RAD = 0.35  # 차로 방향이 차와 이보다 다르면 직선 추종에 쓰지 않는다
 NEAR_X_M = (0.6, 1.45)  # 이보다 먼 표시는 위치가 부정확하고 트랙 밖 물체가 섞인다
 NEAR_Y_M = 0.45
+DASH_INLIER_M = 0.012  # 넓게 잡으면 모서리로 휘기 시작한 조각이 섞여 점선이 치우친다
 WIDE = 1.7  # 모서리를 돌고 나와 차로를 다시 잡을 때 좌우·방향 한도를 넓히는 배수
 
 
@@ -48,7 +49,7 @@ def observe_straight(marks, *, wide=False):
     """
     reach = WIDE if wide else 1.
     dashes = _near((mark.points[0] for mark in marks if mark.kind == 'dash'), reach)
-    divider = fit_line(dashes)
+    divider = fit_line(dashes, tolerance_m=DASH_INLIER_M)
     if divider is None or divider[2] < 3:
         return None
     offset, slope, count = divider

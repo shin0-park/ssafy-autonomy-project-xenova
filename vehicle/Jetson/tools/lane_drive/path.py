@@ -35,13 +35,13 @@ def straight_end(marks, straight):
         return None
     last = max(on_line)
     curved = [(along, side) for along, side in rows
-              if CURVE_SIDE_M[0] <= side <= CURVE_SIDE_M[1] and last - 0.02 <= along <= last + 0.35]
+              if CURVE_SIDE_M[0] <= side <= CURVE_SIDE_M[1] and last - 0.02 <= along <= last + 0.45]
     if not curved:
         return None
     along, side = min(curved)
     end = along - DIVIDER_ARC_M * math.sin(math.acos(1 - side / DIVIDER_ARC_M))
-    # 직선 위에 있다고 본 마지막 조각보다 한참 앞에서 끝났다고 나오면 잘못 본 것이다
-    return end if last - 0.2 <= end <= last + 0.05 else None
+    # 직선 위에 있다고 본 마지막 조각보다 한참 앞에서 끝났다고 나오면 잘못 본 것이다. 끝 가까이의 조각 한둘은 안 보일 수 있다
+    return end if last - 0.2 <= end <= last + 0.2 else None
 
 
 def change_length():

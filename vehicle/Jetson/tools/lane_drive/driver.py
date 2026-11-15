@@ -22,6 +22,8 @@ AVOID_MIN_M = 0.95     # 물체가 이보다 가까우면 차로를 옮길 자�
 FRONT_STOP_M = 0.5     # 차가 지나갈 폭 안의 물체가 뒤 차축에서 이 안에 있으면 어느 상태에서든 선다 (앞 범퍼에서 20 cm)
 HOLD_RANGE_M = 0.6     # 못 피하는 물체가 이 안에 들어오면 선다
 OTHER_CLEAR_M = 0.9    # 옆 차로는 물체보다 이만큼 더 뒤까지 비어 있어야 한다
+REJOIN_TURN_RAD = 0.45  # 모서리를 돌고 나와 잡은 차로의 방향이 경로가 끝나는 방향과 이보다 다르면 다른 줄을 본 것이다
+REJOIN_SIDE_M = 0.2     # 경로를 따라온 차에서 그 차로 가운데가 이보다 멀면 다른 줄을 본 것이다
 INNER_RADIUS_M = 0.65  # 안쪽 차로에서 모서리로 들어갈 때의 반경. 크면 가운데 섬의 모서리를 더 밟고, 작으면 조향이 모자란다
 
 
@@ -37,7 +39,7 @@ class Driver:
         self.fix = None               # (그때 차의 위치, 가운데 점선 위의 점, 차로 방향) — 엔코더 좌표
         self.model_end = None         # 트랙 치수로 따진 직선 끝의 엔코더 좌표. 모서리를 돌고 나온 뒤에만 안다
         self.path = self.path_kind = self.remaining = None
-        self.seen = self.rejoin_until = None
+        self.seen = self.rejoin_until = self.exit_heading = None
         self.steer = 0.
         self.state = 'follow'
         self.note = None  # 방금 일어난 일을 한 번 알리는 글
@@ -54,6 +56,13 @@ class Driver:
     def _fixed(self, pose):
         return (self.fix is not None and pose is not None
                 and math.hypot(pose[0] - self.fix[0][0], pose[1] - self.fix[0][1]) <= FIX_M)
+
+    def _expected(self, pose, straight):
+        """모서리를 돌고 나와 넓게 찾은 차로가 경로가 끝나는 방향을 향하는지."""
+        if self.exit_heading is None or pose is None:
+            return True
+        turn = (pose[2] + straight.heading_rad - self.exit_heading + math.pi) % (2 * math.pi) - math.pi
+        return abs(turn) <= REJOIN_TURN_RAD
 
     def _end(self):
         if len(self.ends) >= 5:
@@ -80,6 +89,7 @@ class Driver:
                            after_m=self.after_m, short_m=self.short_m, inset_m=self.inset_m)
         self._start('corner', path, '모서리 경로(%s, %s 차로에서): 직선 끝까지 %.2f m, 길이 %.2f m' % (
             source, self.lane, left, len(path) * 0.02))
+        self.exit_heading = direction + (math.pi / 2 if self.short_m is None else math.pi)
         self.lane = 'right'
         self.ends.clear()
         # 적어 둔 차로는 지나온 직선의 것이다. 모서리를 돌고 나면 쓰지 않는다
@@ -120,6 +130,8 @@ class Driver:
         wide = (self.state == 'path' and self.remaining is not None and self.remaining <= HANDOVER_M
                 or self.rejoin_until is not None and now <= self.rejoin_until)
         straight = observe_straight(marks, wide=wide)
+        if straight is not None and wide and not self._expected(pose, straight):
+            straight = None
         if straight is not None:
             self.recent.append(straight)
         elif self.seen is not None and now - self.seen > LOST_S:
@@ -149,7 +161,8 @@ class Driver:
                 return 0, self.steer
             self.steer, self.remaining = pursue_path(pose, self.path, PATH_LOOKAHEAD_M)
             seen = (self.path_kind == 'corner' and self.remaining <= HANDOVER_M
-                    and straight is not None and lane is not None)
+                    and straight is not None and lane is not None
+                    and abs(lane.center(self.lane)[0]) <= REJOIN_SIDE_M)
             if self.remaining > 0.04 and not seen:
                 return self.corner_mmps, self.steer
             self.note = '%s 경로 끝(남은 %.2f m)' % ('모서리' if self.path_kind == 'corner' else '차로 변경', self.remaining)

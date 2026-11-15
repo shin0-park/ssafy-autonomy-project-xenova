@@ -86,7 +86,7 @@ def fit_line(points, *, tolerance_m=0.02):
     (offset, slope, 따르는 점 수) 를 돌려주고, 점이 둘보다 적으면 None 이다.
     """
     points = tuple(points)
-    best = ()
+    best, best_error = (), 0.
     for index, (x0, y0) in enumerate(points):
         for x1, y1 in points[index + 1:]:
             if abs(x1 - x0) < 0.05:
@@ -94,9 +94,12 @@ def fit_line(points, *, tolerance_m=0.02):
             slope = (y1 - y0) / (x1 - x0)
             offset = y0 - slope * x0
             scale = math.hypot(1., slope)
-            inliers = tuple(p for p in points if abs(p[1] - offset - slope * p[0]) / scale <= tolerance_m)
-            if len(inliers) > len(best):
-                best = inliers
+            errors = tuple(abs(p[1] - offset - slope * p[0]) / scale for p in points)
+            inliers = tuple(p for p, error in zip(points, errors) if error <= tolerance_m)
+            error = sum(e for e in errors if e <= tolerance_m)
+            # 따르는 점 수가 같으면 더 곧게 놓인 쪽을 고른다
+            if len(inliers) > len(best) or len(inliers) == len(best) and error < best_error:
+                best, best_error = inliers, error
     if len(best) < 2:
         return None
     count = len(best)
