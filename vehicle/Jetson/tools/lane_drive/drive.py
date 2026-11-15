@@ -101,7 +101,7 @@ def main():
                 depth = depth_queue.tryGet()
                 if depth is not None:
                     raised, raised_at = depth_view.raised(depth.getFrame()), now
-                    front = held['front'].push(front_obstacle(raised, driver.steer))
+                    front = held['front'].push(front_obstacle(raised, driver.steer, driver.ahead(pose)))
                     seen = lane_obstacles(raised, steady(driver.recent)) if len(driver.recent) >= 3 else {}
                     obstacles = {lane: held[lane].push(seen.get(lane)) for lane in ('right', 'left')}
                 elif raised is None or now - raised_at > DEPTH_STALE_S:

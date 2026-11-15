@@ -107,8 +107,8 @@ class Track:
                 result[lane] = near
         return result
 
-    def front(self, pose, items, steer):
-        """지금 조향각으로 차가 지나갈 폭 안에서 뒤 차축부터 가장 가까운 물체까지의 거리. 깊이 카메라의 시야 안만 본다."""
+    def front(self, pose, items, steer, path=None):
+        """차가 지나갈 폭(path 가 있으면 그 경로, 없으면 지금 조향각의 호) 안에서 가장 가까운 물체까지의 거리. 깊이 카메라의 시야 안만 본다."""
         x0, y0, yaw = pose
         c, s = math.cos(yaw), math.sin(yaw)
         best = None
@@ -117,7 +117,11 @@ class Track:
             bx, by = c * dx + s * dy, -s * dx + c * dy
             if bx - radius < 0.65 or abs(by) > (bx - LENS_X_M) * math.tan(HALF_FOV) + radius:
                 continue
-            if abs(steer) < 0.02:
+            if path is not None and len(path) >= 2:
+                index = min(range(len(path)), key=lambda i: (path[i][0] - bx) ** 2 + (path[i][1] - by) ** 2)
+                away = math.hypot(path[index][0] - bx, path[index][1] - by)
+                near = math.hypot(*path[0]) + index * 0.02 - radius
+            elif abs(steer) < 0.02:
                 away, near = abs(by), bx - radius
             else:
                 turn = WHEELBASE_M / math.tan(steer)
@@ -186,7 +190,7 @@ def main():
     while travelled < args.laps * perimeter and now < 400:
         mmps, steer = driver.step(now, track.marks(pose), tuple(odometry),
                                   track.obstacles(pose, items) if items else None,
-                                  track.front(pose, items, driver.steer) if items else None)
+                                  track.front(pose, items, driver.steer, driver.ahead(tuple(odometry))) if items else None)
         if driver.note and not args.quiet:
             print('%6.1fs %.2f m  %s' % (now, travelled, driver.note))
         driver.note = None

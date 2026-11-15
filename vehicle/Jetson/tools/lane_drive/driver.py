@@ -27,6 +27,7 @@ REJOIN_SIDE_M = 0.2     # 경로를 따라온 차에서 그 차로 가운데가 
 OFF_PATH_M = 0.2        # 경로에서 이보다 멀어지면 선다
 CHECK_M = 0.05          # 엔코더 자세를 이만큼 움직일 때마다 살핀다
 TIGHTEST_M = 0.3        # 차가 돌 수 있는 것보다 한참 작은 반경. 이보다 급하게 돈 것으로 읽히면 엔코더를 믿지 않는다
+AVOID_EXTRA_M = 0.055   # 물체를 피할 때는 옆 차로 가운데보다 이만큼 더 비킨다. 차 옆면이 옆 차로의 바깥 선에 2 cm 까지 간다
 INNER_RADIUS_M = 0.65  # 안쪽 차로에서 모서리로 들어갈 때의 반경. 크면 가운데 섬의 모서리를 더 밟고, 작으면 조향이 모자란다
 
 
@@ -113,17 +114,27 @@ class Driver:
         # 적어 둔 차로는 지나온 직선의 것이다. 모서리를 돌고 나면 쓰지 않는다
         self.model_end = self.fix = None
 
-    def change_lane(self, now, pose):
+    def ahead(self, pose, reach_m=1.2):
+        """경로를 따라가는 중이면 앞으로 지나갈 경로의 점들을 차체 기준으로 돌려준다. 아니면 None 이다."""
+        if self.state != 'path' or pose is None:
+            return None
+        x, y, yaw = pose
+        c, s = math.cos(yaw), math.sin(yaw)
+        nearest = min(range(len(self.path)), key=lambda i: (self.path[i][0] - x) ** 2 + (self.path[i][1] - y) ** 2)
+        return tuple((c * (px - x) + s * (py - y), -s * (px - x) + c * (py - y))
+                     for px, py in self.path[nearest:nearest + int(reach_m / 0.02)])
+
+    def change_lane(self, now, pose, extra_m=0.):
         """지금 직선에서 옆 차로로 옮기는 경로를 세운다. 차로를 모르거나 직선이 모자라면 False 다."""
         if self.state != 'follow' or not self._fixed(pose):
             return False
         left = self.straight_left(pose)
         # 옮긴 뒤 안쪽 차로에서 시작하는 모서리 호가 직선 끝보다 얼마나 앞에서 시작하는지
         lead = min(self.radius_m, INNER_RADIUS_M) - (DIVIDER_ARC_M + LANE_M['right'] / 2)
-        if left is not None and left < change_length() + CHANGE_AFTER_M + max(0., lead):
+        if left is not None and left < change_length(extra_m) + CHANGE_AFTER_M + max(0., lead):
             return False
         target = 'left' if self.lane == 'right' else 'right'
-        self._start('change', change_path(self._center(pose, self.lane), self.fix[2], self.lane, target),
+        self._start('change', change_path(self._center(pose, self.lane), self.fix[2], self.lane, target, extra_m),
                     '차로 변경 → %s (직선 %s 남음)' % (target, '?' if left is None else '%.2f m' % left))
         self.lane = target
         return True
@@ -139,7 +150,8 @@ class Driver:
         other = obstacles.get('left' if self.lane == 'right' else 'right')
         if other is not None and left is not None and other > left + 0.1:
             other = None
-        if ahead >= AVOID_MIN_M and (other is None or other > ahead + OTHER_CLEAR_M) and self.change_lane(now, pose):
+        if (ahead >= AVOID_MIN_M and (other is None or other > ahead + OTHER_CLEAR_M)
+                and self.change_lane(now, pose, AVOID_EXTRA_M)):
             self.note += ', 물체 %.2f m 앞' % ahead
             return False
         return ahead <= HOLD_RANGE_M

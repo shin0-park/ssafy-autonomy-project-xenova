@@ -65,12 +65,22 @@ def lane_obstacles(points, straight):
     return result
 
 
-def front_obstacle(points, steer_rad=0.):
-    """지금 조향각으로 차가 지나갈 폭 안에서 뒤 차축부터 가장 가까운 물체까지의 거리(달리는 길을 따라 잰다). 없으면 None 이다."""
+def front_obstacle(points, steer_rad=0., path=None):
+    """차가 지나갈 폭 안에서 뒤 차축부터 가장 가까운 물체까지의 거리(달리는 길을 따라 잰다). 없으면 None 이다.
+
+    path(차체 기준의 경로 점들, 2 cm 간격)를 주면 그 경로를, 안 주면 지금 조향각으로 도는 호를 지나갈 길로 본다.
+    """
     import numpy as np
 
     if len(points) == 0:
         return None
+    if path is not None and len(path) >= 2:
+        line = np.asarray(path, dtype=np.float64)
+        gaps = np.hypot(points[:, None, 0] - line[None, :, 0], points[:, None, 1] - line[None, :, 1])
+        index = gaps.argmin(axis=1)
+        inside = gaps[np.arange(len(points)), index] <= CORRIDOR_M
+        start = float(np.hypot(line[0, 0], line[0, 1]))
+        return _nearest(start + index[inside] * 0.02, points[inside, 2])
     if abs(steer_rad) < 0.02:
         inside = np.abs(points[:, 1]) <= CORRIDOR_M
         return _nearest(points[inside, 0], points[inside, 2])

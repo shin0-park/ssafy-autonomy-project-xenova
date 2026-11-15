@@ -44,9 +44,9 @@ def straight_end(marks, straight):
     return end if last - 0.2 <= end <= last + 0.2 else None
 
 
-def change_length():
+def change_length(extra_m=0.):
     """차로 변경 경로가 차로 방향으로 차지하는 길이."""
-    shift = (LANE_M['right'] + LANE_M['left']) / 2 - CHANGE_SHORT_M
+    shift = (LANE_M['right'] + LANE_M['left']) / 2 - CHANGE_SHORT_M + extra_m
     turn = math.acos(1 - shift / (2 * CHANGE_RADIUS_M))
     return 2 * CHANGE_RADIUS_M * math.sin(turn) + CHANGE_SETTLE_M
 
@@ -116,9 +116,9 @@ def corner_path(origin, direction, end_m, lane, *, radius_m=0.7, after_m=0.4, sh
     return _to_odometry(origin, direction, points)
 
 
-def change_path(origin, direction, lane, target):
-    """지금 차로 가운데(origin, direction)에서 옆 차로 가운데로 옮겨 가는 경로."""
-    shift = (LANE_M[lane] + LANE_M[target]) / 2 - CHANGE_SHORT_M
+def change_path(origin, direction, lane, target, extra_m=0.):
+    """지금 차로 가운데(origin, direction)에서 옆 차로 가운데로 옮겨 가는 경로. extra_m 만큼 더 멀리 옮긴다."""
+    shift = (LANE_M[lane] + LANE_M[target]) / 2 - CHANGE_SHORT_M + extra_m
     side = 1. if target == 'left' else -1.
     # 반경이 같은 두 호를 이어 붙인다. 호 하나가 옆으로 shift/2 만큼 옮긴다.
     turn = math.acos(1 - shift / (2 * CHANGE_RADIUS_M))
