@@ -21,7 +21,7 @@ from xenova_vehicle.runtime.mapper_profile import MapperProfile
 from .driver import Driver
 from .ground import GroundView
 from .lane import steady
-from .obstacle import DepthView, front_obstacle, lane_obstacles
+from .obstacle import DepthView, Steady, front_obstacle, lane_obstacles
 
 BRIDGE_STALE_S = 0.3
 DEPTH_STALE_S = 0.3
@@ -62,6 +62,8 @@ def main():
                     corners=args.corners, first_left_m=args.first_left)
     depth_view = DepthView(calibration.right) if args.obstacles else None
     raised = raised_at = None
+    held = {'right': Steady(), 'left': Steady(), 'front': Steady()}
+    obstacles = front = None
     link = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     link.setblocking(False)
     log = None if args.log is None else args.log.open('w', buffering=1)
@@ -95,15 +97,15 @@ def main():
             frames += 1
             current = report is not None and now - report_at <= BRIDGE_STALE_S
             pose = (report['x'], report['y'], report['yaw']) if current else None
-            obstacles = front = None
             if depth_queue is not None:
                 depth = depth_queue.tryGet()
                 if depth is not None:
                     raised, raised_at = depth_view.raised(depth.getFrame()), now
-                if raised is not None and now - raised_at <= DEPTH_STALE_S:
-                    front = front_obstacle(raised)
-                    if len(driver.recent) >= 3:
-                        obstacles = lane_obstacles(raised, steady(driver.recent))
+                    front = held['front'].push(front_obstacle(raised, driver.steer))
+                    seen = lane_obstacles(raised, steady(driver.recent)) if len(driver.recent) >= 3 else {}
+                    obstacles = {lane: held[lane].push(seen.get(lane)) for lane in ('right', 'left')}
+                elif raised is None or now - raised_at > DEPTH_STALE_S:
+                    obstacles = front = None
             speed, steer = driver.step(now, marks, pose, obstacles, front)
             if driver.note:
                 print('%5.1fs %s' % (now - began, driver.note), flush=True)

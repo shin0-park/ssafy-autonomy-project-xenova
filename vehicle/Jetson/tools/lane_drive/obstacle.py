@@ -5,15 +5,21 @@
 
 import math
 
-from .lane import LANE_M
+from collections import deque
+
+from .lane import LANE_M, WHEELBASE_M
 
 STRIDE = 2
-HEIGHT_M = (0.04, 0.30)   # 바닥의 깊이 오차보다 높고 차보다 낮은 범위만 본다
-AHEAD_M = (0.35, 1.6)
+HEIGHT_M = (0.05, 0.30)   # 바닥의 깊이 오차보다 높고 차보다 낮은 범위만 본다
+AHEAD_M = (0.35, 1.6)    # 깊이 값은 뒤 차축에서 0.6 m 쯤부터 나온다
 BIN_M = 0.05
 MIN_POINTS = 25           # 5 cm 구간에 이만큼의 점이 있어야 물체로 본다
 EDGE_M = 0.02             # 차선 표시 위의 점은 어느 차로에도 넣지 않는다
 CORRIDOR_M = 0.145        # 차 폭의 절반에 3 cm 를 더한 값
+KEEP = 4                  # 최근 이만큼의 장 가운데
+AGREE = 3                 # 이만큼에서 보인 물체만 쓴다. 가까운 곳에 한두 장씩 헛것이 생긴다
+SAME_M = 0.15
+TALL_M = 0.035            # 한 구간의 점들이 높이로 이만큼은 퍼져 있어야 한다. 점선 무늬를 잘못 맞춘 깊이는 한 높이의 얇은 띠로 나온다
 
 
 class DepthView:
@@ -32,7 +38,7 @@ class DepthView:
         self.origin = np.asarray(camera.translation, dtype=np.float64)
 
     def raised(self, depth_mm):
-        """RAW16 깊이 한 장(height×width, mm)에서 바닥보다 높은 점의 (x, y) 배열."""
+        """RAW16 깊이 한 장(height×width, mm)에서 바닥보다 높은 점의 (x, y, z) 배열."""
         import numpy as np
 
         z = depth_mm[::STRIDE, ::STRIDE].astype(np.float64) * .001
@@ -40,7 +46,7 @@ class DepthView:
         points = self.origin + z[..., None] * self.rays
         keep = (valid & (points[..., 2] >= HEIGHT_M[0]) & (points[..., 2] <= HEIGHT_M[1])
                 & (points[..., 0] >= AHEAD_M[0]) & (points[..., 0] <= AHEAD_M[1]))
-        return points[keep][:, :2]
+        return points[keep]
 
 
 def lane_obstacles(points, straight):
@@ -54,25 +60,52 @@ def lane_obstacles(points, straight):
     along = c * points[:, 0] + s * (points[:, 1] - straight.divider_m)
     side = -s * points[:, 0] + c * (points[:, 1] - straight.divider_m)  # 가운데 점선에서 왼쪽으로
     for lane, low, high in (('right', -LANE_M['right'] + EDGE_M, -EDGE_M), ('left', EDGE_M, LANE_M['left'] - EDGE_M)):
-        result[lane] = _nearest(along[(side >= low) & (side <= high)])
+        inside = (side >= low) & (side <= high)
+        result[lane] = _nearest(along[inside], points[inside, 2])
     return result
 
 
-def front_obstacle(points):
-    """차가 곧게 갈 때 지나갈 폭 안에서 뒤 차축부터 가장 가까운 물체까지의 거리. 없으면 None 이다."""
+def front_obstacle(points, steer_rad=0.):
+    """지금 조향각으로 차가 지나갈 폭 안에서 뒤 차축부터 가장 가까운 물체까지의 거리(달리는 길을 따라 잰다). 없으면 None 이다."""
     import numpy as np
 
     if len(points) == 0:
         return None
-    return _nearest(points[np.abs(points[:, 1]) <= CORRIDOR_M][:, 0])
+    if abs(steer_rad) < 0.02:
+        inside = np.abs(points[:, 1]) <= CORRIDOR_M
+        return _nearest(points[inside, 0], points[inside, 2])
+    radius = WHEELBASE_M / math.tan(steer_rad)  # 왼쪽으로 돌면 +, 도는 중심은 (0, radius)
+    side = (radius - points[:, 1]) * (1. if radius > 0 else -1.)
+    inside = np.abs(np.hypot(points[:, 0], side) - abs(radius)) <= CORRIDOR_M
+    return _nearest(abs(radius) * np.arctan2(points[inside, 0], side[inside]), points[inside, 2])
 
 
-def _nearest(along):
+class Steady:
+    """최근 몇 장에서 거듭 보인 거리만 내놓는다."""
+
+    def __init__(self):
+        self.recent = deque(maxlen=KEEP)
+
+    def push(self, distance):
+        self.recent.append(distance)
+        seen = sorted(value for value in self.recent if value is not None)
+        if distance is None or len(seen) < AGREE:
+            return None
+        middle = seen[len(seen) // 2]
+        return middle if sum(abs(value - middle) <= SAME_M for value in seen) >= AGREE else None
+
+
+def _nearest(along, height):
     import numpy as np
 
-    along = along[along >= AHEAD_M[0]]
+    keep = along >= AHEAD_M[0]
+    along, height = along[keep], height[keep]
     if len(along) < MIN_POINTS:
         return None
-    counts = np.bincount(((along - AHEAD_M[0]) / BIN_M).astype(int))
-    filled = np.flatnonzero(counts >= MIN_POINTS)
-    return AHEAD_M[0] + float(filled[0]) * BIN_M if len(filled) else None
+    index = ((along - AHEAD_M[0]) / BIN_M).astype(int)
+    counts = np.bincount(index)
+    for filled in np.flatnonzero(counts >= MIN_POINTS):
+        low, high = np.quantile(height[index == filled], (0.1, 0.9))
+        if high - low >= TALL_M:
+            return AHEAD_M[0] + float(filled) * BIN_M
+    return None

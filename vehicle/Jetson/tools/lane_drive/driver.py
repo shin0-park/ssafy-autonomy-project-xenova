@@ -19,8 +19,8 @@ PLAN_AT_M = 1.0       # 직선 끝이 이만큼 앞에 오면 모서리 경로�
 CHANGE_AFTER_M = 0.2  # 차로를 옮긴 뒤 모서리 호가 시작하기 전에 남아야 하는 직선
 AVOID_RANGE_M = 1.3    # 내 차로의 물체가 이 안에 들어오면 피할지 정한다
 AVOID_MIN_M = 0.95     # 물체가 이보다 가까우면 차로를 옮길 자리가 없다 (변경 0.82 + 앞 범퍼 0.30 − 옆으로 먼저 비키는 몫)
-FRONT_STOP_M = 0.5     # 차가 지나갈 폭 안의 물체가 뒤 차축에서 이 안에 있으면 어느 상태에서든 선다 (앞 범퍼에서 20 cm)
-HOLD_RANGE_M = 0.6     # 못 피하는 물체가 이 안에 들어오면 선다
+FRONT_STOP_M = 0.8     # 차가 지나갈 폭 안의 물체가 뒤 차축에서 이 안에 있으면 어느 상태에서든 선다. 깊이 값은 0.6 m 쯤부터만 나온다
+HOLD_RANGE_M = 0.85    # 못 피하는 물체가 이 안에 들어오면 선다
 OTHER_CLEAR_M = 0.9    # 옆 차로는 물체보다 이만큼 더 뒤까지 비어 있어야 한다
 REJOIN_TURN_RAD = 0.45  # 모서리를 돌고 나와 잡은 차로의 방향이 경로가 끝나는 방향과 이보다 다르면 다른 줄을 본 것이다
 REJOIN_SIDE_M = 0.2     # 경로를 따라온 차에서 그 차로 가운데가 이보다 멀면 다른 줄을 본 것이다
@@ -130,10 +130,15 @@ class Driver:
 
     def _avoid(self, now, pose, obstacles):
         """내 차로의 물체를 보고 차로를 옮기거나 서야 하면 True(서야 함)를 돌려준다."""
+        left = self.straight_left(pose) if self._fixed(pose) else None
+        # 직선 끝 너머로 보이는 것은 트랙 밖의 물체다
+        reach = AVOID_RANGE_M if left is None else min(AVOID_RANGE_M, left + 0.1)
         ahead = obstacles.get(self.lane)
-        if ahead is None or ahead > AVOID_RANGE_M:
+        if ahead is None or ahead > reach:
             return False
         other = obstacles.get('left' if self.lane == 'right' else 'right')
+        if other is not None and left is not None and other > left + 0.1:
+            other = None
         if ahead >= AVOID_MIN_M and (other is None or other > ahead + OTHER_CLEAR_M) and self.change_lane(now, pose):
             self.note += ', 물체 %.2f m 앞' % ahead
             return False

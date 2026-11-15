@@ -98,7 +98,7 @@ class Track:
             dx, dy = ox - x0, oy - y0
             bx, by = c * dx + s * dy, -s * dx + c * dy
             near = bx - radius
-            if not 0.35 <= near <= 1.6 or abs(by) > (bx - LENS_X_M) * math.tan(HALF_FOV) + radius:
+            if not 0.65 <= near <= 1.6 or abs(by) > (bx - LENS_X_M) * math.tan(HALF_FOV) + radius:
                 continue
             px, py, heading = min(self.center, key=lambda p: (p[0] - ox) ** 2 + (p[1] - oy) ** 2)
             lateral = -math.sin(heading) * (ox - px) + math.cos(heading) * (oy - py)
@@ -107,17 +107,23 @@ class Track:
                 result[lane] = near
         return result
 
-    def front(self, pose, items):
-        """차가 지나갈 폭 안에서 뒤 차축부터 가장 가까운 물체까지의 거리. 깊이 카메라의 시야 안만 본다."""
+    def front(self, pose, items, steer):
+        """지금 조향각으로 차가 지나갈 폭 안에서 뒤 차축부터 가장 가까운 물체까지의 거리. 깊이 카메라의 시야 안만 본다."""
         x0, y0, yaw = pose
         c, s = math.cos(yaw), math.sin(yaw)
         best = None
         for ox, oy, radius in items:
             dx, dy = ox - x0, oy - y0
             bx, by = c * dx + s * dy, -s * dx + c * dy
-            near = bx - radius
-            if (near >= 0.35 and abs(by) <= HALF_WIDTH_M + 0.03 + radius
-                    and abs(by) <= (bx - LENS_X_M) * math.tan(HALF_FOV) + radius and (best is None or near < best)):
+            if bx - radius < 0.65 or abs(by) > (bx - LENS_X_M) * math.tan(HALF_FOV) + radius:
+                continue
+            if abs(steer) < 0.02:
+                away, near = abs(by), bx - radius
+            else:
+                turn = WHEELBASE_M / math.tan(steer)
+                side = (turn - by) * (1. if turn > 0 else -1.)
+                away, near = abs(math.hypot(bx, side) - abs(turn)), abs(turn) * math.atan2(bx, side) - radius
+            if away <= HALF_WIDTH_M + 0.03 + radius and (best is None or near < best):
                 best = near
         return best
 
@@ -180,7 +186,7 @@ def main():
     while travelled < args.laps * perimeter and now < 400:
         mmps, steer = driver.step(now, track.marks(pose), tuple(odometry),
                                   track.obstacles(pose, items) if items else None,
-                                  track.front(pose, items) if items else None)
+                                  track.front(pose, items, driver.steer) if items else None)
         if driver.note and not args.quiet:
             print('%6.1fs %.2f m  %s' % (now, travelled, driver.note))
         driver.note = None
