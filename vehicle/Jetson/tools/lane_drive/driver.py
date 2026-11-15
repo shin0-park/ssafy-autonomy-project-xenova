@@ -30,14 +30,15 @@ TIGHTEST_M = 0.3        # 차가 돌 수 있는 것보다 한참 작은 반경. 
 AVOID_EXTRA_M = 0.055   # 물체를 피할 때는 옆 차로 가운데보다 이만큼 더 비킨다. 차 옆면이 옆 차로의 바깥 선에 2 cm 까지 간다
 STALL_S = 1.5           # 속도를 보내는데 이 시간 동안 엔코더 자세가 안 움직이면 바퀴가 막힌 것으로 보고 선다
 STALL_M = 0.01
-INNER_RADIUS_M = 0.65  # 안쪽 차로에서 모서리로 들어갈 때의 반경. 크면 가운데 섬의 모서리를 더 밟고, 작으면 조향이 모자란다
+EXIT_RADIUS_M = 0.65    # 안쪽 차로에서 들어가 바깥 차로로 나올 때의 호 반경
 
 
 class Driver:
-    def __init__(self, *, lane='right', mmps=120, corner_mmps=100, lookahead_m=0.6, radius_m=0.7, after_m=0.4,
-                 short_m=None, long_m=None, corners=True, inset_m=0.08, first_left_m=None):
+    def __init__(self, *, lane='right', mmps=120, corner_mmps=100, lookahead_m=0.6, after_m=0.4,
+                 short_m=None, long_m=None, corners=True, inset_m=0.04, first_left_m=None, stay_inner=False):
+        self.stay_inner = stay_inner  # 안쪽 차로에서 모서리를 만나면 안쪽 차로를 그대로 돈다. 아니면 바깥 차로로 나온다
         self.lane, self.mmps, self.corner_mmps = lane, mmps, corner_mmps
-        self.lookahead_m, self.radius_m, self.after_m = lookahead_m, radius_m, after_m
+        self.lookahead_m, self.after_m = lookahead_m, after_m
         self.short_m, self.long_m, self.corners, self.inset_m = short_m, long_m, corners, inset_m
         self.first_left_m = first_left_m  # 출발할 때 뒤 차축에서 직선 끝까지의 거리. 알려 주면 첫 직선의 끝으로 쓴다
         self.recent = deque(maxlen=5)
@@ -106,14 +107,14 @@ class Driver:
         self.recent.clear()
 
     def _plan_corner(self, pose, left, source):
-        radius = self.radius_m if self.lane == 'right' else min(self.radius_m, INNER_RADIUS_M)
         center, direction = self._center(pose, self.lane), self.fix[2]
-        path = corner_path(center, direction, left, self.lane, radius_m=radius,
+        exit_lane = self.lane if self.stay_inner else 'right'
+        path = corner_path(center, direction, left, self.lane, exit_lane=exit_lane, radius_m=EXIT_RADIUS_M,
                            after_m=self.after_m, short_m=self.short_m, inset_m=self.inset_m)
         self._start('corner', path, '모서리 경로(%s, %s 차로에서): 직선 끝까지 %.2f m, 길이 %.2f m' % (
             source, self.lane, left, len(path) * 0.02))
         self.exit_heading = direction + (math.pi / 2 if self.short_m is None else math.pi)
-        self.lane = 'right'
+        self.lane = exit_lane
         self.ends.clear()
         # 적어 둔 차로는 지나온 직선의 것이다. 모서리를 돌고 나면 쓰지 않는다
         self.model_end = self.fix = None
@@ -150,9 +151,9 @@ class Driver:
         if self.state != 'follow' or not self._fixed(pose):
             return False
         left = self.straight_left(pose)
-        # 옮긴 뒤 안쪽 차로에서 시작하는 모서리 호가 직선 끝보다 얼마나 앞에서 시작하는지
-        lead = min(self.radius_m, INNER_RADIUS_M) - (DIVIDER_ARC_M + LANE_M['right'] / 2)
-        if left is not None and left < change_length(extra_m) + CHANGE_AFTER_M + max(0., lead):
+        # 안쪽 차로에서 바깥으로 나오는 모서리 호가 직선 끝보다 얼마나 앞에서 시작하는지
+        lead = 0. if self.stay_inner else max(0., EXIT_RADIUS_M - (DIVIDER_ARC_M + LANE_M['right'] / 2))
+        if left is not None and left < change_length(extra_m) + CHANGE_AFTER_M + lead:
             return False
         target = 'left' if self.lane == 'right' else 'right'
         self._start('change', change_path(self._center(pose, self.lane), self.fix[2], self.lane, target, extra_m),

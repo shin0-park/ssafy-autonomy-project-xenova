@@ -86,20 +86,26 @@ def _left_arc(points, start, heading, radius):
     return points[-1]
 
 
-def corner_path(origin, direction, end_m, lane, *, radius_m=0.7, after_m=0.4, short_m=None, inset_m=0.08):
+def corner_path(origin, direction, end_m, lane, *, exit_lane=None, radius_m=None, after_m=0.4, short_m=None,
+                inset_m=0.04):
     """엔코더 좌표의 점 목록: 직선 → 왼쪽 90도 호 → (짧은 직선 → 호) → 다음 직선 after_m.
 
     origin 은 차 옆의 lane 차로 가운데 점, direction 은 차로 방향, end_m 은 거기서 직선 끝까지의 거리다.
-    호는 다음 직선의 바깥 차로 가운데 선에 닿게 놓으므로,
-    안쪽 차로에서 들어가도 바깥 차로로 나온다. short_m 을 주면 짧은 변의 모서리까지 이어서 돈다.
-    바깥 차로에서는 모서리 구간을 inset_m 만큼 안쪽으로 당겨 앞 범퍼 모서리가 바깥 실선을 넘는 양을 줄인다.
+    exit_lane 을 안 주면 들어간 차로를 그대로 따라 돈다(호의 중심이 트랙 모서리의 중심이다).
+    다른 차로로 나오게 하면 반경 radius_m 의 호를 나오는 차로에 닿게 놓는다.
+    바깥 차로에서는 차로 가운데보다 inset_m 만큼 안쪽을 돈다. 앞 범퍼의 바깥 모서리가 바깥 실선 쪽으로 밀려나는 만큼을 안쪽과 나눈다.
+    short_m 을 주면 짧은 변의 모서리까지 이어서 돈다.
     """
-    outer = DIVIDER_ARC_M + LANE_M['right'] / 2
-    entry = outer if lane == 'right' else DIVIDER_ARC_M - LANE_M['left'] / 2
-    # 안쪽 차로에서 들어갈 때는 들어가는 쪽을 당기지 않는다. 가운데 섬이 바로 옆이다
+    exit_lane = exit_lane or lane
+    center = {'right': DIVIDER_ARC_M + LANE_M['right'] / 2, 'left': DIVIDER_ARC_M - LANE_M['left'] / 2}
     lead = inset_m if lane == 'right' else 0.
-    radius = radius_m if short_m is None else min(radius_m, (entry + outer + max(0., short_m) - lead - inset_m) / 2)
-    arc_start = max(0., end_m + outer - inset_m - radius)
+    tail = inset_m if exit_lane == 'right' else 0.
+    if exit_lane == lane or radius_m is None:
+        radius = center[lane] - lead
+    else:
+        radius = radius_m if short_m is None else min(
+            radius_m, (center[lane] + center[exit_lane] + max(0., short_m) - lead - tail) / 2)
+    arc_start = max(0., end_m + center[exit_lane] - tail - radius)
     ramp = min(RAMP_M, arc_start)
     points = [(0., 0.)]
     at = _line(points, (0., 0.), 0., arc_start - ramp)
@@ -107,11 +113,11 @@ def corner_path(origin, direction, end_m, lane, *, radius_m=0.7, after_m=0.4, sh
     at = _left_arc(points, at, 0., radius)
     heading = math.pi / 2
     if short_m is not None:
-        at = _line(points, at, heading, max(0., short_m + outer + entry - lead - inset_m - 2 * radius))
+        at = _line(points, at, heading, max(0., short_m + center[lane] + center[exit_lane] - lead - tail - 2 * radius))
         at = _left_arc(points, at, heading, radius)
         heading = math.pi
     back = min(RAMP_M, after_m)
-    at = _slant(points, at, heading, back, -inset_m)
+    at = _slant(points, at, heading, back, -tail)
     _line(points, at, heading, after_m - back)
     return _to_odometry(origin, direction, points)
 

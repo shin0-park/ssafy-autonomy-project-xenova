@@ -42,10 +42,10 @@ def main():
     parser.add_argument('--value-min', type=int, help='흰색으로 볼 밝기 하한. 안 주면 mapper profile 의 값')
     parser.add_argument('--corners', action='store_true', help='직선 끝이 가까워지면 왼쪽 모서리를 엔코더로 돈다')
     parser.add_argument('--corner-mmps', type=int, default=100)
-    parser.add_argument('--radius', type=float, default=0.7)
     parser.add_argument('--after', type=float, default=0.4, help='모서리를 돈 뒤 경로로 더 가는 거리')
     parser.add_argument('--long', type=float, help='긴 변의 직선 길이. 주면 영상으로 직선 끝을 못 잡아도 모서리를 돈다')
     parser.add_argument('--short', type=float, help='짧은 변의 직선 길이. 주면 짧은 변의 모서리까지 이어서 돈다')
+    parser.add_argument('--stay-inner', action='store_true', help='안쪽 차로에서 모서리를 만나면 바깥으로 나오지 않고 안쪽 차로를 그대로 돈다')
     parser.add_argument('--first-left', type=float, help='출발할 때 뒤 차축에서 직선 끝까지의 거리')
     parser.add_argument('--change-after', type=float, help='모서리를 처음 돌고 나온 뒤 이만큼 달렸을 때 옆 차로로 옮겨 본다')
     parser.add_argument('--obstacles', action='store_true', help='깊이 영상으로 물체를 보고 차로를 옮기거나 선다')
@@ -58,8 +58,8 @@ def main():
     view = GroundView(calibration, MapperProfile.from_bytes(args.mapper.read_bytes()).pipeline.tape,
                       value_min=args.value_min)
     driver = Driver(lane=args.lane, mmps=args.mmps, corner_mmps=args.corner_mmps, lookahead_m=args.lookahead,
-                    radius_m=args.radius, after_m=args.after, short_m=args.short, long_m=args.long,
-                    corners=args.corners, first_left_m=args.first_left)
+                    after_m=args.after, short_m=args.short, long_m=args.long,
+                    corners=args.corners, first_left_m=args.first_left, stay_inner=args.stay_inner)
     depth_view = DepthView(calibration.right) if args.obstacles else None
     raised = raised_at = None
     held = {'right': Steady(), 'left': Steady(), 'front': Steady()}

@@ -8,7 +8,7 @@ from .ground import fit_line
 LANE_M = {'right': 0.285, 'left': 0.285}  # 바깥 실선이 안 보일 때 쓰는 차로 폭
 LANE_RANGE_M = (0.24, 0.38)
 WHEELBASE_M = 0.167
-MAX_STEER_RAD = 0.35
+MAX_STEER_RAD = 0.49  # 2026-11-15 에 바닥에서 왼쪽 0.49 rad 로 반경 0.30 m 를 돌았다
 PARALLEL_RAD = 0.12  # 점선과 실선의 방향이 이보다 다르면 같은 차로의 두 선으로 보지 않는다
 MAX_HEADING_RAD = 0.35  # 차로 방향이 차와 이보다 다르면 직선 추종에 쓰지 않는다
 NEAR_X_M = (0.6, 1.45)  # 이보다 먼 표시는 위치가 부정확하고 트랙 밖 물체가 섞인다

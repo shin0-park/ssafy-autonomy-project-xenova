@@ -89,6 +89,18 @@ class Track:
             inside = min(inside, LANE_M['left'] - lateral)
         return outside, inside
 
+    def over_divider(self, pose):
+        """차체가 뒤 차축이 있는 차로에서 가운데 점선을 얼마나 넘었는지. 음수면 안 넘은 것이다."""
+        x0, y0, yaw = pose
+        c, s = math.cos(yaw), math.sin(yaw)
+        sides = []
+        for dx in (FRONT_M, -REAR_M):
+            for dy in (HALF_WIDTH_M, -HALF_WIDTH_M):
+                corner = (x0 + c * dx - s * dy, y0 + s * dx + c * dy)
+                px, py, heading = min(self.center, key=lambda p: (p[0] - corner[0]) ** 2 + (p[1] - corner[1]) ** 2)
+                sides.append(-math.sin(heading) * (corner[0] - px) + math.cos(heading) * (corner[1] - py))
+        return max(sides) if self.lane_offset(pose) < 0 else -min(sides)
+
     def obstacles(self, pose, items):
         """차의 실제 자세에서 깊이 카메라가 본 것으로 친 차로별 가장 가까운 물체 거리. items 는 (x, y, 반경)."""
         x0, y0, yaw = pose
@@ -165,17 +177,18 @@ def main():
     parser.add_argument('--gain', type=float, default=1.0, help='실제 조향 / 명령 조향')
     parser.add_argument('--bias-deg', type=float, default=0.0, help='조향 가운데의 치우침')
     parser.add_argument('--yaw-scale', type=float, default=1.0, help='엔코더가 보는 회전 / 실제 회전')
-    parser.add_argument('--radius', type=float, default=0.7)
-    parser.add_argument('--inset', type=float, default=0.08)
+    parser.add_argument('--inset', type=float, default=0.04)
     parser.add_argument('--change', type=float, help='긴 직선에서 이만큼 달린 뒤 옆 차로로 옮긴다')
     parser.add_argument('--obstacle', action='append', default=[], metavar='거리:차로',
                         help='가운데 점선을 따라 잰 거리와 차로(right/left)에 반경 5 cm 물체를 둔다. 여러 번 줄 수 있다')
+    parser.add_argument('--stay-inner', action='store_true', help='안쪽 차로에서 모서리를 만나면 안쪽 차로를 그대로 돈다')
     parser.add_argument('--quiet', action='store_true')
+    parser.add_argument('--trace', type=float, help='이 거리마다 차로 가운데에서 벗어난 양과 조향을 적는다')
     args = parser.parse_args()
     track = Track(args.short)
-    driver = Driver(radius_m=args.radius, short_m=args.short if args.know_short else None, inset_m=args.inset,
+    driver = Driver(short_m=args.short if args.know_short else None, inset_m=args.inset,
                     long_m=LONG_M if args.know_short else None,
-                    first_left_m=LONG_M - 0.05 if args.know_short else None)
+                    first_left_m=LONG_M - 0.05 if args.know_short else None, stay_inner=args.stay_inner)
     items = [track.place(float(text.split(':')[0]), text.split(':')[1], 0.05) for text in args.obstacle]
     closest = math.inf
     pose = [0.05, -LANE_M['right'] / 2, 0.]
@@ -184,6 +197,8 @@ def main():
     travelled = now = 0.
     actual = 0.
     worst = [math.inf, math.inf]
+    over = -math.inf
+    where = {}
     changed = False
     stopped_at = None
     period, tick = 0.09, 0.01
@@ -204,7 +219,7 @@ def main():
         else:
             stopped_at = None
         for _ in range(int(period / tick)):
-            target = max(-0.35, min(0.35, steer * args.gain + math.radians(args.bias_deg)))
+            target = max(-0.49, min(0.49, steer * args.gain + math.radians(args.bias_deg)))
             actual += max(-0.03, min(0.03, target - actual))  # 조향이 따라오는 속도 3 rad/s
             distance = mmps / 1000 * tick
             turn = distance * math.tan(actual) / WHEELBASE_M
@@ -217,12 +232,23 @@ def main():
             travelled += distance
         now += period
         outside, inside = track.clearance(pose)
+        if args.trace and int(travelled / args.trace) != int((travelled - mmps / 1000 * period) / args.trace):
+            print('  %5.2f m %-6s 뒤 차축이 바깥 차로 가운데에서 안쪽으로 %+.3f m, 조향 %+5.1f도, 바깥 여유 %+.3f, 점선 넘음 %+.3f' % (
+                travelled, driver.state if driver.state == 'follow' else driver.path_kind,
+                track.lane_offset(pose) + LANE_M['right'] / 2, math.degrees(actual), outside, track.over_divider(pose)))
+        if outside < worst[0]:
+            where['바깥 실선'] = '%.2f m %s' % (travelled, driver.state if driver.state == 'follow' else driver.path_kind)
         worst = [min(worst[0], outside), min(worst[1], inside)]
+        if not (driver.state == 'path' and driver.path_kind == 'change') and track.over_divider(pose) > over:
+            over = track.over_divider(pose)
+            where['점선'] = '%.2f m %s' % (travelled, driver.state if driver.state == 'follow' else driver.path_kind)
         if items:
             closest = min(closest, track.gap(pose, items))
-    print('끝: %.1f초, %.2f m (한 바퀴 %.2f m), 바깥 실선 여유 최소 %+.3f m, 섬 여유 최소 %+.3f m, 마지막 점선에서 %+.3f m%s' % (
-        now, travelled, perimeter, worst[0], worst[1], track.lane_offset(pose),
+    print('끝: %.1f초, %.2f m (한 바퀴 %.2f m), 바깥 실선 여유 최소 %+.3f m, 섬 여유 최소 %+.3f m, 점선 넘은 양 최대 %+.3f m, '
+          '마지막 점선에서 %+.3f m%s' % (
+        now, travelled, perimeter, worst[0], worst[1], over, track.lane_offset(pose),
         ', 물체와의 틈 최소 %+.3f m' % closest if items else ''))
+    print('가장 나빴던 곳: ' + ', '.join('%s %s' % item for item in where.items()))
 
 
 if __name__ == '__main__':
