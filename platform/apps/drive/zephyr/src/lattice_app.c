@@ -197,7 +197,7 @@ static void input_preflight(const struct dl_clock *mapping,uint64_t now,uint64_t
  uint32_t generation=0;
  planner_operation_available=!dl_operation_status(&planner_operation,now);
  if(!mapping->acknowledged||!mapping->probe_sequence||!mapping->confirmed_guest_us||
-    now>=mapping->expires_pi||guest<mapping->confirmed_guest_us||guest>INT64_MAX-100000){preflight_revoke();return;}
+    now>=mapping->expires_pi||guest<mapping->confirmed_guest_us||guest>INT64_MAX-100000)return;
  /* A skipped turn cannot renew the published report. The link owner still
   * applies its original expiry and context fences. */
  if(k_mutex_lock(&app_metadata,K_NO_WAIT)){preflight_last_result=-EBUSY;return;}
@@ -205,7 +205,7 @@ static void input_preflight(const struct dl_clock *mapping,uint64_t now,uint64_t
  generation=current_generation;k_mutex_unlock(&app_metadata);
  if(!identity){preflight_revoke();return;}
  preflight_last_result=de_input_current(&engine,now,&preflight_current);
- if(preflight_last_result==DE_BUSY)return;
+ if(preflight_last_result==DE_BUSY||preflight_last_result==DE_EXPIRED||preflight_last_result==DE_CLOCK)return;
  if(preflight_last_result!=DE_OK){preflight_revoke();return;}
  bool cached=atomic_load(&preflight_geometry_valid)&&preflight_current.map_generation==preflight_inputs.map_generation&&
   preflight_current.scene_generation==preflight_inputs.scene_generation&&preflight_current.vehicle.sequence==preflight_inputs.vehicle.sequence&&
@@ -214,13 +214,14 @@ static void input_preflight(const struct dl_clock *mapping,uint64_t now,uint64_t
   preflight_current.vehicle.position_error_m<=preflight_inputs.geometry_position_bound_m&&
   preflight_current.vehicle.heading_error_rad<=preflight_inputs.geometry_heading_bound_rad;
  if(!cached){
-  /* Replace a report in the same turn when the new body check succeeds.
-   * If the inputs changed and we cannot verify them now, withdraw it. */
-  if(engine.planning||engine.apply_pending){preflight_last_result=-EBUSY;preflight_revoke();return;}
-  /* One idle body check is capped at 1ms. */
-  struct lp_budget budget={guest+1000,clock_us,cancelled,NULL,NULL};
+  /* A skipped check keeps the previous report at its original expiry. */
+  if(engine.planning||engine.apply_pending){preflight_last_result=-EBUSY;return;}
+  /* Footprint work is bounded by map size and the collision limit. */
+  struct lp_budget budget={.deadline_us=UINT64_MAX,.cancelled=cancelled};
   preflight_geometry_checks++;
+  atomic_store(&preflight_geometry_valid,false);
   preflight_last_result=de_input_preflight(&engine,now,budget,&preflight_inputs);
+  if(preflight_last_result==DE_BUSY||preflight_last_result==DE_EXPIRED||preflight_last_result==DE_CLOCK)return;
   if(preflight_last_result!=DE_OK){preflight_revoke();return;}
   atomic_store(&preflight_geometry_valid,true);
  }
@@ -235,11 +236,11 @@ static void input_preflight(const struct dl_clock *mapping,uint64_t now,uint64_t
  preflight_last_result=-ESTALE;
  uint64_t checked,lower,upper;
  if(clock_us(NULL,&checked)||checked<guest||!preflight_pi_time(checked,mapping->lower,&lower)||
-    !preflight_pi_time(checked,mapping->upper,&upper)||lower>INT64_MAX-100000){preflight_revoke();return;}
+    !preflight_pi_time(checked,mapping->upper,&upper)||lower>INT64_MAX-100000)return;
  uint64_t end=preflight_inputs.valid_until_pi_us;
  if(end>mapping->expires_pi)end=mapping->expires_pi;
  if(end>lower+100000)end=lower+100000;
- if(end<=upper){preflight_revoke();return;}
+ if(end<=upper)return;
  /* An unchanged original input E cannot be renewed by another clock read.
   * Keep that exact report until new input exists or its own expiry withdraws. */
  if(same_report&&now<preflight_report.valid_until_pi_us&&end<=preflight_report.valid_until_pi_us){preflight_last_result=0;return;}
@@ -250,7 +251,7 @@ static void input_preflight(const struct dl_clock *mapping,uint64_t now,uint64_t
  candidate.clock_probe_sequence=mapping->probe_sequence;candidate.clock_reply_sha256.size=32;
  memcpy(candidate.clock_reply_sha256.bytes,mapping->reply_sha256,32);
  preflight_last_result=dl_auto_preflight_set(&candidate);
- if(preflight_last_result==-EBUSY&&cached)return;
+ if(preflight_last_result==-EBUSY||preflight_last_result==-EAGAIN||preflight_last_result==-ESTALE)return;
  if(preflight_last_result)preflight_report_revoke();
  else{
   preflight_report=candidate;preflight_report_map_generation=preflight_inputs.map_generation;
@@ -754,7 +755,7 @@ static int planner_step(void){
   int mapping_rc=dl_clock_get(&mapping,&now),guest_rc=0;
   if(!mapping_rc){PREP_VALUE(1,pi,now);guest_rc=clock_us(NULL,&guest);}
   if(mapping_rc||guest_rc){
-   if(mapping_rc!=-EBUSY){preflight_revoke();planner_operation_available=false;}
+   planner_operation_available=false;
    PREP_DIAG(1,mapping_rc?mapping_rc:guest_rc,0,0);return 2;
   }
   PREP_VALUE(2,guest,guest);PREP_DIAG(16,0,0,0);
@@ -764,7 +765,6 @@ static int planner_step(void){
   if(!engine.planning&&!engine.apply_pending){
    mapping_rc=dl_clock_get(&mapping,&now);
    if(mapping_rc||clock_us(NULL,&guest)){
-    if(mapping_rc!=-EBUSY)preflight_revoke();
     return 2;
    }
   }

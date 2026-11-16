@@ -1219,7 +1219,6 @@ static void state_step(void){
         if(live&&sent_at>=auto_preflight.checked_guest_us){p->has_auto_input_preflight=true;p->auto_input_preflight=auto_preflight;}
         else if(live)defer_report=true; /* A producer raced the pre-lock send timestamp. */
         else if(sent_at>=preflight_expires_guest)(void)atomic_cas(&preflight_state,PREFLIGHT_ACTIVE,PREFLIGHT_EMPTY);
-        else preflight_withdraw();
        }
        if(atomic_get(&preflight_state)==PREFLIGHT_WITHDRAWN){
         p->has_auto_input_preflight=false;p->auto_input_preflight_withdrawn=true;

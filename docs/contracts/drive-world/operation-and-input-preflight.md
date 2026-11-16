@@ -29,6 +29,8 @@ auto_ready는 Enter 전 현재 입력/geometry 준비다. 정상 MANUAL all-up/n
 
 Gateway는 신규 Zephyr의 시계 Probe에 보고가 없어도 마지막으로 수락한 보고를 원래 만료 시각까지 유지한다. 명시적 철회, 실행·앱·차량 세션 변경 시 해당 보고를 지운다. 필드 10을 보내지 않는 기존 Zephyr에는 보고 생략을 철회로 처리하는 기존 규칙을 적용한다. `true`와 새 보고를 함께 보내면 형식 오류다. 보고와 철회는 AUTO 앱의 현재 실행에서만 받는다.
 
+Zephyr의 차체 사전 검사 작업량은 지도 크기와 충돌 검사 상한으로 제한한다. 시계가 갱신되는 중이거나 새 보고가 발행 기한을 넘겼으면 다음 회차에서 다시 검사한다. 기존 보고의 만료 시각은 갱신하지 않는다. 검사에서 차량 입력 오류, 충돌 또는 실행 문맥 변경이 확인되면 철회한다.
+
 ClockReply의 READY status는 같은 원 Probe에 preflight가 있고 그 원 E가 Pi send 뒤일 때만 가능하다. status E도 그 report E를 넘지 않는다. 시계 Probe 교환은 보고가 없어도 계속한다.
 
 status는 원 numeric clock E 안이며 parent Gateway와 service epoch가 일치한다. 입력 owner는 Probe를 실제 보낸 generation을 따로 기억해 제어 전환 전 Probe의 늦은 운영 status를 현재 것으로 채택하지 않는다. 숫자 clock 자체는 기존 source 수명을 유지한다. admitted current grant의 binding은 exact 일치해야 한다. fenced/terminal grant는 원 provenance을 보존하므로 현재 WAIT/설정에 맞춰 다시 쓰지 않는다. 새 status가 옛 출력 허가를 부활시키지 않는다. Pi gate의 부재/expired/허용 facts 없음은 STANDBY 허용이 아니다. 실제 matched STOP·stationary/적법한 MANUAL·현재 source/clock 검사는 owner 책임이며 gate가 운동 허가가 되지 않는다.
