@@ -440,10 +440,13 @@ static int automatic(void *unused,struct xm_span control,struct xm_span input,in
   body->world_sequence=out->observation_sequence;body->phase_revision=0;body->segment_index=command.segment_index;body->cusp_index=command.cusp_index;
   struct de_reference h;const struct lp_path *path;if(de_path_acquire(&engine,&h,&path)){out->reason="PATH_CHANGED";out->v_mps=out->steer_rad=0;return 0;}
   bool same_path=h.generation==out->path_generation;
+  bool local_follow=de_local_follow(&engine,path,&mission);
   body->plan_revision=path->revision;body->phase_revision=path->maneuver_revision;
   (void)de_path_release(&engine,h);
   if(!same_path){out->reason="PATH_CHANGED";out->v_mps=out->steer_rad=0;return 0;}
   if(!command_lease(out,&clock,&vehicle,now,command.valid_until_pi_us)){out->reason="CLOCK_ERROR";out->v_mps=out->steer_rad=0;return 0;}
+  out->checked_local_follow=local_follow&&body->generation==mission.control_generation&&
+    command.velocity>0&&!command.emergency&&!command.gate_required;
   if(command.gate_required){
    if(k_mutex_lock(&app_metadata,K_NO_WAIT)){out->reason="DIRECTION_BUSY";return 0;}
    if(!direction_phase.active){
