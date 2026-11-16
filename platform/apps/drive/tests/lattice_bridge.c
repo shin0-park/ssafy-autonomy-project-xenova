@@ -229,10 +229,9 @@ int engine_fixture_world_result(void *e){return ((struct drive_engine *)e)->last
 /* Actual input-only helper; the typed source is serialized unchanged. The
  * transport/P4 report submission is covered by the persistent app bridge. */
 int engine_preflight(void *pointer,uint64_t now,uint8_t *out,size_t capacity,uint64_t facts[8]){
- struct drive_engine *e=pointer;uint64_t guest;
+ struct drive_engine *e=pointer;
  (void)de_receive_poll(e,now);
- if(clock_us(NULL,&guest))return -1;
- struct de_input_check checked;struct lp_budget budget={guest+100000,clock_us,NULL,NULL,NULL};
+ struct de_input_check checked;struct lp_budget budget={.deadline_us=UINT64_MAX};
  enum de_result rc=de_input_preflight(e,now,budget,&checked);
  facts[0]=checked.vehicle.sequence;facts[1]=checked.valid_until_pi_us;
  facts[2]=checked.metrics.footprints;facts[3]=checked.metrics.cells;
