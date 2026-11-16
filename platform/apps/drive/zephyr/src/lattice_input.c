@@ -292,7 +292,8 @@ static xenova_drive_AutoInputPreflight auto_preflight;
 static uint8_t preflight_wire[768],preflight_candidate[768];
 static size_t preflight_wire_size;
 static uint64_t preflight_expires_guest,preflight_floor_guest;
-static atomic_t preflight_active;
+enum preflight_state {PREFLIGHT_EMPTY,PREFLIGHT_ACTIVE,PREFLIGHT_WITHDRAWN};
+static atomic_t preflight_state;
 static atomic_t preflight_probe_requested;
 static uint64_t preflight_last_probe;
 /* Legacy Episode urgency is independent of an A1 report notification. */
@@ -304,7 +305,7 @@ static bool probe_send_due(bool scheduled,bool urgent,bool report,bool manual,bo
  return manual||!report_profile||xpf_elapsed(now,previous);
 }
 static void preflight_withdraw(void){
- if(atomic_cas(&preflight_active,1,0))atomic_set(&preflight_probe_requested,1);
+ if(atomic_cas(&preflight_state,PREFLIGHT_ACTIVE,PREFLIGHT_WITHDRAWN))atomic_set(&preflight_probe_requested,1);
 }
 static xenova_drive_OperationStatus current_operation;
 static bool operation_available;
@@ -682,7 +683,7 @@ int dl_auto_preflight_set(const xenova_drive_AutoInputPreflight *p){
  pb_ostream_t stream=pb_ostream_from_buffer(preflight_candidate,sizeof(preflight_candidate));
  if(!rc&&!pb_encode(&stream,xenova_drive_AutoInputPreflight_fields,p)){rc=-EMSGSIZE;stage=12;}
  if(!rc&&p->checked_guest_us<=preflight_floor_guest){
-  stage=13;rc=atomic_get(&preflight_active)&&p->checked_guest_us==preflight_floor_guest&&stream.bytes_written==preflight_wire_size&&
+  stage=13;rc=atomic_get(&preflight_state)==PREFLIGHT_ACTIVE&&p->checked_guest_us==preflight_floor_guest&&stream.bytes_written==preflight_wire_size&&
      !memcmp(preflight_candidate,preflight_wire,preflight_wire_size)?0:-ESTALE;
  }else if(!rc){
   /* Original Pi end converted using that exact confirmed clock; probes never refresh it. */
@@ -690,7 +691,7 @@ int dl_auto_preflight_set(const xenova_drive_AutoInputPreflight *p){
      (mapping.upper<0&&(uint64_t)(-(mapping.upper+1))+1>INT64_MAX-p->valid_until_pi_us)){rc=-ERANGE;stage=14;}
   else{preflight_expires_guest=(uint64_t)((int64_t)p->valid_until_pi_us-mapping.upper);
    auto_preflight=*p;preflight_floor_guest=p->checked_guest_us;preflight_wire_size=stream.bytes_written;
-   memcpy(preflight_wire,preflight_candidate,preflight_wire_size);atomic_set(&preflight_active,1);
+   memcpy(preflight_wire,preflight_candidate,preflight_wire_size);atomic_set(&preflight_state,PREFLIGHT_ACTIVE);
    atomic_set(&preflight_probe_requested,1);}
  }
  k_mutex_unlock(&input_context_lock);return preflight_report_rejected(stage,rc,p,0);
@@ -1189,7 +1190,7 @@ static void state_step(void){
      if(pending){uint64_t bounded=MIN(retry,lp_selected_config.pose_age_us/4);retry=bounded>2000?bounded:2000;}
      /* A new report never replaces an unanswered original probe/P4 receipt.
       * Keep legacy phase urgency; the new report trigger cannot borrow it. */
-     bool report_profile=operation_available||atomic_get(&preflight_active)||report_urgent;
+     bool report_profile=operation_available||atomic_get(&preflight_state)!=PREFLIGHT_EMPTY||report_urgent;
      bool send=probe_send_due(scheduled,urgent,report_urgent,role,report_profile,
       sent_at,slot->sent,retry,preflight_last_probe)&&slot->sequence<INT64_MAX;
      bool defer_report=false;
@@ -1205,17 +1206,24 @@ static void state_step(void){
       if(!role){p->has_supported_state_features=true;
        p->supported_state_features=DW_STATE_FEATURES|DW_TASK_REFERENCE|DW_EPISODE|DW_OPERATION;
        p->has_supports_proximity_facts=true;p->supports_proximity_facts=true;
+       p->has_auto_input_preflight_withdrawn=true;
        #if defined(CONFIG_XENOVA_DRIVE_ROUTE)
        if(dl_route_installed())p->supported_state_features|=DW_ROUTE_STATE;
        #endif
       }
-      if(!role&&atomic_get(&preflight_active)){
-       bool live=context_available&&clock_available&&current_clock.acknowledged&&
-        sent_at<preflight_expires_guest&&
-        auto_preflight.control_generation==control_generation&&auto_preflight.clock_probe_sequence<p->sequence;
-       if(live&&sent_at>=auto_preflight.checked_guest_us){p->has_auto_input_preflight=true;p->auto_input_preflight=auto_preflight;}
-       else if(live)defer_report=true; /* A producer raced the pre-lock send timestamp. */
-       else atomic_set(&preflight_active,0);
+      if(!role){
+       if(atomic_get(&preflight_state)==PREFLIGHT_ACTIVE){
+        bool live=context_available&&clock_available&&current_clock.acknowledged&&
+         sent_at<preflight_expires_guest&&auto_preflight.control_generation==control_generation&&
+         auto_preflight.clock_probe_sequence<p->sequence;
+        if(live&&sent_at>=auto_preflight.checked_guest_us){p->has_auto_input_preflight=true;p->auto_input_preflight=auto_preflight;}
+        else if(live)defer_report=true; /* A producer raced the pre-lock send timestamp. */
+        else if(sent_at>=preflight_expires_guest)(void)atomic_cas(&preflight_state,PREFLIGHT_ACTIVE,PREFLIGHT_EMPTY);
+        else preflight_withdraw();
+       }
+       if(atomic_get(&preflight_state)==PREFLIGHT_WITHDRAWN){
+        p->has_auto_input_preflight=false;p->auto_input_preflight_withdrawn=true;
+       }
       }
       p->has_receipt=slot->pending_valid&&sent_at<slot->pending.expires_guest;
       if(p->has_receipt)p->receipt=slot->receipt;

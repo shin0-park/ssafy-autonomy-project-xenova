@@ -216,6 +216,31 @@ def capability(w,features):
     assert w.r.drive_link.receive(A,schema.DriveLink(major=2,probe=body),w.w.t)
 
 
+def test_preflight_survives_clock_only_probe_and_withdraws_without_a_clock_receipt(operating):
+    w=operating
+    report,_=preflight(w)
+    owner=w.o.operations
+    assert owner.reports[w.peer]['raw']==encode(report)
+
+    def send(sequence,withdrawn,receipt=None):
+        probe=schema.ClockProbe(vm=w.peer[0],execution=w.peer[1],app_instance=w.peer[2],
+            sequence=sequence,guest_send_us=guest_now(w),supported_state_features=63,
+            auto_input_preflight_withdrawn=withdrawn)
+        if receipt is not None:probe.receipt.CopyFrom(receipt)
+        return w.r.drive_link.receive(A,schema.DriveLink(major=2,probe=probe),w.w.t)
+
+    sequence=w.clock_sequence
+    assert send(sequence+1,False)
+    assert owner.reports[w.peer]['raw']==encode(report)
+    assert owner.reports[w.peer]['body'].valid_until_pi_us==report.valid_until_pi_us
+    assert not send(sequence,True)
+    assert w.peer in owner.reports
+
+    missing=schema.GuestClockReceipt(probe_sequence=1,reply_sha256=b'z'*32,guest_receive_us=1)
+    assert not send(sequence+2,True,missing)
+    assert w.peer not in owner.reports
+
+
 def settle(w,call):
     reply=w.send(call);w.pump(lambda:w.o._known(call['request_id'])['terminal'])
     return reply,w.o._known(call['request_id'])

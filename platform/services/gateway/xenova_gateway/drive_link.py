@@ -321,10 +321,16 @@ class DriveLinkProvider:
                         peers.extend((registered_vm,current_row['execution_id'],app_instance(current_row,a)) for a in ('autonomous','manual')
                             if app_instance(current_row,a) is not None)
                 modern.clocks.register_peers(peers)
+                modern.operations.retain_peers(peers)
                 modern.episodes.declare(peer,body.supported_state_features if body.HasField('supported_state_features') else 0)
                 try:receipt,replay=modern.clocks.accept_probe(body,peer,m.generation,int(now*1e6))
-                except ValueError:return self.reject('LINK_CLOCK_RECEIPT')
-                if role=='autonomous':modern.operations.observe_probe(peer,body)
+                except ValueError:
+                    # A current authenticated withdrawal does not need a new clock lease.
+                    if (role=='autonomous' and body.auto_input_preflight_withdrawn
+                            and modern.clocks.probes.get(peer)==(body.sequence,body.SerializeToString(deterministic=True))):
+                        modern.operations.withdraw_report(peer)
+                    return self.reject('LINK_CLOCK_RECEIPT')
+                if role=='autonomous' and replay is None:modern.operations.observe_probe(peer,body)
                 if receipt is not None:reply.clock.accepted_receipt.CopyFrom(receipt)
                 if modern.clocks.policy is not None:
                     reply.clock.guest_clock_valid_until_pi_us=int(received*1e6)+modern.clocks.policy.lease_us

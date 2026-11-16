@@ -18,6 +18,7 @@ from .verified import JETSON_KEYBOARD_LOST
 
 
 NIL=bytes(16);U63=2**63-1
+VEHICLE_SESSION=('host_boot','gateway_instance','pi_session','device_session','odom_epoch','calibration')
 PHASES={'STOPPING':1,'WAIT':2,'COUNTDOWN':3,'APPLYING':4,'ACTIVE':5}
 REASONS={None:0,'UNSUPPORTED_PROFILE':1,'STARTUP':2,'STOP_REQUIRED':3,'INPUT_NOT_NEUTRAL':4,
     'SOURCE_UNAVAILABLE':5,'PREFLIGHT_UNAVAILABLE':6,'PREFLIGHT_EXPIRED':7,'SCENE_UNAVAILABLE':8,
@@ -180,10 +181,23 @@ class OperationOwner:
         features=self.o.episodes.peers.get(peer,0)
         return bool(self.enabled and self.o.episodes.supported(peer) and features&32 and not features&~STATE_KNOWN_FEATURES)
 
+    def retain_peers(self,peers):
+        for peer in tuple(self.report_hwm):
+            if peer not in peers:
+                self.report_hwm.pop(peer)
+                self.reports.pop(peer,None)
+
+    def withdraw_report(self,peer):
+        self.reports.pop(peer,None)
+
     def observe_probe(self,peer,probe):
-        """인증된 원 Probe/P4 뒤 호출한다. 누락/실패는 report를 철회하고 clock은 계속한다."""
-        old=self.reports.get(peer);self.reports.pop(peer,None)
+        """Keep an accepted report through clock-only probes on upgraded peers."""
+        old=self.reports.get(peer)
+        explicit=probe.HasField('auto_input_preflight_withdrawn')
+        if not explicit or probe.auto_input_preflight_withdrawn:
+            self.withdraw_report(peer)
         if not self.supported(peer):
+            self.withdraw_report(peer)
             if self.selected and peer==self.active_peer():
                 self.last_state=self.fresh_command=None;self.search_birth=None
                 value=self.current()
@@ -211,8 +225,7 @@ class OperationOwner:
         if (body.control_generation!=m.generation or lease.digest!=body.clock_reply_sha256
                 or body.checked_guest_us<lease.p4 or body.valid_until_pi_us>end
                 or not now<body.valid_until_pi_us or current is None or vehicle.quality!=3
-                or any(getattr(vehicle,k)!=current.get(k) for k in
-                    ('host_boot','pi_session','device_session','odom_epoch','calibration'))
+                or any(getattr(vehicle,k)!=current.get(k) for k in VEHICLE_SESSION if k!='gateway_instance')
                 or vehicle.host_boot!=self.r.authority.host or vehicle.gateway_instance!=self.o.instance
                 or source.odom_epoch!=vehicle.odom_epoch or not source.world_sequence or not source.observation_sequence
                 or any(getattr(source,k)!=getattr(trust,k) for k in
@@ -226,7 +239,8 @@ class OperationOwner:
                 and (raw!=prior[1] or old is None)):return False
         if peer not in self.reports and len(self.reports)>=4:self.reports.pop(next(iter(self.reports)))
         copied=schema.AutoInputPreflight();copied.CopyFrom(body)
-        self.reports[peer]=dict(body=copied,raw=raw,generation=m.generation)
+        self.reports[peer]=dict(body=copied,raw=raw,generation=m.generation,
+            vehicle_session=tuple(getattr(vehicle,key) for key in VEHICLE_SESSION))
         if peer not in self.report_hwm and len(self.report_hwm)>=4:self.report_hwm.pop(next(iter(self.report_hwm)))
         self.report_hwm[peer]=(body.checked_guest_us,raw)
         return True
@@ -256,8 +270,12 @@ class OperationOwner:
         report=self.reports.get(peer)
         if not self.supported(peer) or report is None:return False,'PREFLIGHT_UNAVAILABLE',now,None
         body=report['body']
-        if report['generation']!=m.generation or now>=body.valid_until_pi_us:return False,'PREFLIGHT_EXPIRED',now,peer
         trust=self.r.drive_link.trust;current=self.r.vehicle_sample()
+        if (report['generation']!=m.generation or now>=body.valid_until_pi_us
+                or current is not None and report['vehicle_session']!=tuple(
+                    self.o.instance if key=='gateway_instance' else current.get(key) for key in VEHICLE_SESSION)):
+            self.withdraw_report(peer)
+            return False,'PREFLIGHT_EXPIRED',now,peer
         if (trust is None or now>=trust.expires_pi_us or current is None or body.source.odom_epoch!=current.get('odom_epoch')
                 or any(getattr(body.source,k)!=getattr(trust,k) for k in
                     ('vehicle','mapper_boot','mapper_instance','map_epoch','frame_epoch','clock_epoch','configuration','calibration'))
