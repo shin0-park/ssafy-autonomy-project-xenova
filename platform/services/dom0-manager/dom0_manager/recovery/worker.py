@@ -70,7 +70,9 @@ class RecoveryWorker:
             return []
         self.ticks += 1
         now = self._clock()
-        judgments = self._watcher.tick(observations, now, link=self._link())
+        completed = self._engine.completed_executions() if self._engine is not None else ()
+        completed_executions = {row["vm_id"]: row["execution_id"] for row in completed}
+        judgments = self._watcher.tick(observations, now, link=self._link(), completed_executions=completed_executions)
         if self._rejoin is not None:
             current={str(obs.vm_id):obs for obs in observations}
             escalations=getattr(self._rejoin,'app_recovery_failures',lambda:[])()

@@ -124,6 +124,24 @@ def test_repeated_episodes_share_vm_budget_and_recover_without_stopping_other_vm
         r.worker.shutdown()
 
 
+def test_completed_replacement_crash_opens_a_new_episode_before_heartbeat(tmp_path):
+    r = Rig(tmp_path)
+    try:
+        first, = r.crash()
+        assert r.engine.records()[0].status == RecoveryStatus.COMPLETED
+        r.healthy(beat=False)
+        assert r.watcher.health(VM).state != HealthState.HEALTHY
+        assert r.watcher.open_recovery(VM) == first
+
+        second, = r.crash()
+        assert second.recovery_id != first.recovery_id
+        assert second.domid != first.domid
+        assert r.tick() == []  # 동일한 crashed 실행을 다시 관측해도 새 시도를 열지 않는다.
+        assert len(r.platform.recover_calls()) == 2 and r.used() == 2
+    finally:
+        r.worker.shutdown()
+
+
 def test_original_attempt_replay_and_worker_restart_charge_only_once(tmp_path):
     r = Rig(tmp_path)
     try:

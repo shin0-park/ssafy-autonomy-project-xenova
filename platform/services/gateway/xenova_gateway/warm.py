@@ -339,6 +339,18 @@ class WarmDriveMachine(VerifiedDriveMachine):
         if vm in self.untrusted or self.authority.protected(vm):return False
         return self._qualification_ready(vm,app,now,held)
 
+    def _can_select_disarmed(self, vm, app, now):
+        key = vm, app
+        phase = self.execution_phases.get(key)
+        check = self.checks.get(key)
+        return bool(
+            (phase == 'WAITING' or (vm == self.active_vm and phase in ('ACTIVATING', 'EXECUTING')))
+            and self.prepared[key].generation == self.generation
+            and check is not None and 0 <= now - check[1] <= self.readiness_lease_s
+            and vm not in self.untrusted and not self.authority.protected(vm)
+            and self._bound(vm, now, app)
+        )
+
     def _qualification_ready(self,vm,app,now,held=False):
         # 보존한 hold 이력은 복귀 비용만 줄인다. 현재 거절 중인 B를 승계하거나
         # 현재 거절 중인 AUTO를 새로 활성화할 근거로 쓰지 않는다.

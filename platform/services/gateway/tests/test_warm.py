@@ -73,6 +73,68 @@ def test_symmetric_warm_mode_failover_rejoin(tmp_path,first,other):
     assert w.m.active_vm==first and w.m.mode is Mode.AUTO
     assert any(isinstance(action,ForwardDrive) for action in w.actions)
 
+@pytest.mark.parametrize('phase', ['DISARMED', 'FAILED'])
+def test_disarmed_warm_failover_in_both_directions(tmp_path, phase):
+    w = WarmWorld(tmp_path/'authority')
+    if phase == 'FAILED':
+        w.m._fail('CONTROL_APPLY_UNCONFIRMED', w.t)
+    w.tick(3.2)
+
+    for owner, standby in ((A, B), (B, A)):
+        generation = w.m.generation
+        assert w.m.active_vm == owner and not w.m.output_permitted
+        assert w.m.node_status(standby, w.t) == 'standby'
+
+        w.alive.remove(owner)
+        w.tick()
+        assert w.m.active_vm == standby and w.m.generation == generation + 1
+        assert w.m.mode is Mode.AUTO and w.m.phase == 'PENDING'
+        assert isinstance(w.actions[0], ForwardStop)
+        assert w.auth.value['pending']['arm_after_apply'] is False
+        assert not w.m.output_permitted
+
+        w.executions[owner] = str(uuid4())
+        w.ids[owner] = {app: str(uuid4()) for app in ('autonomous', 'manual')}
+        w.alive.add(owner)
+        w.tick(3.2)
+        assert w.m.phase == 'APPLIED' and w.auth.value['rearm_required']
+        assert w.m.active_vm == standby and w.m.generation == generation + 1
+        assert w.m.node_status(owner, w.t) == 'standby'
+        assert w.m.node_status(standby, w.t) == 'ready_disarmed'
+        assert not w.m.output_permitted
+        assert not any(isinstance(action, ForwardDrive) for action in w.actions)
+
+    assert w.resume()
+    w.tick(3.2)
+    assert w.m.output_permitted
+
+
+@pytest.mark.parametrize('owner, standby', [(A, B), (B, A)])
+def test_disarmed_warm_failover_with_unavailable_input(tmp_path, owner, standby):
+    w = WarmWorld(tmp_path/'authority', owner)
+    w.m._fail('CONTROL_APPLY_UNCONFIRMED', w.t)
+    for vm in (A, B):
+        w.failures[vm, 'autonomous'] = 'INPUT_UNAVAILABLE'
+    w.tick(.2)
+    w.tick(.4, apply=False)
+
+    w.alive.remove(owner)
+    w.tick(apply=False)
+    assert w.m.active_vm == owner and w.m.generation == 42
+    assert not w.m.output_permitted
+
+    w.tick()
+    assert w.m.active_vm == standby and w.m.generation == 43
+    assert w.auth.value['pending']['arm_after_apply'] is False
+    assert isinstance(w.actions[0], ForwardStop)
+
+    w.tick(1.2)
+    assert w.m.phase == 'DISARMED' and w.auth.value['rearm_required']
+    assert w.m.active_vm == standby and w.m.generation == 43
+    assert not w.resume() and not w.m.output_permitted
+    assert not any(isinstance(action, ForwardDrive) for action in w.actions)
+
+
 def test_warm_legacy_auto_failure_uses_standby_qualification_without_vm_distrust(tmp_path):
     w=WarmWorld(tmp_path/'authority');w.arm();generation=w.m.generation
     actions=w.m.on_vm_untrusted(A,'autonomous',

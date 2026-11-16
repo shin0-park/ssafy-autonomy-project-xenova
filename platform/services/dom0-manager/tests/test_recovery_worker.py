@@ -235,10 +235,12 @@ def test_confirm_reads_one_vm_with_get_and_updates_cache():
 
 
 def test_confirm_uses_the_observed_domain_from_get():
-    manager = FakeManager([_view(DEBIAN, "debian-dev", xen_state="crashed", domid=4)])
+    execution_id = "bef71e75-d48c-44f9-9cd3-c0b64f860f3c"
+    manager = FakeManager([{**_view(DEBIAN, "debian-dev", xen_state="crashed", domid=4), "execution_id": execution_id}])
     observer = PlatformObserver(manager, Xl(_runner()), intent_refresh_s=60)
     fresh = observer.confirm(DEBIAN)
     assert (fresh.present, fresh.xen_state, fresh.domid, fresh.eligible) == (True, VmState.crashed, 4, True)
+    assert fresh.execution_id == execution_id
 
 
 # ---- MQTT ----

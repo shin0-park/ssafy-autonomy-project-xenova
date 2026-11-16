@@ -192,6 +192,9 @@ class VerifiedDriveMachine(ControlMachine):
     def _qualified(self,vm,app,now,held=False):
         return vm not in self.untrusted and not self.authority.protected(vm) and self._ready(vm,app,now,held=held)
 
+    def _can_select_disarmed(self, vm, app, now):
+        return self._qualified(vm, app, now, held=True)
+
     def rejoin_ready(self,vm,app,now):
         return vm in self.untrusted and self.authority.protected(vm) and self._ready(vm,app,now,held=True)
 
@@ -367,6 +370,11 @@ class VerifiedDriveMachine(ControlMachine):
             self.output_permitted=False;self._authorized=False;self.failure=self.authority.error
             return self._output(now)
         actions=[];app=self.active_app;other=next(vm for vm in self.vm_ids if vm!=self.active_vm)
+        if (app and self.phase != 'PENDING' and not self.output_permitted and self.transport_ok
+                and self.bindings.current(self.active_vm, now) is None
+                and self._can_select_disarmed(other, app, now)):
+            self._authorized = False
+            return self._change(self.mode, other, 'execution_binding_lost', now, arm=False)
         if not self._bound(self.active_vm,now,app) and self.output_permitted:
             if app and self._qualified(other,app,now,held=True):actions=self._change(self.mode,other,'command_timeout',now,arm=True)
             else:actions=self._change(Mode.SAFE_STOP,self.active_vm,'no_fresh_standby',now);self._authorized=False
@@ -389,6 +397,14 @@ class VerifiedDriveMachine(ControlMachine):
                     self.output_permitted=bool(self._authorized and pending['arm_after_apply'] and self.transport_ok)
                     actions.append(Measure('control_applied',{'gen':self.generation,'owner':self.active_vm,
                         'mode':self.mode.value,'output_permitted':self.output_permitted,'t':now}))
+            elif (self.delivered and app and not pending['arm_after_apply']
+                    and self.authority.value['reason'] == 'execution_binding_lost'
+                    and self._can_select_disarmed(self.active_vm, app, now)):
+                # 새 소유자가 generation을 적용했으므로 출력 없는 승계는 여기서 완료한다.
+                try:
+                    self.authority.update(phase='DISARMED', rearm_required=True)
+                except AuthorityError:
+                    self._fail('AUTHORITY_STORAGE_UNCERTAIN', now)
             return actions+self._output(now)
         if (self.phase=='FAILED' or self.failure) and not (self._resume_requested or self._countdown):return self._output(now)
         # 아래 판정은 actions 를 새로 대입하므로 운영자 취소 이벤트는 따로 두었다가 앞에 붙인다

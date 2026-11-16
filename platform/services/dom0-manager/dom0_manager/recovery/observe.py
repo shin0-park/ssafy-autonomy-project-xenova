@@ -17,6 +17,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 from uuid import UUID
 
@@ -24,6 +25,7 @@ from ..drivers.platform import ManagerLike, raise_for_envelope, view_to_domain
 from ..drivers.xen import XenDriver
 from ..drivers.xl import Xl
 from ..errors import Dom0ManagerError, PlatformUnavailable, VMNotFound
+from ..models import VmState
 from .model import VmObservation
 
 log = logging.getLogger(__name__)
@@ -236,4 +238,9 @@ class PlatformObserver:
         intent = _intent(view)
         if self._intents is not None:
             self._intents[vm_id] = intent
-        return self._merge(vm_id, intent, view_to_domain(view))
+        observation = self._merge(vm_id, intent, view_to_domain(view))
+        execution_id = view.get("execution_id")
+        if observation.xen_state == VmState.crashed and isinstance(execution_id, str):
+            # 크래시로 앱 바인딩이 제거돼도 Manager가 확인한 Xen 실행 ID는 남는다.
+            return replace(observation, execution_id=execution_id)
+        return observation

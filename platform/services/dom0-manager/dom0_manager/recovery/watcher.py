@@ -34,7 +34,7 @@
 - HEALTHY 는 Xen 실행 + 생존 신호가 신선하다는 뜻이다. CPU·메모리·앱 기능까지 정상이라는 뜻이 아니다.
 - 판정을 내기 직전에 confirm(플랫폼 get)으로 의도와 실행 상태를 다시 읽고 그 관측으로 다시 판정한다. 캐시된 의도가 오래됐거나
   관측 사이에 VM 이 시작됐으면 판정하지 않고, 건강 스냅샷도 재확인한 관측으로 낸다.
-- 장애 한 건(episode)에 Judgment 는 하나다. 사유가 바뀌어도(HEARTBEAT_LOST → DOMAIN_ABSENT) 다시 내지 않고 건강 스냅샷에만 반영한다.
+- 장애 한 건(episode)에 Judgment 는 하나다. 복구가 완료된 새 Xen 실행에서 확인한 크래시는 별도 장애다.
   복구 정책(125)은 episode 가 닫힐 때까지 같은 recovery_id 로 재시도하며, 현재 상태는 health()·open_recovery() 로 본다.
 - 플랫폼 의도를 이번 주기에 읽지 못했으면(intent_known=False) crashed·absent 를 포함해 아무것도 판정하지 않고 열린 episode 도 그대로 둔다.
   건강은 OBSERVATION_UNAVAILABLE 이다. 등록 목록은 마지막으로 읽은 것을 유지하므로 보관·삭제로 해석하지 않는다.
@@ -45,7 +45,7 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from enum import Enum
 from uuid import UUID, uuid4
@@ -132,7 +132,10 @@ class Watcher:
 
     # ---- 판정 ----
 
-    def tick(self, observations: list[VmObservation], now: float | None = None, *, link: LinkState | None = None) -> list[Judgment]:
+    def tick(
+        self, observations: list[VmObservation], now: float | None = None, *,
+        link: LinkState | None = None, completed_executions: Mapping[str, str] | None = None,
+    ) -> list[Judgment]:
         now = self._clock() if now is None else now
         self._sampled_at = now
         self._track_link(LinkState.up() if link is None else link, now)
@@ -146,12 +149,20 @@ class Watcher:
             seen.add(obs.vm_id)
             track = self._tracks.setdefault(obs.vm_id, _Track())
             verdict, reason, signal_age = self._evaluate(track, obs, now)
-            if verdict == Verdict.FAILED and track.episode is None:
+            completed_execution = completed_executions.get(str(obs.vm_id)) if completed_executions else None
+            replacement_crash = (
+                reason == FailureReason.DOMAIN_CRASHED and completed_execution is not None
+                and track.episode is not None and obs.domid != track.episode.domid
+            )
+            if verdict == Verdict.FAILED and (track.episode is None or replacement_crash):
                 # 판정 직전 재확인: 의도(사용자 stop)와 실행 상태(그 사이 시작·복구)를 다시 읽고 그 관측으로 다시 판정한다
                 confirmed = self._confirm_target(obs, reason)
                 if confirmed is not None:
                     obs = confirmed
                     verdict, reason, signal_age = self._evaluate(track, obs, now)
+                    if (replacement_crash and reason == FailureReason.DOMAIN_CRASHED
+                            and obs.execution_id == completed_execution and obs.domid != track.episode.domid):
+                        track.episode = None
                 else:
                     verdict, reason = Verdict.UNKNOWN, None  # 재확인 실패(잠금): 이번 주기는 보류
             if verdict == Verdict.OK:
