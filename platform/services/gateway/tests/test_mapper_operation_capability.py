@@ -13,7 +13,7 @@ from xenova_drive_world import schema,encode,decode
 from xenova_drive_world.mapper_clock import candidate_body,plan_json
 from xenova_gateway.mapper_uplink import (GatewayMapperUplink,UplinkProfile,_Link,
     parse_operation_plan,build_operation_probe,operation_plan)
-from xenova_gateway.operation_owner import OperationOwner
+from xenova_gateway.operation_owner import OperationOwner,VEHICLE_SESSION
 from xenova_gateway.verified_runner import VerifiedGatewayRunner
 from xenova_gateway.machine import Mode
 from test_mapper_uplink import policy,vehicle,reply_for,uid
@@ -102,7 +102,8 @@ def operation_unit(rig):
         primitive=bytes.fromhex(trust.primitive),reference_id='road:unit',reference_revision=1,world_sequence=1,observation_sequence=1)
     report=schema.AutoInputPreflight(major=1,source=source,vehicle_sequence=v.sequence,control_generation=7,
         checked_guest_us=1000000,valid_until_pi_us=rig.now+70000,clock_probe_sequence=1,clock_reply_sha256=b'x'*32)
-    owner.reports[peer]=dict(body=report,raw=encode(report),generation=7)
+    owner.reports[peer]=dict(body=report,raw=encode(report),generation=7,
+        vehicle_session=tuple(o.instance if key=='gateway_instance' else getattr(v,key) for key in VEHICLE_SESSION))
     return r,o,owner,peer
 
 
