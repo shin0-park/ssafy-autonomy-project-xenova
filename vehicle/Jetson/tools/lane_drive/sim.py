@@ -10,6 +10,7 @@ import math
 from .driver import Driver
 from .ground import Mark
 from .lane import LANE_M, WHEELBASE_M
+from .vm_law import DeadReckoning, VmLaw
 from .path import DIVIDER_ARC_M
 
 LONG_M, SHORT_M = 1.51, 0.46
@@ -186,6 +187,8 @@ def main():
     parser.add_argument('--stay-inner', action='store_true', help='안쪽 차로에서 모서리를 만나면 안쪽 차로를 그대로 돈다')
     parser.add_argument('--quiet', action='store_true')
     parser.add_argument('--trace', type=float, help='이 거리마다 차로 가운데에서 벗어난 양과 조향을 적는다')
+    parser.add_argument('--via-vm', action='store_true',
+                        help='조향을 perception.result 로 바꿔 VM 의 식을 거치게 하고, 자세는 속도·조향으로 이어 간다')
     args = parser.parse_args()
     track = Track(args.short)
     driver = Driver(short_m=args.short if args.know_short else None, inset_m=args.inset,
@@ -205,6 +208,9 @@ def main():
     changed = False
     stopped_at = None
     period, tick = 0.09, 0.01
+    law = VmLaw() if args.via_vm else None
+    reckoning = DeadReckoning()
+    ticks = 0
     while travelled < args.laps * perimeter and now < 400:
         mmps, steer = driver.step(now, track.marks(pose), tuple(odometry),
                                   track.obstacles(pose, items) if items else None,
@@ -221,6 +227,10 @@ def main():
                 break
         else:
             stopped_at = None
+        if law is not None:
+            result = law.result(mmps, steer)
+            steer = law.steer(result['lane_offset_m'], result['heading_err_rad'])
+            mmps = law.speed(steer, result['stop']) * 1000
         for _ in range(int(period / tick)):
             target = max(-0.49, min(0.49, steer * args.gain + math.radians(args.bias_deg)))
             actual += max(-0.03, min(0.03, target - actual))  # 조향이 따라오는 속도 3 rad/s
@@ -229,9 +239,13 @@ def main():
             pose[2] += turn
             pose[0] += distance * math.cos(pose[2])
             pose[1] += distance * math.sin(pose[2])
-            odometry[2] += turn * args.yaw_scale
-            odometry[0] += distance * math.cos(odometry[2])
-            odometry[1] += distance * math.sin(odometry[2])
+            ticks += 1
+            if law is None:
+                odometry[2] += turn * args.yaw_scale
+                odometry[0] += distance * math.cos(odometry[2])
+                odometry[1] += distance * math.sin(odometry[2])
+            elif ticks % 5 == 0:  # vehicle.status 는 20 Hz
+                odometry[:] = reckoning.update(ticks * tick, mmps / 1000, steer)
             travelled += distance
         now += period
         outside, inside = track.clearance(pose)

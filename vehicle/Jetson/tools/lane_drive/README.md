@@ -16,6 +16,7 @@
 | `pi_bridge_run.sh` | RPi4 에서 게이트웨이를 멈추고 `pi_bridge.py` 를 돌린 뒤 게이트웨이를 다시 켠다 |
 | `arc_send.py` | RPi4 에서 정한 속도·조향을 중계 도구에 보내 회전 반경을 잰다 |
 | `sim.py` | 트랙과 차를 흉내 낸 모형으로 `driver.py` 를 돌린다 |
+| `vm_law.py` | 자율주행 VM 이 `perception.result` 로 조향·속도를 정하는 식과, 그 식이 바라는 조향각을 내게 하는 값 |
 | `look.py`, `probe.py` | 지금 보이는 표시를 한 장 찍거나 녹화한 장으로 관측을 확인한다 |
 
 ## 실행
@@ -51,7 +52,10 @@ python3 arc_send.py 100:490:6 100:-490:6     # 속도 mm/s : 조향 mrad : 초
 python -m tools.lane_drive.sim --know-short --laps 2
 python -m tools.lane_drive.sim --know-short --laps 2.2 --obstacle 1.2:right --stay-inner --keep-right
 python -m tools.lane_drive.sim --know-short --laps 0.62 --quiet --trace 0.15
+python -m tools.lane_drive.sim --know-short --laps 2 --via-vm
 ```
+
+`--via-vm` 은 조향각을 `perception.result` 값으로 바꿔 자율주행 VM 의 식(`platform/apps/autonomous/zephyr/src/autonomous.c`)을 거치게 하고, 자세는 게이트웨이의 `vehicle.status` 처럼 속도와 조향만으로 이어 간다. 주행 명령이 Zephyr 주행 VM 을 거치는 구성을 미리 보는 용도다. `vm_law.py` 의 값은 주행 앱의 빌드 설정 `warm-operations-rc1.conf` 와 같아야 한다. 이 방식의 자세는 조향 오차에 약하다. 조향이 10 % 덜 꺾이거나 가운데가 1.7도 치우치면 모형에서 한 바퀴를 못 돈다.
 
 ## 멈추는 조건
 
