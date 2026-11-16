@@ -208,8 +208,7 @@ static void input_preflight(const struct dl_clock *mapping,uint64_t now,uint64_t
  if(preflight_last_result==DE_BUSY||preflight_last_result==DE_EXPIRED||preflight_last_result==DE_CLOCK)return;
  if(preflight_last_result!=DE_OK){preflight_revoke();return;}
  bool cached=atomic_load(&preflight_geometry_valid)&&preflight_current.map_generation==preflight_inputs.map_generation&&
-  preflight_current.scene_generation==preflight_inputs.scene_generation&&preflight_current.vehicle.sequence==preflight_inputs.vehicle.sequence&&
-  preflight_current.valid_until_pi_us==preflight_inputs.valid_until_pi_us&&
+  preflight_current.scene_generation==preflight_inputs.scene_generation&&now<preflight_inputs.valid_until_pi_us&&
   preflight_current.pose.x==preflight_inputs.pose.x&&preflight_current.pose.y==preflight_inputs.pose.y&&preflight_current.pose.yaw==preflight_inputs.pose.yaw&&
   preflight_current.vehicle.position_error_m<=preflight_inputs.geometry_position_bound_m&&
   preflight_current.vehicle.heading_error_rad<=preflight_inputs.geometry_heading_bound_rad;
@@ -225,9 +224,10 @@ static void input_preflight(const struct dl_clock *mapping,uint64_t now,uint64_t
   if(preflight_last_result!=DE_OK){preflight_revoke();return;}
   atomic_store(&preflight_geometry_valid,true);
  }
+ const struct de_input_check *report_input=cached?&preflight_current:&preflight_inputs;
  bool same_report=cached&&atomic_load(&preflight_report_accepted)&&preflight_report.control_generation==generation&&
-    preflight_report_map_generation==preflight_inputs.map_generation&&
-    preflight_report.vehicle_sequence==preflight_inputs.vehicle.sequence&&preflight_report.source.world_sequence==preflight_inputs.source.world_sequence&&
+    preflight_report_map_generation==report_input->map_generation&&
+    preflight_report.vehicle_sequence==report_input->vehicle.sequence&&preflight_report.source.world_sequence==report_input->source.world_sequence&&
     preflight_report.clock_probe_sequence==mapping->probe_sequence&&!memcmp(preflight_report.clock_reply_sha256.bytes,mapping->reply_sha256,32);
  uint64_t width=(uint64_t)mapping->upper-(uint64_t)mapping->lower;
  if(same_report&&now<preflight_report.valid_until_pi_us&&
@@ -237,7 +237,8 @@ static void input_preflight(const struct dl_clock *mapping,uint64_t now,uint64_t
  uint64_t checked,lower,upper;
  if(clock_us(NULL,&checked)||checked<guest||!preflight_pi_time(checked,mapping->lower,&lower)||
     !preflight_pi_time(checked,mapping->upper,&upper)||lower>INT64_MAX-100000)return;
- uint64_t end=preflight_inputs.valid_until_pi_us;
+ /* A new encoder timestamp can reuse the footprint only inside its original horizon. */
+ uint64_t end=MIN(report_input->valid_until_pi_us,preflight_inputs.valid_until_pi_us);
  if(end>mapping->expires_pi)end=mapping->expires_pi;
  if(end>lower+100000)end=lower+100000;
  if(end<=upper)return;
@@ -245,16 +246,16 @@ static void input_preflight(const struct dl_clock *mapping,uint64_t now,uint64_t
   * Keep that exact report until new input exists or its own expiry withdraws. */
  if(same_report&&now<preflight_report.valid_until_pi_us&&end<=preflight_report.valid_until_pi_us){preflight_last_result=0;return;}
  xenova_drive_AutoInputPreflight candidate={0};
- candidate.major=1;candidate.source=preflight_inputs.source;
- candidate.vehicle_sequence=preflight_inputs.vehicle.sequence;candidate.control_generation=generation;
+ candidate.major=1;candidate.source=report_input->source;
+ candidate.vehicle_sequence=report_input->vehicle.sequence;candidate.control_generation=generation;
  candidate.checked_guest_us=checked;candidate.valid_until_pi_us=end;
  candidate.clock_probe_sequence=mapping->probe_sequence;candidate.clock_reply_sha256.size=32;
  memcpy(candidate.clock_reply_sha256.bytes,mapping->reply_sha256,32);
- preflight_last_result=dl_auto_preflight_set(&candidate);
+ preflight_last_result=dl_auto_preflight_set(&candidate,report_input);
  if(preflight_last_result==-EBUSY||preflight_last_result==-EAGAIN||preflight_last_result==-ESTALE)return;
  if(preflight_last_result)preflight_report_revoke();
  else{
-  preflight_report=candidate;preflight_report_map_generation=preflight_inputs.map_generation;
+  preflight_report=candidate;preflight_report_map_generation=report_input->map_generation;
   atomic_store(&preflight_report_accepted,true);
  }
 }

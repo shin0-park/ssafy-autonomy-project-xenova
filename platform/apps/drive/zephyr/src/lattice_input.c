@@ -648,8 +648,9 @@ static int preflight_report_rejected(unsigned stage,int result,const xenova_driv
 #endif
  return result;
 }
-int dl_auto_preflight_set(const xenova_drive_AutoInputPreflight *p){
- if(!p||dw_auto_preflight_validate(p)||!engine)return -EINVAL;
+int dl_auto_preflight_set(const xenova_drive_AutoInputPreflight *p,const struct de_input_check *checked_input){
+ if(!p||!checked_input||dw_auto_preflight_validate(p)||!engine||p->vehicle_sequence!=checked_input->vehicle.sequence||
+    p->valid_until_pi_us>checked_input->valid_until_pi_us)return -EINVAL;
  struct dl_clock mapping;uint64_t now,guest=clock_us();int rc=dl_clock_get(&mapping,&now);
  if(rc)return rc;
  if(!mapping.acknowledged||!mapping.confirmed_guest_us||!guest||p->checked_guest_us>guest||p->checked_guest_us<mapping.confirmed_guest_us||
@@ -661,18 +662,22 @@ int dl_auto_preflight_set(const xenova_drive_AutoInputPreflight *p){
  if(checked>INT64_MAX-100000||p->valid_until_pi_us>checked+100000)return preflight_report_rejected(2,-ESTALE,p,0);
  struct dw_handle handle;const struct dw_snapshot *map;
  enum dw_result detail=dw_acquire(&engine->maps,&handle,&map);if(detail)return detail==DW_BUSY?-EBUSY:-ESTALE;
- uint64_t world_end=0,scene_end=0;dw_vehicle vehicle;dw_pose pose;
- unsigned stage=3;
- detail=dw_snapshot_time(map,now,lp_selected_config.live_age_us,&world_end);
- if(!detail){stage=4;detail=dw_scene_time(&engine->maps,&map->world,now,&scene_end,NULL);}
- if(!detail){stage=5;if(!dw_preflight_source_matches(&p->source,&map->world))detail=DW_SOURCE;}
- if(!detail){stage=6;detail=dw_current_pose(&map->world,&engine->odometry,now,lp_selected_config.pose_age_us,&pose,&vehicle);}
- if(!detail){stage=8;if(!(vehicle.has_measured_steering_rad||vehicle.has_estimated_steering_rad)||
-    !vehicle.has_steering_error_rad||vehicle.steering_error_rad<0)detail=DW_SOURCE;}
- if(!detail){stage=9;if(vehicle.sequence!=p->vehicle_sequence||vehicle.pi_sample_us>INT64_MAX-lp_selected_config.pose_age_us)detail=DW_SOURCE;}
- if(!detail){stage=10;uint64_t vehicle_end=vehicle.pi_sample_us+lp_selected_config.pose_age_us;
-  if(vehicle.clock_error_us>=vehicle_end||p->valid_until_pi_us>vehicle_end-vehicle.clock_error_us||
-     p->valid_until_pi_us>world_end||p->valid_until_pi_us>scene_end)detail=DW_TIME;}
+ unsigned stage=5;
+ if(handle.generation!=checked_input->map_generation||!dw_preflight_source_matches(&p->source,&map->world))detail=DW_SOURCE;
+ if(!detail){stage=3;detail=dw_source_valid(&engine->maps,handle);}
+ if(!detail){stage=4;detail=dw_scene_generation(&engine->maps,checked_input->scene_generation,now,NULL);}
+ if(!detail){
+  dw_vehicle vehicle;
+  const dw_vehicle *checked_vehicle=&checked_input->vehicle;
+  stage=9;detail=dw_vehicle_latest(&engine->odometry,&vehicle);
+  /* A newer identical stationary pose does not invalidate the original report. */
+  if(!detail&&(vehicle.sequence<p->vehicle_sequence||vehicle.quality!=checked_vehicle->quality||
+     strcmp(vehicle.odom_epoch,checked_vehicle->odom_epoch)||strcmp(vehicle.pi_session,checked_vehicle->pi_session)||
+     strcmp(vehicle.device_session,checked_vehicle->device_session)||
+     (vehicle.sequence!=p->vehicle_sequence&&(vehicle.velocity_mps!=0||checked_vehicle->velocity_mps!=0||
+      vehicle.odom_pose.x!=checked_vehicle->odom_pose.x||vehicle.odom_pose.y!=checked_vehicle->odom_pose.y||
+      vehicle.odom_pose.yaw!=checked_vehicle->odom_pose.yaw))))detail=DW_SOURCE;
+ }
  (void)dw_release(&engine->maps,handle);
  if(detail)return preflight_report_rejected(stage,detail==DW_BUSY?-EBUSY:-ESTALE,p,detail);
  if(k_mutex_lock(&input_context_lock,K_NO_WAIT))return -EBUSY;
