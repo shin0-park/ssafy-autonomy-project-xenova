@@ -12,3 +12,23 @@ config XENOVA_DRIVE_INPUT_DIAGNOSTICS
 	  existing deferred logger. Records may be dropped; they are not required
 	  execution evidence. Does not enable native bootstrap or change timing,
 	  identity, source trust, readiness or output authority.
+
+config XENOVA_DRIVE_AUTO_CRUISE_MMPS
+	int "Cruise speed of the perception.result AUTO adapter (mm/s)"
+	range 0 1000
+	default 500
+
+config XENOVA_DRIVE_AUTO_MAX_STEER_MRAD
+	int "Steering limit of the perception.result AUTO adapter (mrad)"
+	range 1 700
+	default 400
+
+config XENOVA_DRIVE_AUTO_WHEELBASE_MM
+	int "Wheelbase used by the perception.result AUTO adapter (mm)"
+	range 50 1000
+	default 260
+
+config XENOVA_DRIVE_AUTO_CAMERA_AHEAD_MM
+	int "Camera distance ahead of the rear axle for the perception.result AUTO adapter (mm)"
+	range 0 1000
+	default 200

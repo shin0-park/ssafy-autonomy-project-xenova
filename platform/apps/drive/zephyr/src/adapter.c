@@ -56,7 +56,12 @@ const char *drive_adapter_qualify(const struct drive_adapter *adapter,struct xm_
 }
 void drive_auto_adapter(struct drive_adapter *a,struct auto_cfg *cfg)
 {
- auto_cfg_default(cfg);*a=(struct drive_adapter){.calculate=automatic,.context=cfg,
+ auto_cfg_default(cfg);
+#ifdef CONFIG_XENOVA_DRIVE_AUTO_CRUISE_MMPS /* host tests build this file without Kconfig and keep the defaults */
+ cfg->cruise_mps=CONFIG_XENOVA_DRIVE_AUTO_CRUISE_MMPS/1000.0f;cfg->max_steer_rad=CONFIG_XENOVA_DRIVE_AUTO_MAX_STEER_MRAD/1000.0f;
+ cfg->wheelbase_m=CONFIG_XENOVA_DRIVE_AUTO_WHEELBASE_MM/1000.0f;cfg->camera_ahead_m=CONFIG_XENOVA_DRIVE_AUTO_CAMERA_AHEAD_MM/1000.0f;
+#endif
+ *a=(struct drive_adapter){.calculate=automatic,.context=cfg,
   .input_timeout_ms=cfg->perception_timeout_ms,.state_ready=true,.qualify=auto_qualify};
 }
 void drive_manual_adapter(struct drive_adapter *a,struct manual_cfg *cfg)
