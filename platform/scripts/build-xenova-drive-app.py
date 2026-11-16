@@ -295,7 +295,7 @@ def verify_compile_sources(commands, inputs, source, zephyr, build):
 def build_candidate(resources):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--app", choices=("manual", "autonomous", "drive"), required=True)
-    p.add_argument("--profile", choices=("operations", "experiment", "warm-operations", "warm-experiment", *LATTICE_PROFILES), default="operations",
+    p.add_argument("--profile", choices=("operations", "experiment", "warm-operations", "warm-operations-rc1", "warm-experiment", *LATTICE_PROFILES), default="operations",
                    help="operations excludes raw capture; experiment explicitly includes it")
     p.add_argument("--zephyr-source", type=Path, required=True)
     p.add_argument("--tools", type=Path, required=True)
