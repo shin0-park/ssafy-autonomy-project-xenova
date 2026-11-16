@@ -257,6 +257,8 @@ def test_pi_vehicle_clock_is_independent_of_absent_or_expired_mapper_clock(tmp_p
         assert provider.receive(B,request,w.t)
         response=decode(io.pending[inbound(B),'clock'],schema.DriveLink).clock
         assert response.vehicle.pi_sample_us==sample['pi_sample_us']
+        assert provider.last_vehicle is None  # The regular Vehicle topic has not run yet.
+        assert decode(provider.vehicle_history[response.vehicle.sequence],schema.VehicleSample)==response.vehicle
         assert response.vehicle.estimated_steering_rad==0 and not response.vehicle.HasField('measured_steering_rad')
         assert response.HasField('trust')==(source_trust is not None)
         if source_trust is not None:assert response.trust.expires_pi_us==1

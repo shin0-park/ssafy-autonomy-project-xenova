@@ -338,7 +338,8 @@ class DriveLinkProvider:
             device_view=self.runner.device_view()
             current=device_view.get('vehicle_sample')
             if not current:return self.reject('LINK_VEHICLE_UNAVAILABLE')
-            reply.clock.vehicle.CopyFrom(schema.VehicleSample(major=1,**{**current,'gateway_instance':self.instance}))
+            vehicle, _ = self._record_vehicle(current)
+            reply.clock.vehicle.CopyFrom(vehicle)
             if self.trust is not None and role=='autonomous':
                 if current['calibration']!=self.trust.calibration:return self.reject('LINK_CALIBRATION')
                 reply.clock.trust.odom_epoch=current['odom_epoch']
@@ -496,6 +497,21 @@ class DriveLinkProvider:
             elif not isinstance(result,BudgetEnvelope):raise RuntimeError('invalid bounded mission port result')
         self.accepted+=1;return True
 
+    def _record_vehicle(self, sample):
+        """Keep the original sample available for reports from either wire path."""
+        body = schema.VehicleSample(major=1, **{**sample, 'gateway_instance': self.instance})
+        origin = tuple(sample.get(key) for key in ('host_boot', 'device_session', 'odom_epoch', 'pi_session'))
+        if origin != self.vehicle_origin:
+            self.vehicle_history.clear()
+            self.vehicle_origin = origin
+        raw = self.vehicle_history.get(body.sequence)
+        if raw is None:
+            raw = encode(body)
+            self.vehicle_history[body.sequence] = raw
+            while len(self.vehicle_history) > 16:
+                self.vehicle_history.popitem(last=False)
+        return body, raw
+
     def tick(self):
         modern=getattr(self.runner,'operator',None)
         if modern is not None:
@@ -513,12 +529,7 @@ class DriveLinkProvider:
         sample=self._read_vehicle_sample()
         identity=None if sample is None else tuple(sample.get(k) for k in ('host_boot','device_session','odom_epoch','pi_session','sequence'))
         if sample and identity!=self.last_vehicle:
-            body=schema.VehicleSample(major=1,**{**sample,'gateway_instance':self.instance})
-            raw=encode(body)
-            origin=tuple(sample.get(k) for k in ('host_boot','device_session','odom_epoch','pi_session'))
-            if origin!=self.vehicle_origin:self.vehicle_history.clear();self.vehicle_origin=origin
-            self.vehicle_history[body.sequence]=raw
-            while len(self.vehicle_history)>16:self.vehicle_history.popitem(last=False)
+            _, raw = self._record_vehicle(sample)
             self.io.offer(VEHICLE_TOPIC,raw,'vehicle');self.last_vehicle=identity
             uplink=getattr(self.runner,'mapper_uplink',None)
             if uplink is not None:uplink.offer_vehicle(raw)
