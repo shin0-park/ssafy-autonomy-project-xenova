@@ -39,6 +39,9 @@ enum dw_result dw_pi_operation_gate_validate(const xenova_drive_PiOperationGate 
 }
 enum dw_result dw_operation_probe_validate(const xenova_drive_ClockProbe *p){
  if(p->has_supported_state_features&&(p->supported_state_features&~DW_STATE_KNOWN_FEATURES))return DW_VERSION;
+ if(p->has_auto_input_preflight_withdrawn&&(!p->has_supported_state_features||
+    !(p->supported_state_features&DW_OPERATION)||(p->auto_input_preflight_withdrawn&&
+    p->has_auto_input_preflight)))return DW_SOURCE;
  if(!p->has_auto_input_preflight)return DW_OK;
  enum dw_result rc=dw_auto_preflight_validate(&p->auto_input_preflight);if(rc)return rc;
  return p->has_supported_state_features&&(p->supported_state_features&DW_OPERATION)&&

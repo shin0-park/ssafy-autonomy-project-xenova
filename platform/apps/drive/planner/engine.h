@@ -104,6 +104,7 @@ enum de_result de_input_preflight(struct drive_engine *,uint64_t now_pi_us,struc
 /* Cheap current input/source/lifetime probe. A caller may reuse a prior body
  * witness only for this exact immutable map/Scene/Vehicle key, never a new map. */
 enum de_result de_input_current(struct drive_engine *,uint64_t now_pi_us,struct de_input_check *);
+bool de_local_follow(const struct drive_engine *,const struct lp_path *,const xenova_drive_MissionGrant *);
 /* planner 단일 owner. Link가 확인한 원 receipt만 저장하며 권위 자체를 만들지 않는다. */
 enum de_result de_mission(struct drive_engine *,const xenova_drive_MissionGrant *,uint64_t now_pi_us);
 void de_behavior_enable(struct drive_engine *,const uint8_t incarnation[16]);

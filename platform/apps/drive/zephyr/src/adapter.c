@@ -89,7 +89,8 @@ int drive_adapter_run_until(struct drive_adapter *a,struct xm_span control,struc
  if(!__builtin_isfinite(out->v_mps)||!__builtin_isfinite(out->steer_rad)){
   out->reason="OUTPUT_INVALID";out->v_mps=out->steer_rad=0;return -ERANGE;
  }
- if(a->requires_state_sync){
+ if(a->requires_state_sync&&!out->checked_local_follow&&
+    !(out->modern_command&&!a->manual_input&&out->reason)){
   const char *ready=drive_adapter_qualify(a,input,age);
   /* State preparation/planner supervision must not hide a concrete callback
    * input failure or no-path result. Both still restrict this result now. */

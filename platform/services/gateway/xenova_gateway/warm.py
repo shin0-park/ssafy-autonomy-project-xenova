@@ -34,6 +34,7 @@ class WarmDriveMachine(VerifiedDriveMachine):
         self.manual_input=SessionEvidence();self.movement=None
         self._deferred_abandon=None
         self.function_rejections={};self.completed_work={};self.last_ready_work={};self.deadline_misses={}
+        self._local_follow_command=None
 
     def on_manual_input(self,payload,received):
         from xenova_mqtt.manual_session import parse
@@ -47,6 +48,7 @@ class WarmDriveMachine(VerifiedDriveMachine):
 
     def block(self,reason,now):
         self._abandon(reason)
+        self._local_follow_command=None
         self.qualification.clear();self.evidence_not_before=now
         self.function_rejections.clear();self.completed_work.clear();self.last_ready_work.clear()
         self.deadline_misses.clear()
@@ -63,7 +65,17 @@ class WarmDriveMachine(VerifiedDriveMachine):
             self.failure=self.authority.error or str(exc);return False
         return True
 
+    def _local_follow_ready(self,vm,app,now):
+        source=self._local_follow_command
+        return bool(source is not None and vm==self.active_vm==source['vm_id'] and
+            app==self.active_app=='autonomous' and source['generation']==self.generation and
+            int(now*1e6)<source['valid_until_pi_us'] and
+            self.execution_phases.get((vm,app)) not in ('STOPPING','STOPPED','RESIDUAL') and
+            self.sessions.get((vm,app))==(source['execution_id'],source['boot_id'],source['agent_instance_id']) and
+            self._bound(vm,now,app))
+
     def _ready(self,vm,app,now,held=False):
+        if not held and self._local_follow_ready(vm,app,now):return True
         binding=self.bindings.current(vm,self.clock())
         if (binding and binding.get('app_state_models',{}).get(app)=='stateful' and
                 self.states.evidence(vm,app) is None):return False
@@ -174,7 +186,12 @@ class WarmDriveMachine(VerifiedDriveMachine):
             if (sample is None or sample.session!=self.movement.session or
                 not self._manual_context(sample) or self.movement.blocked):return False
             if not self.movement.allowed and (payload.get('v_mps')!=0 or payload.get('steer_rad')!=0):return False
-        return super().on_command(app,vm,payload,t,reference)
+        accepted=super().on_command(app,vm,payload,t,reference)
+        if accepted and reference.get('local_follow') and vm==self.active_vm and app==self.active_app:
+            # This command already proves that the selected app received its control generation.
+            self._local_follow_command=dict(reference)
+            self.note_delivery(self.generation,'acknowledged',t)
+        return accepted
 
     def _output(self,now):
         if self.active_app=='manual' and self._manual_zero_prepared():
@@ -286,6 +303,7 @@ class WarmDriveMachine(VerifiedDriveMachine):
 
     def _function_failure_confirmed(self,vm,app,now):
         if app!='autonomous':return True
+        if self._local_follow_ready(vm,app,now):return False
         if not self._bound(vm,now,app):return True
         key=vm,app;p=self.prepared[key];check=self.checks.get(key)
         if self.execution_phases.get(key) in ('STOPPING','RESIDUAL'):return True
