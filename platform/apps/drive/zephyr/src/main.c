@@ -94,6 +94,9 @@ static void warm_report(enum drive_task task,const struct drive_result *selected
  const struct xd_received *in=task==DRIVE_TASK_AUTO?&inputs.perception:&inputs.input;
  struct drive_adapter *adapter=task==DRIVE_TASK_AUTO?&controller.automatic:&controller.manual;
  int64_t tick=k_uptime_get();
+ /* Standby qualification supports takeover. Evaluate it at the report cadence. */
+ if(task==DRIVE_TASK_AUTO&&!chosen&&!status.revoked&&!strcmp(a->last_phase,"WAITING")&&
+    a->generation==selected->generation&&tick<a->due)return;
  const struct drive_completion *work=&completed[task];
  uint64_t clock=0;bool clock_valid=true;
  if(!a->failed&&chosen&&drive_warm_current(&status,work,inputs.control_revision,inputs.connection_revision))clock_valid=xdiag_clock_us(&clock)==0;

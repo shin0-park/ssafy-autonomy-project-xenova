@@ -171,7 +171,9 @@ static bool tracker_cancelled(void *unused){ARG_UNUSED(unused);return atomic_get
 static int current_vehicle_role(bool manual,struct dl_clock *clock,uint64_t *now,dw_vehicle *vehicle){
  int rc=manual?dl_manual_clock_get(clock,now):dl_clock_get(clock,now);if(rc)return rc;
  struct xt_bootstrap boot;if(xd_context_get(&boot))return -EAGAIN;
- if(dw_vehicle_latest(&engine.odometry,vehicle)||strcmp(vehicle->host_boot,boot.identity.host_boot_id)||
+ enum dw_result latest=dw_vehicle_latest(&engine.odometry,vehicle);
+ if(latest==DW_BUSY)return -EBUSY;
+ if(latest||strcmp(vehicle->host_boot,boot.identity.host_boot_id)||
   strcmp(vehicle->odom_epoch,clock->trust.odom_epoch)||*now<vehicle->pi_sample_us||
   *now-vehicle->pi_sample_us+vehicle->clock_error_us>lp_selected_config.pose_age_us)return -ENODATA;
  if(clock->acknowledged&&(!vehicle->has_gateway_instance||!vehicle->has_pi_session||
@@ -409,7 +411,9 @@ static float advance_direction(const struct dl_clock *clock,uint64_t now,const d
 static int automatic(void *unused,struct xm_span control,struct xm_span input,int64_t age,uint64_t deadline,struct drive_sample *out){
  ARG_UNUSED(unused);ARG_UNUSED(input);ARG_UNUSED(age);command_begin(out,false,control);out->binary_input=true;
  struct dl_clock clock;uint64_t now;dw_vehicle vehicle;
- if(current_vehicle(&clock,&now,&vehicle)){out->reason="POSE_UNAVAILABLE";return 0;}
+ int pose_result=current_vehicle(&clock,&now,&vehicle);
+ if(pose_result){out->reason=pose_result==-ENODATA?"POSE_UNAVAILABLE":pose_result==-EBUSY?"BUSY":
+  pose_result==-EXDEV?"CONTEXT_CHANGED":"CLOCK_ERROR";return 0;}
  bool required;if(mission_profile(&required)){out->reason="WORLD_UNAVAILABLE";return 0;}
  out->modern_command=required;
  if(!planner_current()){out->reason="CALCULATION_FAILED";return 0;}
