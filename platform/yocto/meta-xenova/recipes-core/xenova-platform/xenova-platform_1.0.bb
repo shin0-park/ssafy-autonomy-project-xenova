@@ -10,7 +10,8 @@ SRC_URI = "file://xenova_boot_progress.py file://xenova_boot_status.py file://xe
 FILESEXTRAPATHS:prepend := "${THISDIR}/../../../../scripts:${THISDIR}/../../../../first-install:${THISDIR}/../../../../guests/common:${THISDIR}/../../../../guests:"
 S = "${UNPACKDIR}"
 SRC_URI += " file://xenova_preparation.py"
-SRC_URI += " file://xenova_creation.py file://creation-policy.json.example"
+SRC_URI += " file://xenova_dom0less.py"
+SRC_URI += " file://xenova_creation.py file://creation-policy.json file://creation-policy.json.example"
 SRC_URI += " file://xenova_creation_auto.py file://creation-reconcile-policy.json.example"
 SRC_URI += " file://xenova_drive_binding.py file://provision-xenova-telemetry.py"
 SRC_URI += " file://xenova_telemetry_support.py file://xenova_telemetry_evidence.py file://xenova-telemetry-support file://xenova-telemetry-clock.service file://xenova-telemetry-clock.timer"
@@ -19,6 +20,7 @@ SRC_URI += " file://xenova_domain_identity_native.c"
 SRC_URI += " file://xenova_domain_identities_native.c"
 SRC_URI += " file://xenova_guest_profile.py file://xenova_provisioning.py file://xenova_registration.py file://xenova_registration_hook.py file://xenova_display_sync.py file://xenova-world-install"
 inherit systemd
+SRC_URI += " file://var-volatile-log-journal.mount file://xenova-journal-flush.conf"
 SRC_URI += " file://xenova_display_setup.py file://xenova-display-setup file://xenova-display-check.service"
 
 # 기존 이미지의 Python 코어에 사용자 승인한 표준 JSON 패키지를 추가한다.
@@ -68,12 +70,16 @@ do_install() {
         install -m 0644 "${S}/$module" "${D}${libdir}/xenova/$module"
     done
     install -d "${D}${sysconfdir}/systemd/journald.conf.d" "${D}${sysconfdir}/systemd/system.conf.d"
+    install -d "${D}${localstatedir}/log-persistent/journal" "${D}${systemd_system_unitdir}/systemd-journal-flush.service.d"
+    install -m 0644 "${S}/var-volatile-log-journal.mount" "${D}${systemd_system_unitdir}/var-volatile-log-journal.mount"
+    install -m 0644 "${S}/xenova-journal-flush.conf" "${D}${systemd_system_unitdir}/systemd-journal-flush.service.d/20-xenova-persistence.conf"
     install -m 0644 "${S}/xenova-journald.conf" "${D}${sysconfdir}/systemd/journald.conf.d/20-xenova.conf"
     install -m 0644 "${S}/xenova-system.conf" "${D}${sysconfdir}/systemd/system.conf.d/20-xenova.conf"
     install -m 0644 "${S}/defaults.json" "${D}${sysconfdir}/xenova/defaults.json"
     install -m 0644 "${S}/xenova-auth.conf" "${D}${sysconfdir}/ssh/xenova-auth.conf"
     install -m 0755 "${S}/xenova-first-boot" "${D}${sbindir}/xenova-first-boot"
     install -m 0644 "${S}/xenova_first_boot.py" "${D}${libdir}/xenova/xenova_first_boot.py"
+    install -m 0644 "${S}/xenova_dom0less.py" "${D}${libdir}/xenova/xenova_dom0less.py"
     install -m 0644 "${S}/first_install_contract.py" "${D}${libdir}/xenova/first_install_contract.py"
     install -m 0644 "${S}/xenova_drive_binding.py" "${D}${libdir}/xenova/xenova_drive_binding.py"
     install -m 0644 "${S}/provision-xenova-telemetry.py" "${D}${libdir}/xenova/provision_xenova_telemetry.py"
@@ -95,7 +101,8 @@ do_install() {
     done
     install -m 0644 "${S}/update-xenova-guest-ssh.py" "${D}${libdir}/xenova/update_guest_ssh.py"
     install -d "${D}${datadir}/xenova"
-    # 운영 시간값은 보드 수락 후 별도로 공급한다. 예시를 활성 설정으로 설치하지 않는다.
+    # 승인된 생성 시간 정책은 활성 설정으로, null 예시는 별도 참고 파일로 설치한다.
+    install -m 0600 "${S}/creation-policy.json" "${D}${sysconfdir}/xenova/creation-policy.json"
     install -m 0644 "${S}/creation-policy.json.example" "${D}${datadir}/xenova/creation-policy.json.example"
     install -m 0644 "${S}/creation-reconcile-policy.json.example" "${D}${datadir}/xenova/creation-reconcile-policy.json.example"
     install -m 0644 "${S}/first-install-capabilities.json" "${D}${datadir}/xenova/first-install-capabilities.json"
@@ -118,6 +125,8 @@ FILES:${PN} += "${systemd_system_unitdir}/xenova-boot-status.service ${systemd_s
     ${systemd_system_unitdir}/xenova-vm-shutdown.service \
     ${systemd_system_unitdir}/xenova-vms.service ${systemd_system_unitdir}/xenova-wifi@.service"
 FILES:${PN} += "${systemd_system_unitdir}/xenova-telemetry-clock.service ${systemd_system_unitdir}/xenova-telemetry-clock.timer"
+FILES:${PN} += "${systemd_system_unitdir}/var-volatile-log-journal.mount ${systemd_system_unitdir}/systemd-journal-flush.service.d/20-xenova-persistence.conf"
 FILES:${PN} += "${systemd_system_unitdir}/xenova-display-check.service"
 FILES:${PN} += "${systemd_system_unitdir}/xenova-telemetry-evidence.service ${systemd_system_unitdir}/xenova-telemetry-evidence.timer ${sysconfdir}/systemd/system/xenconsoled.service.d/20-xenova-evidence.conf"
 CONFFILES:${PN} += "${sysconfdir}/xenova/cpu-policy-preset.json ${sysconfdir}/modprobe.d/xenova-wifi.conf ${sysconfdir}/xenova/execution-policy.json ${sysconfdir}/xenova/defaults.json ${sysconfdir}/ssh/xenova-auth.conf ${sysconfdir}/systemd/journald.conf.d/20-xenova.conf ${sysconfdir}/systemd/system.conf.d/20-xenova.conf"
+CONFFILES:${PN} += "${sysconfdir}/xenova/creation-policy.json"

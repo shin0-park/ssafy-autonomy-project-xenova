@@ -148,6 +148,38 @@ CONTROL_PUBLISH_UNCONFIRMED / CONTROL_APPLY_UNCONFIRMED 등으로 남기고 STOP
 현재 준비를 확인한 운영자는 새 요청으로 재무장할 수 있다. 저장 상태·retained 충돌은
 CONTROL_AUTHORITY_CONFLICT이며 원본/복원 근거를 확인해야 한다. 임의 초기화하지 않는다.
 
+## Pi 실차 Gateway 자동 시작
+
+root 전용 `/etc/xenova/gateway.env`에 warm, A/B 등록 UUID, 기존 MQTT 계정,
+차량 한계, feedback-3 설정과 timeout을 지정한다. USB 어댑터는
+`ls -l /dev/serial/by-id/`로 확인하고 해당 경로 전체를 `XENOVA_GATEWAY_SERIAL_PORT`에 넣는다.
+포트가 비어 있으면 Gateway가 기본 `/dev/ttyUSB0`를 사용하므로 설치 전에 이 값을 채운다.
+
+운영 env가 있으면 Recovery Config가 factory 설정을 생략한다.
+A/B 연결은 등록된 UUID, 앱 모델, 기존 drive·telemetry 인증 파일 경로를
+[Recovery 설정 예시](../dom0-manager/deploy/drive-rejoin.example.json) 형식으로
+`/etc/xenova/drive-rejoin.json`에 등록한다. warm의 `readiness_profile`은
+`warm-drive-1`이며, 앱 모델은 설치된 펌웨어의 선언을 따른다. 운영 env와 JSON은
+root:root 0600으로 둔다. [Recovery Worker drop-in 예시](deploy/90-drive-rejoin.conf.example)를
+`/etc/systemd/system/xenova-recovery-worker.service.d/90-drive-rejoin.conf`로 설치한다.
+Yocto 패키지는 세 배포 예시를 모두 `/usr/share/xenova`에 설치한다.
+
+USB 시리얼의 자동 시작에는 [Gateway drop-in 예시](deploy/90-esp32-serial.conf.example)와
+[udev 규칙 예시](deploy/90-xenova-esp32.rules.example)를 사용한다.
+`SERIAL_BY_ID`를 해당 링크의 파일명으로, `ESP32_DEVICE_UNIT`을
+`systemd-escape --path --suffix=device "$serial_port"`의 출력으로 바꾼다.
+각각 `/etc/systemd/system/xenova-gateway.service.d/90-esp32-serial.conf`와
+`/etc/udev/rules.d/90-xenova-esp32.rules`에 설치한다. udev가 부팅 또는 재연결 때
+해당 장치를 감지하면 Gateway를 시작하고, systemd는 장치가 빠지면 Gateway를 정지한다.
+
+설치 후 `systemctl daemon-reload`와 `udevadm control --reload-rules`를 실행한다.
+`systemctl enable xenova-gateway.service`를 실행한 보드는
+`systemctl disable xenova-gateway.service`로 부팅 대상에서 Gateway를 뺀다.
+Recovery 설정 적용에는 `systemctl restart xenova-recovery-worker.service`를 사용한다.
+설치 당시 장치가 이미 연결되어 있으면 `systemctl start xenova-gateway.service`로
+한 번 시작한다. `python3 -m xenova_gateway.client context`를 실행해
+시작 직후 `SAFE_STOP`, `DISARMED`, `output_permitted=false`를 확인한다.
+
 ## 권위 원본 진단과 재확인
 
 다음 로컬 도구는 root 전용이며 broker·시리얼·VM을 조작하지 않는다. 실제 데이터 마운트를
@@ -405,7 +437,7 @@ python3 -m xenova_gateway --sink serial --serial-port /dev/ttyUSB0
 | `--host` / `--port` | `XENOVA_GATEWAY_BROKER_HOST` / `_PORT` | `127.0.0.1` / `1883` | dom0 Mosquitto |
 | `--username` / `--password` | `XENOVA_GATEWAY_BROKER_USERNAME` / `_PASSWORD` | `gateway` / 없음 | 비밀번호는 환경변수로 (ps 에 보이지 않게) |
 | `--sink` | `XENOVA_GATEWAY_SINK` | `mock` | `mock`(기록만) / `serial` |
-| `--serial-port` / `--serial-baud` | `XENOVA_GATEWAY_SERIAL_PORT` / `_BAUD` | `/dev/ttyUSB0` / `115200` | |
+| `--serial-port` / `--serial-baud` | `XENOVA_GATEWAY_SERIAL_PORT` / `_BAUD` | `/dev/ttyUSB0` / `115200` | 설치한 펌웨어의 속도를 명시한다. `vehicle/ESP32` feedback-3 펌웨어의 개발용 기본값은 `460800` |
 | `--frame-log` | `XENOVA_GATEWAY_FRAME_LOG` | 없음 | 목 싱크가 프레임을 한 줄씩 기록할 파일, `-` 는 표준출력 |
 | `--start-mode` | `XENOVA_GATEWAY_START_MODE` | `AUTO` | `SAFE_STOP` 이면 수동 명령이 올 때까지 정지 (시나리오 F5 "자동 출발 없음") |
 | `--retained-wait-s` | `XENOVA_GATEWAY_RETAINED_WAIT_S` | `1.0` | 시작 시 이전 `vehicle/control` 을 기다리는 시간 |
@@ -612,6 +644,9 @@ sample CRC domain은141B다. cap 부족·센서 오류·누락은 ToF만 폐기�
 원 capture 시각·CRC·generation/instance와 TTL을 보존한1×1 `TofObservation`을 기존 J port로 보낸다.
 ToF는 근거리 장애물 HIT-only이며 정상 거리·NO_TARGET·out-of-range를 FREE로 carve하지 않는다.
 모델·FOV·측정 오차·native 상태 매핑·baud/율과 물리 수락은 별도 확인한다. 새 thread/serial handle은 없다.
+근거리 제동을 하는 MCU(cap0x1000)는 표본 quality의 앞 막힘8/뒤 막힘16과 DRIVE의 REJECTED/reason21로 알린다.
+Gateway는 두 bit를 odometry에 넘기지 않고 view의 `proximity_front_blocked`/`proximity_rear_blocked`로 내며,
+그 거절을 `DEVICE_REJECTED`·`DEVICE_APPLY_TIMEOUT`으로 묶지 않는다. 막힌 방향의 DRIVE를 미리 막지는 않는다.
 [정확 계약과 시험 경계](../../../docs/contracts/gateway-feedback-3.md#91-optional-tof의-합의-wire와-선택형-pi-연결)를 따른다.
 
 actor는 권한·입력·기한을 판정하고, serial owner 하나가 실제 출력/feedback을 소유한다.

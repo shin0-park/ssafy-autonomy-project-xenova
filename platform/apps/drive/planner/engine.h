@@ -8,11 +8,14 @@
 #include "parking.h"
 #define DE_PATH_SLOTS 3
 enum de_result { DE_OK,DE_BUSY,DE_INPUT,DE_WAITING,DE_MAP,DE_POSE,DE_PATH,
- DE_EXPIRED,DE_CHANGED,DE_STATE,DE_LIMIT,DE_CANCELLED,DE_CLOCK,DE_FRAME,DE_CONFIGURATION,DE_REFERENCE };
+ DE_EXPIRED,DE_CHANGED,DE_STATE,DE_LIMIT,DE_CANCELLED,DE_CLOCK,DE_FRAME,DE_CONFIGURATION,DE_REFERENCE,DE_DEADLINE };
+/* Path registration progresses independently of the driving episode phase. */
+enum de_episode_handoff { DE_EPISODE_IDLE,DE_EPISODE_PLANNING,DE_EPISODE_PASS_PLANNING,
+ DE_EPISODE_REQUEST_READY,DE_EPISODE_AWAITING_RECEIPT };
 /* Tracker, supervisor, state exporter and one planner preparation probe. */
 #define DE_READERS 4
 struct de_path_slot {struct lp_path path;struct lp_tracking_geometry tracking_geometry;
- atomic_uint generation,leases[DE_READERS];atomic_bool writing;bool tracking_prepared;uint64_t scene_generation;};
+ atomic_uint generation,leases[DE_READERS];atomic_bool writing;bool tracking_prepared,lane_guide;uint64_t scene_generation;};
 struct de_reference {unsigned slot;uint32_t generation,lease;};
 /* Actual successful tracker sample, separate from immutable registered Core/ref.
  * Missing/exact-meter mismatch withholds a progress export, not numeric clock
@@ -46,8 +49,9 @@ struct drive_engine {
  struct tr_intent task;struct tr_basis basis;
  struct lp_tracker progress_snapshot;uint32_t progress_generation;uint64_t planning_vehicle_pi_us;
  struct dw_handle planning_map;const struct dw_snapshot *planning_snapshot;
- struct de_reference planning_path;bool planning,plan_finalized,plan_valid;atomic_bool stopping,path_invalidated;int current;
+ struct de_reference planning_path;bool planning,plan_finalized,plan_valid,planning_startup;atomic_bool stopping,path_invalidated;int current;
  uint32_t epoch,next_generation,next_lease;uint64_t path_revision;
+ atomic_uint startup_hold_generation;
  atomic_ullong completed,plans,discarded;atomic_uint requested;
  uint32_t started;atomic_int last_reason;
  bool receive_pending,receive_awaiting,apply_pending,apply_valid;struct dw_handle receive_handle;
@@ -63,8 +67,8 @@ struct drive_engine {
  atomic_int search_reason,last_state_result,last_world_result;struct lp_budget budget;
  unsigned search_outcomes[LP_CLOCK+1];enum lp_result first_search_failure;
  /* One planner owner mutates behavior; tracker reads immutable path snapshots. */
- atomic_bool behavior_enabled,local_owner,episode_transition,behavior_failed,facts_current;
- bool episode_request_ready,episode_receipt_pending;
+ atomic_bool behavior_enabled,local_owner,behavior_failed,facts_current;
+ _Atomic enum de_episode_handoff episode_handoff;
  struct db_limits behavior_limits;struct dp_limits parking_limits;struct db_facts facts;
  struct db_episode episode,restore_episode;struct dp_state parking;
  struct lp_config parking_work_config;

@@ -259,7 +259,7 @@ static struct state_slot copies[2];
 static char in_topic[XM_TOPIC_MAX],out_topic[XM_TOPIC_MAX];
 static struct k_thread map_thread,link_thread;
 K_THREAD_STACK_DEFINE(map_stack,8192);
-K_THREAD_STACK_DEFINE(link_stack,8192);
+K_THREAD_STACK_DEFINE(link_stack,12288);
 K_MUTEX_DEFINE(input_context_lock);
 K_MUTEX_DEFINE(applied_lock);
 struct guest_clock_slot {
@@ -552,14 +552,18 @@ int dl_direction_get(bool manual,xenova_drive_DirectionGateWitness *out,uint64_t
     now-vehicle.pi_sample_us+vehicle.clock_error_us>lp_selected_config.pose_age_us)return -EXDEV;
  return 0;
 }
+/* Caller holds input_context_lock. */
+static bool mission_current(uint64_t now){
+ uint64_t guest=clock_us();
+ return guest&&guest<=current_clock.expires_guest&&context_available&&clock_available&&mission_available&&
+  current_mission.control_generation==control_generation&&current_mission.issued_pi_us<=now&&
+  bytes_hex(current_mission.owner_vm.bytes,16,active_vm,true)&&
+  (current_mission.kind!=2||now<current_mission.mission_deadline_pi_us);
+}
 int dl_mission_get(xenova_drive_MissionGrant *out,uint64_t now){
  if(!out)return -EINVAL;
  if(k_mutex_lock(&input_context_lock,K_NO_WAIT))return -EBUSY;
- uint64_t guest=clock_us();
- int rc=!guest||guest>current_clock.expires_guest||!context_available||!clock_available||!mission_available||
-  current_mission.control_generation!=control_generation||current_mission.issued_pi_us>now||
-  !bytes_hex(current_mission.owner_vm.bytes,16,active_vm,true)||
-  (current_mission.kind==2&&now>=current_mission.mission_deadline_pi_us)?-EAGAIN:0;
+ int rc=mission_current(now)?0:-EAGAIN;
  if(!rc)*out=current_mission;
  k_mutex_unlock(&input_context_lock);return rc;
 }
@@ -602,11 +606,16 @@ int dl_budget_submit(const xenova_drive_MissionBudgetRequest *request,const uint
  }
  k_mutex_unlock(&input_context_lock);return rc;
 }
-int dl_budget_take(xenova_drive_MissionBudgetRequest *request,xenova_drive_MissionBudgetReply *reply){
- if(!request||!reply)return -EINVAL;
+int dl_budget_take(xenova_drive_MissionBudgetReply *reply,xenova_drive_MissionGrant *grant,uint64_t now){
+ if(!reply||!grant)return -EINVAL;
  if(k_mutex_lock(&input_context_lock,K_NO_WAIT))return -EBUSY;
  int rc=budget_pending&&budget_reply_available?0:-EAGAIN;
- if(!rc){*request=budget_request;*reply=budget_reply;budget_pending=budget_send_pending=budget_reply_available=false;}
+ if(!rc){
+  *reply=budget_reply;
+  if(mission_current(now))*grant=current_mission;
+  else memset(grant,0,sizeof(*grant));
+  budget_pending=budget_send_pending=budget_reply_available=false;
+ }
  k_mutex_unlock(&input_context_lock);return rc;
 }
 void dl_snapshot_request(void){atomic_set(&snapshot_requested,1);}
@@ -1195,6 +1204,7 @@ static void state_step(void){
       /* Codec knowledge does not install the route status/State/apply consumer. */
       if(!role){p->has_supported_state_features=true;
        p->supported_state_features=DW_STATE_FEATURES|DW_TASK_REFERENCE|DW_EPISODE|DW_OPERATION;
+       p->has_supports_proximity_facts=true;p->supports_proximity_facts=true;
        #if defined(CONFIG_XENOVA_DRIVE_ROUTE)
        if(dl_route_installed())p->supported_state_features|=DW_ROUTE_STATE;
        #endif
