@@ -21,12 +21,15 @@ RPi 주행 앱 입력이다. `kind=test`이며 실차 측정·장치 승인·주
 코스 생성기는 `platform/apps/simulator/tools/jetson-course-geometry.json`에서 한 차로의
 폭, 차체 길이·폭, 축간거리, 카메라 높이를 m 단위로 읽는다. 차로 폭을 바꾸면 양쪽 차로를 포함한
 도로 폭과 분리선·주차장 연결·콘 좌표를 함께 계산한다. 차체 길이로 뒤 차축 기준
-출발점을 다시 계산한다. 축간거리 20cm와 앞뒤 돌출 대칭 조건에서는 길이 38cm가 뒤 차축에서
-앞 29cm·뒤 9cm와 일치한다.
+출발점을 다시 계산한다. 축간거리 18cm와 앞뒤 돌출 대칭 조건에서는 길이 38cm가 뒤 차축에서
+앞 28cm·뒤 10cm와 일치한다.
 
-차체 폭 21cm·길이 38cm, 카메라 높이 14cm, 좌우 최대 조향각 ±40°, 흰 테이프 폭
-12mm는 `jetson-course-measured.json`에 기록했다. 합성 자전거 모델은 그 각도와
-축간거리 20cm에서 뒤 차축 최소 회전반경 약 23.8cm를 계산한다. 실차의 좌우
+2026-11-15 재측정값인 차체 폭 23cm·길이 40cm, 축간거리 16.7cm, 카메라 렌즈 높이 14.2cm,
+좌우 최대 조향각 0.35rad(≈20.05°), 흰 테이프 폭 12mm는 `jetson-course-measured.json`에
+기록했다. 합성 자전거 모델은 그 각도와 축간거리에서 뒤 차축 최소 회전반경 약 46cm를 계산한다.
+이전 기록(폭 21cm·길이 38cm·축간 18cm·카메라 14cm·±40°)으로 만든 R45 결과와 코스·Scene은
+옛 값에 결합돼 있다. 새 값의 코스·Scene 재생성은 아직 하지 않았다. 카메라 숙임각은 실차 보정 뒤에 반영한다.
+주행 VM 쪽 실차 프로필은 [xenova-rc-1](xenova-rc-1.md)에 따로 둔다. 실차의 좌우
 조향 보정에는 각 명령에서 실제 뒤 차축 회전반경을 쓴다. 테이프 폭은 코스의
 물리 치수이며, 차체 겹침 허용량은 Pi 차로 검사에서 별도로 다룬다.
 기존 코스 파일을 기준으로 만든 Scene은 원 SHA에 결합되므로, 측정값 시험은 별도 출력으로 만든다.
@@ -45,6 +48,9 @@ Pi는 World의 차로 경계를 받아 계획과 충돌 검사에 쓴다. Jetson
 투영에 쓰고, `lane_width_m ± lane_width_tolerance_m`를 차로 인식의 폭 범위로 쓴다.
 양쪽 경계가 관측됐을 때는 관측한 위치가 유지된다. Pi의 `front`·`rear`·`half_width`·
 `wheelbase`는 같은 차체에서 생성한 설정을 읽는다.
+
+흰선 폭과 추가 돌출 허용치는 차체 경계 검사에 사용한다. 좁은 차로 추종은 도착 차로의
+폭과 차체 여유로 선택한다. `narrow_lane_speed_mps`는 선택적으로 지정하는 추종 속도 상한이다.
 
 `margin`은 선택한 시험 profile에서 고정하는 차체 여유다. `tracking_guard`는 실제 추종 오차에
 대해 별도로 조절하는 절대 거리(m)다. 둘 다 `course-clearance-narrow-test.json`에서
@@ -141,7 +147,8 @@ python3 -B platform/scripts/package-xenova-drive-template.py \
 선택 primitive TU를 검사한다. 포장에는 실제 ARM `BUILD_RECEIPT.json`과 payload가
 필요하다. development template은 `xenova-zephyr-drive-development-1.0.0` /
 `zephyr-drive-development-arm64`이며 새 release version을 명시해야 한다.
-`--development-bundle`을 생략하면 기존 저장소 입력이 선택된다.
+R45 실측 치수의 18cm 축간거리를 적용하려면 위 절차에서 생성한 번들을
+`--development-bundle`로 지정한다. 이 옵션을 생략하면 기본 개발 입력이 선택된다.
 
 이 선택은 기본 LAB release `1.0.8`, factory/seed/VM 설정을 자동 변경하지 않는다.
 실제 포장 결과의 manifest/firmware SHA로 A/B asset·seed·release 선택을 갱신하고
