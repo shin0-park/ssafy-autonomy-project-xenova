@@ -324,9 +324,18 @@ class Feedback3SerialSink(FeedbackSerialSink):
             row['first_applied_pi_lower_us']=evidence['applied_pi_lower_us']
             row['first_applied_pi_upper_us']=evidence['applied_pi_upper_us']
         if seq==self.latest_command:self.last_report=evidence
-        if status==2:
-            try:self.events.put_nowait(evidence)
-            except __import__('queue').Full:self._fail('DEVICE_EVIDENCE_OVERFLOW')
+        if status==2:self._queue_applied(row,evidence)
+
+    def _queue_applied(self,row,evidence):
+        """Queue an ordinary STOP acknowledgement only when its observed state changes."""
+        ordinary_stop=row['kind']==2 and not row['witness'].get('command',{}).get('next_direction')
+        stationary=evidence['physical_stop']
+        if ordinary_stop and 'queued_stop_state' in row and row['queued_stop_state'] is stationary:return
+        try:self.events.put_nowait(evidence)
+        except __import__('queue').Full:
+            self._fail('DEVICE_EVIDENCE_OVERFLOW')
+            return
+        if ordinary_stop:row['queued_stop_state']=stationary
 
     def _sample(self,sample,stamp,left,right,quality,steer,error,lease,now):
         if now>=lease['expires'] or sample>=2**63 or stamp>=2**63:raise FeedbackError('sensor3 lease/counter')

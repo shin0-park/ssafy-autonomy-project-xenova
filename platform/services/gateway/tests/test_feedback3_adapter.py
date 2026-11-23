@@ -3,6 +3,7 @@ from dataclasses import replace
 import importlib.util
 import os
 from pathlib import Path
+from queue import Queue
 import time
 from types import SimpleNamespace
 from uuid import UUID,uuid4
@@ -79,3 +80,15 @@ def test_clockless_stop_is_physical_only_and_old_job_cannot_hold(link):
     wait(lambda:sink.matched_stop is not None)
     assert sink.direction_witness(A,'autonomous',SimpleNamespace(generation=7),int(time.monotonic()*1e6)) is None
     assert COMMAND3.unpack(sink.matched_stop.command_payload)[3:8]==(bytes(16),0,0,0,0)
+
+
+def test_duplicate_ordinary_stop_applied_does_not_fill_evidence_queue():
+    sink=SimpleNamespace(events=Queue(maxsize=2),_fail=pytest.fail)
+    row=dict(kind=2,witness=source(next_direction=0))
+    for sequence in range(150):
+        Feedback3SerialSink._queue_applied(sink,row,dict(physical_stop=False,sequence=sequence))
+    for sequence in range(150,300):
+        Feedback3SerialSink._queue_applied(sink,row,dict(physical_stop=True,sequence=sequence))
+    assert sink.events.get_nowait()==dict(physical_stop=False,sequence=0)
+    assert sink.events.get_nowait()==dict(physical_stop=True,sequence=150)
+    assert sink.events.empty()
