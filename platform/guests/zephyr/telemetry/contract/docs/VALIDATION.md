@@ -19,7 +19,7 @@ python tools/validate_contract.py --self-test --report docs/validation-results.j
 
 개별 결과는 `validation-results.json`, 파일/토픽/QoS/retain은 `../fixtures/manifest.json`에 있다.
 
-## 이번에 검증한 것
+## 합성 시험의 검증 범위
 
 구조뿐 아니라 topic/VM/type 일치, 복합 ID, decimal u64/i64 범위, unit/catalog 일치, 오류/null,
 시간 순서·UTC 품질, 원본32bit counter, histogram count·quantile 상한, 스택 범위,

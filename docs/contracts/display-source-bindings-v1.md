@@ -33,7 +33,7 @@ origin/binding 불일치를 성공으로 반환하지 않는다. CLI 소비자�
 
 설정 공급·이번 HTTP 연결·MQTT/Agent/앱의 수신·현재 readiness는 다른 단계다.
 `check --live`의 connected는 feed/relay/guest-data/UI의 HTTP 왕복과 relay 무인증 401만 확인한다.
-정확한 설치·명령·실패/회복 절차는 [제공물 README](../../platform/services/display/router/deploy/guest-display/README.md#표시-담당-선택과-설치-확인)를 따른다.
+정확한 설치·명령·실패/회복 절차는 [표시 설치와 역할 교체](../platform/deployment-operations.md#display-first-install)를 따른다.
 
 ## 수신과 표시
 
@@ -50,6 +50,6 @@ origin/binding 불일치를 성공으로 반환하지 않는다. CLI 소비자�
 
 스냅샷에는 `binding_scope`, `mqtt_subscriptions`, 소스별 `subscription_status`를 추가한다. 실제 MQTT 어댑터는 구독을 추적하며 주입 시험 소스는 untracked, 지원하지 않는 Agent는 unsupported로 구분한다. 구독 거절을 앱 미수신이나 VM 정지와 혼동하지 않는다.
 
-UUID·토픽 대조는 발행자 인증을 대신하지 않는다. 실제 계정/ACL, domU 네트워크, 배포된 송신기, 실행 세대와 실제 VM 부팅의 대응은 별도 확인 대상이다. C 클라이언트 boot_id를 검증된 OS 부팅 ID로 취급하지 않는다. [의존성 목록](../design/display-source-dependencies.md)을 따른다.
+UUID·토픽 대조는 발행자 인증을 대신하지 않는다. 실제 계정/ACL, domU 네트워크, 배포된 송신기, 실행 세대와 실제 VM 부팅의 대응은 별도 확인 대상이다. C 클라이언트 boot_id를 검증된 OS 부팅 ID로 취급하지 않는다. 게스트 등록·송신과 실제 수신 검증을 각각 확인한다. 초기 조사 범위는 [253번 수집 이력](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/design/display-source-collection-plan.md), 결과는 [화면 검증 요약](../verification/display.md#console)에 있다.
 
-이 단계는 수신·표시 규칙을 보완한다. 주행 모드/제어권 변경, VM 조작, 송신 코드 복제, 외부 페이지 라우팅은 수행하지 않는다. [2단계 검증](../verification/display-253-step2.md)에 합성 시험과 실제 게스트 미검증 범위를 구분했다.
+이 단계는 수신·표시 규칙을 보완한다. 주행 모드/제어권 변경, VM 조작, 송신 코드 복제, 외부 페이지 라우팅은 수행하지 않는다. [2단계 검증](../verification/display.md#console)에 합성 시험과 실제 게스트 미검증 범위를 구분했다.

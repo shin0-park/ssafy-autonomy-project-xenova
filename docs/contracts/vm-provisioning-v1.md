@@ -265,7 +265,7 @@ launch/기록 실패·start 실패·API 부재가 로컬 등록을 rollback하�
 
 구형 `registration-notify` 명령은 계획/실행/JSON/별칭까지 제거했다. 하위 직접 Spring sender와
 `registration-notification.json`·token JSON·설치 예시도 제거했다. 수동 요청은 위 인증된 curl이다.
-과거 결과/검증 이력은 보존한다. 설치 시 옛 프로세스 drain·기존 파일의 운영 정리는 [배포 절차](../platform/deployment-readiness.md#registration-api)를 따른다.
+과거 결과/검증 이력은 보존한다. 설치 시 옛 프로세스 drain·기존 파일의 운영 정리는 [배포 절차](../platform/deployment-operations.md#registration-api)를 따른다.
 
 ## 재현과 제공 수준
 
@@ -273,5 +273,5 @@ launch/기록 실패·start 실패·API 부재가 로컬 등록을 rollback하�
 `test_xenova_signal_profiles.py`다. native hash·격리 broker·HTTP socket/process·실제 Agent parser를 사용한다.
 mount/guest OS/Store 및 Spring DB는 명시 fixture다. 실제 ARM 번들을 지정하는 factory 시험은
 `XENOVA_ACTUAL_DRIVE_TEMPLATE=/absolute/drive-template`로 실행한다. 대체 firmware를 만들지 않는다.
-명령/후보·package·원자료는 [검증 보고](../verification/recovery-scenario-closure-20261030.md#vm-provisioning-integration)에 연결한다.
+명령/후보·package·원자료는 [검증 보고](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#vm-provisioning-integration)에 연결한다.
 실제 제품 상위 연결·새 Linux rootfs 생성·운영 설치·실보드 인증/앱/차량·7번은 별도다.

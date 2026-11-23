@@ -5,8 +5,8 @@ Gateway는 모드·owner·출력 허가를 구분하고, 현재 허용된 앱 �
 책임이다. PUBACK·준비 보고·시리얼 쓰기 수락은 장치의 적용 ACK가 아니다.
 
 현재 warm 제공자는 별도 프로세스용 `GatewayClient`·실제 UDS 수신부와 원 결과 조회·지원 취소/종결을 제공한다.
-[호출·상태·장치 계약](../../../docs/contracts/gateway-provider-v1.md), [Worker 연결 위치](../../../docs/requests/20261029-request-recovery-worker.md),
-[동일 후보 검증](../../../docs/verification/recovery-scenario-closure-20261030.md#gateway-provider)을 먼저 읽는다.
+[호출·상태·장치 계약](../../../docs/contracts/gateway-provider-v1.md), [Worker 연결 위치](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/20261029-request-recovery-worker.md),
+[동일 후보 검증](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#gateway-provider)을 먼저 읽는다.
 설치 후보의 `python3 /usr/share/xenova/gateway-examples/provider_roundtrip.py`는 실제 별도 Gateway process/socket으로
 제출·동등 replay·값 충돌·조회·취소를 실행한다. 앱/Xen/output은 소유 fixture다.
 G2의 기존 JSON adapter는 유지하며 신규 실제 path/계산은
@@ -121,7 +121,7 @@ broker 주소·계정은 기존 `--host/--port/--username`과 `XENOVA_GATEWAY_BR
 바이트를 TCP로 PC 시뮬레이터(`--input frames --frame-listen 0.0.0.0:7600`)에 보낸다.
 연결 실패·끊김은 시리얼 오류와 같이 SinkError(출력 금지)로 처리된다. TCP 출력도 차량 한계 검증을 유지한다.
 Gateway의 정규 recipe/unit과 client subpackage가 제공된다. unit은 disable이며 활성 env·Authority 초기화·재무장을 만들지 않는다.
-현재 payload/의존성·설치 수준은 [배포 준비](../../../docs/platform/deployment-readiness.md)를 따른다.
+현재 payload/의존성·설치 수준은 [배포 준비](../../../docs/platform/deployment-operations.md)를 따른다.
 
 정지/Standby에서도 앱 준비를 확인한다. 적합한 다른 VM이 있으면 선택할 수 있지만,
 재시작·신원 미확인·전환 중·transport 상실·시리얼 오류 때는 출력을 금지한다.
@@ -424,7 +424,7 @@ Gateway를 target site-packages에 설치한다. 이 경로에서는 개발 소�
 unit은 기본 disable이고 `/usr/share/xenova/gateway.env.example`만 제공한다.
 승인한 root 전용 `/etc/xenova/gateway.env`·차량 한계·Authority/binding을 공급한 뒤 별도 설치 수락을 진행한다.
 설치가 Authority 초기화·재무장·출력 허가를 뜻하지 않는다.
-[배포 단위·교체·7번 입력표](../../../docs/platform/deployment-readiness.md)를 따른다.
+[배포 단위·교체·7번 입력표](../../../docs/platform/deployment-operations.md)를 따른다.
 
 ```bash
 # 개발 PC에서만 각 프로젝트 경로를 PYTHONPATH로 연결한다. target은 site-packages를 사용한다.

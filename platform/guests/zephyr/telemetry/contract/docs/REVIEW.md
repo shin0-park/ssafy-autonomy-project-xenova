@@ -22,7 +22,7 @@
 
 ## 중요한 미보장
 
-- README/RESULT의 API·의미를 근거로 설계했다. Diagnostics C 원본 전체 diff나 실보드 산출물은 이 작업에서 검증하지 않았다. 필드 매핑은 Codex가 실제 작업방과 대조해야 한다.
+- 설계 근거는 `README.md`와 `RESULT.md`에 기록된 API와 관측값의 의미다. Diagnostics C 전체 diff와 실보드 산출물은 검토 범위에 포함되지 않았다. 필드 매핑의 검증 기준은 대상 버전의 Diagnostics 소스다.
 - 실제 timer frequency, thread 상태, heap 숫자는 Golden으로 증명하지 않는다.
 - 이 패키지의 Python reference consumer는 작은 고정 시나리오용이다. 운영용 bounded broker·DB·device registry·clock-sync 구현이 아니다.
 - UTC를모르는상태에서수신시각만으로end-to-end 지연을정확히계산할수없다. receipt lease를source freshness보장으로명명하지않는다.
@@ -31,7 +31,7 @@
 - 낮은우선순위Publisher도긴critical section·interrupt-disabled thread scan의지연을없애주지않는다.
 - 실제주행알고리즘과safe handoff조건은이계약이새로만들지않는다. 신선한Telemetry라는이유만으로제어권을주지않는다.
 
-## 후속 구현에서 반드시 다시 확인할 것
+## 구현 검증 항목
 
 1. 실제 Kconfig/heap/stack/cycle counter와컴파일결과.
 2. guest boot/Publisher ID의재부팅·다중VM고유성. test PRNG 배제.

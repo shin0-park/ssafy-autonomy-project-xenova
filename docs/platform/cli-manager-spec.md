@@ -1300,7 +1300,7 @@ VM 복구 성공으로 바꾸지 않는다. 수습한 terminal 기록의 재요�
 stopped 의도에서 수습 성공을 이유로 VM을 시작하지 않는다. 지원 근거가 없으면 원 기록과
 진단 사유를 보존해 플랫폼 담당자에게 전달한다. host reboot를 일반 해제 수단으로 쓰지 않는다.
 Worker의 final 결과 재확인·Coordinator 바인딩 종단 연결은
-[담당자 인수 요청](../requests/2026-10-27-recovery-health-ctrl.md#d03-worker)이다.
+[담당자 인수 요청](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/2026-10-27-recovery-health-ctrl.md#d03-worker)이다.
 Gateway의 정상 권위 원본은 별도 [로컬 진단·재확인](../../platform/services/gateway/README.md#권위-원본-진단과-재확인)을
 사용한다. 이는 Manager/Worker가 Authority를 쓰는 경로나 손상 backup의 자동 복원이 아니다.
 
@@ -3765,7 +3765,7 @@ host_boot_id와 lifecycle_generation은 해당 수락의 host·VM 수명 문맥�
 기한이 없으면 deadline/만료 여부는 null이며 새 기한을 발급하지 않는다. accepted는
 실제 종료 완료가 아니다. completion은 pending/failed/completed/superseded를 구분한다.
 `phase=uncertain`·수습 오류를 completion=pending이라는 이유만으로 자동 재시도 가능한 접수로
-바꾸지 않는다. FastAPI·Spring의 구조적 전달은 [연동 요청서](management-integration-request.md)의
+바꾸지 않는다. FastAPI·Spring의 구조적 전달은 [VM 관리 API 연동](management-api-integration.md)의
 별도 구현·수락 대상이다.
 
 내구 저장 직후 호출자가 종료돼도 원 key의 stop 재전달이 같은 operation/revision/deadline을
@@ -4101,7 +4101,7 @@ start·설정/자원/CPU·복구·legacy writer는 대상 보호를 존중한다
 실행 종료·상속 FD 부재 확인 후에만 기존 원 key 재개를 허용한다. 원 결과 조회 자체가
 자동 실행기는 아니다. gate/세대/의도/원 기록/검사 root 변경은 옛 검사 채택을 막는다.
 [실제 잠금 순서](management-boundaries.md#lifecycle의-대상-소유와-공통-잠금)와
-[후속 수락](../verification/recovery-scenario-closure-20261030.md#stage55-followup)을 참조한다.
+[후속 수락](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#stage55-followup)을 참조한다.
 
 purge는 RETIRED → PURGING → PURGED이며 완료 시 generation+1이다. 소유 inventory의 dev/inode/종류·단일 hardlink·symlink·Xen 연결·loop·mount·열린 프로세스를 확인하고 원본/타 VM/공유 자산을 보호한다. 중간 실패 후 같은 키로 잔여 자산을 판정하며 UUID tombstone·이력은 남긴다.
 
@@ -4290,7 +4290,7 @@ Linux create의 budget_ms는 [별도 유한 생성 정책](#creation-deadline)�
 전달한다. 상위 HTTP timeout을 취소로 간주하지 않는다. 새 슬롯 시도는 무대기이고
 수락 재검사 전에 이번 호출의 초기 잔여 예산을 확인한다.
 HTTP의 VM mutex·직렬화 분리는 아직 연결되지 않았다. 구체적인 담당 범위는
-[관리 요청 연동 요청서](management-integration-request.md)를 따른다.
+[VM 관리 API 연동](management-api-integration.md)를 따른다.
 
 <a id="read-concurrency"></a>
 #### 일반 조회의 동시 실행과 정합성
@@ -4328,7 +4328,7 @@ HTTP의 VM mutex·직렬화 분리는 아직 연결되지 않았다. 구체적�
 기존 `snapshot`은 마지막 성공/오류와 나이를 가진 파생 관측이다. 새 TTL cache·관측 daemon·DB는
 추가하지 않았다. 구성의 ipv4는 설정/예약 주소이고 app_readiness=unknown은 앱 준비 미확인이다.
 Xen 상태를 Agent 정상이나 장치 출력 허가로 승격하지 않는다. 제품 HTTP의 threadpool·직렬화·
-polling 및 응답 역전 연결은 [담당자 요청서](../requests/20261029-request-http-spring-ui.md#반복-조회와-제어-진행성-연결)의 별도 수락이다.
+polling 및 응답 역전 연결은 [담당자 요청서](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/20261029-request-http-spring-ui.md#반복-조회와-제어-진행성-연결)의 별도 수락이다.
 
 정상/오류는 [envelope](#contract-response)를 반환한다. Python에서는 dict의 ok/data/error를 확인하며 CLI 종료 코드는 별도로 적용하지 않는다. CLI delete/status/recover-once 별칭을 그대로 Python action으로 옮기지 않고 각각 retire/list/recover_once를 호출한다.
 
@@ -4425,7 +4425,7 @@ CPU_POLICY_INVALID/CPU_NOT_READY/CPU_APPLY_INCOMPLETE의 위 상태코드는 권
 ## 호출 경로별 시간 예산과 연동 상태
 
 이 절의 현재 구현 대조는2026-11-05 소스 기준이다. 이전 설치본의 대기·실패 측정은
-[측정 이력](../verification/platform-management-boundaries-history.md)에 보존하며 현재 연결 상태로 읽지 않는다.
+[측정 이력](../verification/platform.md#management)에 보존하며 현재 연결 상태로 읽지 않는다.
 Q는 threadpool·VM/resource mutex 대기, S는 SerializedManager 대기, L은 하위 잠금,
 E는 검증·실행, P는 필수 저장·반환, R은 기존 결과의 제한된 재확인이다.
 

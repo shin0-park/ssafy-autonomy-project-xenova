@@ -22,16 +22,22 @@ DOCUMENTATION = (
     "docs/platform/build-guide.md", "docs/platform/cli-manager-spec.md",
     "docs/platform/README.md", "docs/platform/management-boundaries.md",
     "docs/platform/management-boot-boundaries.md", "docs/platform/cpu-layout.md",
-    # 현행 안내문에서 연결하는 담당별 요청과 공통 계약도 같은 revision으로 전달한다.
-    "docs/platform/management-integration-request.md",
+    # 관리·운영 안내와 검증 요약을 같은 revision으로 전달한다.
+    "docs/platform/management-api-integration.md",
+    "docs/platform/deployment-operations.md",
+    "docs/platform/image-build-checklist.md",
+    "docs/platform/display-operations.md",
+    "docs/verification/display.md",
+    "docs/verification/platform.md",
+    "docs/verification/recovery.md",
+    "docs/verification/telemetry.md",
+    "docs/verification/vehicle.md",
+    "docs/contracts/vm-api-contract-v1.md",
+    "docs/contracts/vm-provisioning-v1.md",
+    "docs/platform/recovery-scenarios.md",
+    "platform/apps/common/xenova-drive-runtime/README.md",
     "docs/contracts/health-evidence-v1.md", "docs/contracts/mqtt-contract-v1.md",
-    "docs/requests/2026-10-27-linux-health-agent.md",
-    "docs/requests/2026-10-27-recovery-health-ctrl.md",
-    "docs/requests/2026-10-27-authority-recovery-ctrl.md",
-    "docs/verification/platform-management-boundaries-history.md",
-    "docs/verification/recovery-scenario-closure-20261030.md",
     "platform/deploy/mosquitto/README.md",
-    "docs/verification/zephyr-lifecycle-20261025.md", "docs/verification/boot-status-20261025.md",
     "platform/tests/fixtures/cpu-layout-responses.json",
     "platform/yocto/layers.lock", "platform/guests/sources.lock.json",
     "platform/guests/default-templates.lock.json", "platform/guests/zephyr/source.lock.json",
@@ -51,7 +57,6 @@ DOCUMENTATION = (
     "platform/services/display/router/README.md",
     "platform/services/display/router/deploy/mobile-access/mobile-access.README.md",
     "platform/deploy/mosquitto/README.md",
-    "docs/verification/recovery-scenario-closure-20261030.md",
     "platform/services/gateway/README.md")
 RUNBOOK = """# XenStore G1 인계물
 

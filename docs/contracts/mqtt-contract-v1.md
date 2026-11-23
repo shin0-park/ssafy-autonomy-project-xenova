@@ -593,7 +593,7 @@ rebuilt는 연속 승계 증거가 아니므로 전환에서는 stop_then_resume
 
 Python `xenova_mqtt.handoff.StateReceiver`·`ManeuverAdapter`, C `xm_state_snapshot/application_*`와
 `drive_adapter_apply_maneuver`가 제공된다. 적용 훅은 불변 사본을 기존 preparation/join 수명에 묶으며 progress를 올리지 않는다.
-현재 기본 C 알고리즘은 stateless다. [실제 MQTT·C/Python 교차 시험](../verification/recovery-scenario-closure-20261030.md#gateway-provider)은
+현재 기본 C 알고리즘은 stateless다. [실제 MQTT·C/Python 교차 시험](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#gateway-provider)은
 테스트 stateful adapter의 경계 검증이며 실제 planner·차량 연속성 완료가 아니다.
 
 ## 8. 메시지 지연 측정
@@ -842,7 +842,7 @@ Worker 가 VM 마다 내는 현재 건강이다(주행 명세 3.3 의 게이트�
 ## 관련 문서
 
 - [VM 관리 API 계약 v1](vm-api-contract-v1.md) — `vm_id`, `guest_kind`
-- [아키텍처 설계서](../architecture.md)
+- [주행 파이프라인 설계](../platform/drive-pipeline-architecture.md)
 - [차량 제어 상세 명세](../design/vehicle-control-spec.md)
 - [RC카 시나리오](../scenario-rc-car.md) §8 — D1·D3·D8 결정
 

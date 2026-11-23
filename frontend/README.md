@@ -8,7 +8,7 @@
 
 관리 콘솔은 API VM 목록(`GET /api/v1/vms`)을 그대로 카드로 그리고 VM 이름으로 부른다. 주 구동·백업·인터랙션 역할은 백엔드가 주는 `role`(DB `vms.role`, VM 등록·수정 때 지정)로만 표시하고, 없으면 "역할 미지정"으로 둔다. VM 이름·앱 ID로 역할을 추측하지 않는다. 역할은 재빌드 없이 VM 수정 API로 바꾼다. 기존 명령·앱 ID는 변경하지 않는다.
 
-실제/미연결 경계는 [표시 경로 계약](../docs/contracts/display-route-v1.md), [카메라 계약](../docs/contracts/camera-stream-v1.md), [통합 검증 기록](../docs/verification/display-252-integration.md)을 따른다.
+실제/미연결 경계는 [표시 경로 계약](../docs/contracts/display-pipeline-v1.md#local-hdmi), [카메라 계약](../docs/contracts/camera-stream-v1.md), [통합 검증 기록](../docs/verification/display.md#hdmi)을 따른다.
 
 관리 콘솔과 모니터 화면(VM 앱 화면)이 같은 디자인 시스템을 쓰는 npm workspaces 입니다.
 
@@ -190,7 +190,7 @@ cd apps/admin-console && VITE_MOCK=true npx vite --port 5173            # VITE_M
 - 콘솔: `http://localhost:5173/simulator` 의 세 VM 카드마다 [강제 종료]. 재개는 바로 바뀌지 않고 3·2·1 을 센 뒤 AUTO (MQTT 계약 v1.2 §6)
 - 카메라: 세 번째 VM 이 젯슨 카메라 영상을 받아 AI 로 장애물을 감지하고, 감지 박스를 그린 영상을 낸다 — 대시보드 세 번째 VM 카드와 모니터 그 칸·상세에 보인다. 실제는 `/camera/stream.mjpg`(dom0 웹 프록시 → 세 번째 VM, 카메라 계약 `docs/contracts/camera-stream-v1.md`, `VITE_CAMERA_URL` 로 바꿀 수 있음), mock 은 차량 움직임을 따라가는 시험 영상. 감지 결과는 화면용이고 주행 판단에 쓰지 않는다 — 이 VM 을 강제 종료하면 영상만 멈추고 주행은 그대로다
 - 웹 콘솔: VM Dashboard의 [Console] 탭에서 VM 을 골라 [연결]. 웹 터미널 계약 `browser-console-v1` 그대로 — 자동 접속·재접속 없음, [연결 해제] 로 점유를 푼다(platform -248). mock 에서는 가짜 셸(Debian: `help`·`uname -a`·`ps` 등, Zephyr: 부팅 로그만)
-- 모니터: `http://localhost:5173/monitor/split?kiosk=1`, 상세는 `/monitor/detail/<앱>`. 실제로는 dom0 표시 서비스가 콘솔 [화면 배치] 에 따라 키오스크 주소를 바꾼다(화면 배치 계약 `docs/contracts/display-route-v1.md`). mock 에서는 `?display=display-0` 으로 열면 모니터가 표시 서비스 대신 콘솔 mock 배치를 따라간다. 콘솔 탭이 열려 있는 동안 따라갑니다.
+- 모니터: `http://localhost:5173/monitor/split?kiosk=1`, 상세는 `/monitor/detail/<앱>`. 실제 dom0 키오스크는 Interaction VM의 통합 화면을 연다([표시 경로 계약](../docs/contracts/display-pipeline-v1.md#local-hdmi)). mock에서는 `?display=display-0` 으로 열면 모니터가 표시 서비스 대신 콘솔 mock 배치를 따라간다. 콘솔 탭이 열려 있는 동안 따라갑니다.
 
 ### HDMI 차량 화면 노트북 미리보기 (S15P31E110-128)
 

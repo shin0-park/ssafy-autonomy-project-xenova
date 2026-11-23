@@ -188,3 +188,7 @@ Zephyr/SDK retain the original source.lock.json revision.
 
 Thread priorities and teardown budgets are configurable provisional application
 settings. They are not host RT scheduling or vehicle safety/timing thresholds.
+
+## 협조 종료 hook과 회복 근거
+
+hook은 별도 worker에서 guest uptime 기한을 받고, 앱 활동 정지와 필요한 상태 ACK까지 마친 경우 0을 반환한다. `-EBUSY`는 거절, `-ETIMEDOUT`은 기한 만료다. hook의 오류는 임의 업무 재개나 재무장으로 이어지지 않는다. 원 요청의 90초 범위에서 평가하는 내부 cleanup 기본값 15초는 잠정 앱 구성이다. 돌발 crash에는 hook이 실행되지 않을 수 있으므로 앱 상태 동기화, 새 session, freshness 확인은 독립적으로 수행한다.

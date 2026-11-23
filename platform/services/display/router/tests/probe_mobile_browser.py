@@ -1,6 +1,7 @@
 """Local production-build UI evidence. Requires Playwright and Chrome, never a board.
 Run from any directory: python probe_mobile_browser.py --repo <worktree>
 Synthetic data is injected only by this test harness, never by product code.
+Screenshots and the visual summary are written under build/display-350-mobile-probe.
 """
 import argparse
 import json
@@ -14,7 +15,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parents[5])
 args = parser.parse_args()
 ROOT = args.repo.resolve()
-DEST = ROOT / 'docs/verification/evidence/display-350-mobile-20261103'
+DEST = ROOT / 'build' / 'display-350-mobile-probe'
 DEST.mkdir(parents=True, exist_ok=True)
 
 class Handler(SimpleHTTPRequestHandler):

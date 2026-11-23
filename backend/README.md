@@ -109,7 +109,7 @@ Redis 헬스체크는 Redis가 함께 배포되는 운영 환경에서만 `REDIS
 
 모니터 2대(`display-0`, `display-1`)에 띄울 화면은 백엔드가 정하고, dom0 표시 서비스가 백엔드에서
 명령을 받아 키오스크 브라우저를 옮깁니다. 모니터 브라우저는 백엔드에 붙지 않습니다.
-기준 문서는 `docs/contracts/display-route-v1.md` 입니다.
+[이전 Spring 화면 배치 계약](../docs/contracts/display-pipeline-v1.md#legacy-spring-layout)을 참고합니다.
 
 ```text
 GET  /api/v1/displays                       콘솔: 배치 목록 (사용자 JWT)

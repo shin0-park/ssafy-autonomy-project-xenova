@@ -88,4 +88,4 @@ XENOVA_MQTT_TEST_BROKER=127.0.0.1:18830 XENOVA_MQTT_TEST_CONTAINER=xenova-mq-tes
 
 ## 다른 파트에 요청한 것
 
-Zephyr 주행 VM의 MQTT 경로(박신영·주소정), 게이트웨이 판정 신호(제다빈), CI 단계(정수환)는 [docs/requests](../../../docs/requests/README.md)에 정리했습니다.
+Zephyr 주행 VM의 MQTT 경로(박신영·주소정), 게이트웨이 판정 신호(제다빈), CI 단계(정수환)는 [당시 담당별 요청 목록](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/README.md)에 기록했습니다.
