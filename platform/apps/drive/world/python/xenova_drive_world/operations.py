@@ -57,6 +57,10 @@ def validate_one(value):
     elif name=='ClockProbe':
         if value.HasField('supported_state_features') and value.supported_state_features&~127:
             raise ValueError('unsupported declared state capabilities')
+        if value.HasField('auto_input_preflight_withdrawn') and (
+                not value.supported_state_features&STATE_OPERATION
+                or value.auto_input_preflight_withdrawn and value.HasField('auto_input_preflight')):
+            raise ValueError('preflight withdrawal requires operation support and no report')
         if value.HasField('auto_input_preflight'):
             report=value.auto_input_preflight
             if (not value.HasField('supported_state_features') or not value.supported_state_features&STATE_OPERATION

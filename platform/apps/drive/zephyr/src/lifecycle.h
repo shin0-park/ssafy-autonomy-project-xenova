@@ -22,9 +22,7 @@ static inline struct drive_warm_view drive_warm_classify(const struct drive_adap
  struct drive_warm_view v={chosen?"ACTIVATING":"WAITING","NOT_READY","CONTROL_UNAPPLIED",selected->control_valid?selected->generation:0};
  bool current=drive_warm_current(status,work,context_revision,connection_revision);
  if(selected->control_valid){
-  v.reason=drive_adapter_qualify(adapter,input,input_age);
-  if(!chosen){if(status->state==DRIVE_TASK_RUNNING||status->pending)v.reason="STATE_PREPARING";if(!v.reason)v.state="QUALIFIED";}
-  else if(current){
+  if(chosen&&current){
    v.phase="EXECUTING";v.reason=work->sample.reason;
    /* A newer running job has not replaced this completed fact. Its deadline
     * miss cannot invalidate the previous completion before its own lease. */
@@ -33,7 +31,11 @@ static inline struct drive_warm_view drive_warm_classify(const struct drive_adap
       work->health.failure!=XDH_NONE&&work->health.failure!=XDH_DEADLINE)
     v.reason="CALCULATION_FAILED"; /* A clock/resource/worker error cannot authorize deadline recovery. */
    if(!v.reason)v.state="READY";
-  }else if(!v.reason)v.reason="STATE_PREPARING";
+  }else{
+   v.reason=drive_adapter_qualify(adapter,input,input_age);
+   if(!chosen){if(status->state==DRIVE_TASK_RUNNING||status->pending)v.reason="STATE_PREPARING";if(!v.reason)v.state="QUALIFIED";}
+   else if(!v.reason)v.reason="STATE_PREPARING";
+  }
  }
  if(status->revoked){v.phase=status->state==DRIVE_TASK_RESIDUAL?"RESIDUAL":"STOPPING";v.state="NOT_READY";
   v.reason=status->state==DRIVE_TASK_RESIDUAL?"RESOURCE_RETAINED":"APP_STOPPING";}
