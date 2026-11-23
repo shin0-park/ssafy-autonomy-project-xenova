@@ -7,8 +7,8 @@
 - **여러 시기에 나오는 시나리오:** 처음 나오는 시기에 전체를 적고, 이후에는 그 시기에 해당하는 측면만 적습니다.
 - **현재 처리:** 2026-10-29, `feat/platform/health-and-recovery-contracts`의 HEAD `5ffdae662b7c1730e8a85395e69bf10b4d9433a2`와 미커밋 작업트리를 대조했습니다. 소스 확인과 설치본·실보드 수락은 구분하며, 확인하지 못한 것은 "미확인"으로 적었습니다.
 - **Gateway 프로필:** 기본 `verified`와 명시적으로 선택하는 과거 `legacy` 경로를 구분합니다. 현재 처리 설명이 특정 프로필에만 해당하면 함께 적었습니다.
-- **warm 공통 계약:** B4·H1·H3와 계획 인계는 최신 작업트리의 선택형 warm 구현·로컬 검증을 반영했습니다. 상태 없는 앱의 준비/커밋과 세션 입력 소비는 [후속 검증](../verification/zephyr-drive-foundation-20261029.md#후속-요청별-사전-준비와-조건부-권위-커밋)을 따릅니다. 다른 행의 선행 대조 상태를 전체 재검증으로 확대하지 않습니다.
-- **국소 마감 현황:** B2·B3·B4·BO3 및 원 key 조회의 현재 처리는 [2026-10-30 국소 검증](../verification/recovery-scenario-closure-20261030.md)에 연결합니다. 목표 대응·기존 ID를 바꾸지 않으며 다른 행의 전체 재검증을 뜻하지 않습니다.
+- **warm 공통 계약:** B4·H1·H3와 계획 인계는 최신 작업트리의 선택형 warm 구현·로컬 검증을 반영했습니다. 상태 없는 앱의 준비/커밋과 세션 입력 소비는 [후속 검증](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/zephyr-drive-foundation-20261029.md#후속-요청별-사전-준비와-조건부-권위-커밋)을 따릅니다. 다른 행의 선행 대조 상태를 전체 재검증으로 확대하지 않습니다.
+- **국소 마감 현황:** B2·B3·B4·BO3 및 원 key 조회의 현재 처리는 [2026-10-30 국소 검증](../verification/recovery.md#health)에 연결합니다. 목표 대응·기존 ID를 바꾸지 않으며 다른 행의 전체 재검증을 뜻하지 않습니다.
 - **주행 설계 보완:** 아래 추가 사례는 [주행 파이프라인 설계](drive-pipeline-architecture.md)의 목표 동작입니다. 기존 ID에 연결하며, 기존 `현재 처리`가 이 목표의 구현 완료를 뜻하지는 않습니다. 사례에 적은 `ARCH-Txx`는 설계서 19절의 수락 시험 ID이고, 공개 필드·설정값의 미정 사항은 같은 설계서 20절에서 관리합니다.
 
 ## 전체 흐름
@@ -100,7 +100,7 @@
 
 정상 callback이 완료되고 현재 세대 작업이 계속 진전하는 경로 없음·충돌·탐색 예산·상태/좌표 재준비는 STOP과 AUTO 계획 대기로 처리한다. 별도 C planner owner의 건강은 외곽 callback progress만으로 판정하지 않는다. 진행 중 search/apply는 원 budget 기한, 실제 정상/no-path 완료는 기존 300ms 관측 snapshot으로 확인하고 반복 BUSY/slice가 원 기한을 늘리지 못하게 한다. 실제 owner 정체는 기존 `CALCULATION_FAILED`로 보고한다. STOPPING/RESIDUAL phase는 대기/입력 reason보다 우선한다. 현재 준비된 B가 있으면 확인된 AUTO 기능 상실을 승계하고, 없으면 정지 후 수동 준비·명시적 출발 경계를 따른다. A만 입력을 잃었고 B가 현재 준비돼 있으면 B 승계가 가능하며, 둘 다 AUTO 입력을 제공하지 못하면 정상 로컬 MANUAL을 사용한다. 이 판단은 VM 전체 `UNTRUSTED` 발행이나 VM 재시작을 뜻하지 않는다.
 
-일시 계산/입력 거절은 적용된 경로·상태 사본을 삭제하는 근거가 아니다. 명시적인 `STATE_REJECTED`·`STATE_FRAME_CHANGED`·`STATE_CONFIGURATION_CHANGED`·`STATE_REFERENCE_CHANGED`, 앱/실행 신원 변경 등 실제 무효 사유에서 적용 증거를 철회하며, 사본 유지 자체로 READY·출력 권한을 만들지 않는다. [코드 경로와 로컬 회귀 근거](../verification/drive-result-and-recovery-scope-20261110.md).
+일시 계산/입력 거절은 적용된 경로·상태 사본을 삭제하는 근거가 아니다. 명시적인 `STATE_REJECTED`·`STATE_FRAME_CHANGED`·`STATE_CONFIGURATION_CHANGED`·`STATE_REFERENCE_CHANGED`, 앱/실행 신원 변경 등 실제 무효 사유에서 적용 증거를 철회하며, 사본 유지 자체로 READY·출력 권한을 만들지 않는다. [코드 경로와 로컬 회귀 근거](../verification/recovery.md#drive).
 
 ### 메모리 (C): 예방 → 징후 → 발생
 
@@ -245,7 +245,7 @@ Worker는 전환이 적용되고 대상 실행·의도·앱 신원이 일치할 
 
 | ID | 시나리오 | 대응 | 현재 처리 |
 | --- | --- | --- | --- |
-| **E4** | 잠깐 정상이다가 같은 장애 반복 | 정한 안정 구간을 채워야 기능 회복·예산 갱신. 반복은 제한·운영자로 | 명시한 프로필에서 VM별 누적 논리 시도와 연속 안정 확인 제공. HEALTHY·원 COMPLETED와 예산 갱신은 별개이며 미설정은 기존 episode 상한만 적용. 소유 Debian의 보드 반복 장애·재시작·소진·안정 갱신 뒤 정상 복구는 [후속 근거](../verification/recovery-scenario-closure-20261030.md#budget-board-observations-20261106)에서 확인. 운영값·기존 설치본/주행 종단은 별도. [제공 계약](../../platform/services/dom0-manager/README.md#e4-안정-구간과-vm별-누적-복구-예산) |
+| **E4** | 잠깐 정상이다가 같은 장애 반복 | 정한 안정 구간을 채워야 기능 회복·예산 갱신. 반복은 제한·운영자로 | 명시한 프로필에서 VM별 누적 논리 시도와 연속 안정 확인 제공. HEALTHY·원 COMPLETED와 예산 갱신은 별개이며 미설정은 기존 episode 상한만 적용. 소유 Debian의 보드 반복 장애·재시작·소진·안정 갱신 뒤 정상 복구는 [후속 근거](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#budget-board-observations-20261106)에서 확인. 운영값·기존 설치본/주행 종단은 별도. [제공 계약](../../platform/services/dom0-manager/README.md#e4-안정-구간과-vm별-누적-복구-예산) |
 | **F4** | 원 작업은 끝났는데 지금 조회 실패, 또는 더 최신 요청 존재 | 원 결과와 현재 상태를 따로 표현. 옛 응답이 최신을 덮지 않음 | 하위 완료 replay의 vm=null·warning과 FastAPI 원 결과/warnings 변환 있음. Worker의 completed와 recovered도 구분. Spring·화면 종단 연결은 별도 |
 | **G1** | 결과 저장 실패 | 필수 저장 실패면 미확정. 부가 저장 실패는 원 결과 유지 | 필수 journal·Worker 상태/pending 공동 저장 보호. 사건 append 미확정이면 pending·같은 ID 유지. 로컬 저장과 MQTT 제출·최종 소비자 반영은 구분 |
 
@@ -443,4 +443,4 @@ H3의 설치본 프로필·서비스 인자는 미확인입니다. 로컬 원본
 
 현재 처리의 주요 근거는 [Watcher](../../platform/services/dom0-manager/dom0_manager/recovery/watcher.py), [Engine·시도 정책](../../platform/services/dom0-manager/dom0_manager/recovery/policy.py), [verified Gateway](../../platform/services/gateway/xenova_gateway/verified.py), [FastAPI Driver](../../platform/services/dom0-manager/dom0_manager/drivers/platform.py), [하위 Recovery](../../platform/yocto/meta-xenova/recipes-core/xenova-platform/files/xenova_recovery.py)입니다. 문서 정리에서 제품 시험·실보드 수락을 새로 수행하지 않았습니다.
 
-기능별 정확한 조건은 [건강 판정 계약](../contracts/health-evidence-v1.md)과 [주행 설계](drive-pipeline-architecture.md), 남은 담당자 연결은 [Linux·Agent 요청](../requests/2026-10-27-linux-health-agent.md), [Worker 요청](../requests/2026-10-27-recovery-health-ctrl.md), [HTTP·Spring·화면 요청](management-integration-request.md), [Gateway 수습 요청](../requests/2026-10-27-authority-recovery-ctrl.md)을 함께 봅니다. 요청서의 과거 미구현 표기와 현재 코드가 다르면 이 문서의 확인일·프로필을 구분해 읽어야 합니다.
+기능별 정확한 조건은 [건강 판정 계약](../contracts/health-evidence-v1.md)과 [주행 설계](drive-pipeline-architecture.md), 남은 담당자 연결은 [Linux·Agent 요청](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/2026-10-27-linux-health-agent.md), [Worker 요청](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/2026-10-27-recovery-health-ctrl.md), [HTTP·Spring·화면 요청](management-api-integration.md), [Gateway 수습 요청](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/2026-10-27-authority-recovery-ctrl.md)을 함께 봅니다. 요청서의 과거 미구현 표기와 현재 코드가 다르면 이 문서의 확인일·프로필을 구분해 읽어야 합니다.

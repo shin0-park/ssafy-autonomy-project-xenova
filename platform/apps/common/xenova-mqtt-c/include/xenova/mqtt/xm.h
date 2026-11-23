@@ -1,7 +1,7 @@
 /*
  * xenova_mqtt C판 — MQTT 계약 v1 (docs/contracts/mqtt-contract-v1.md) 코어.
  * Python xenova_mqtt(platform/services/vm-agent/mqtt-client)와 같은 토픽·정책·봉투·검사·seq 규칙.
- * 설계: docs/design/mqtt-c-client.md. 동적 메모리를 쓰지 않는다. decoder/payload parser의 정적 scratch는 한 스레드가 소유한다.
+ * 구성과 시험: platform/apps/common/xenova-mqtt-c/README.md. 동적 메모리를 쓰지 않는다. decoder/payload parser의 정적 scratch는 한 스레드가 소유한다.
  *
  * 반환값: 0 이상 성공(문자열 함수는 길이), 음수 errno (-EINVAL, -ENOSPC, -EMSGSIZE).
  */

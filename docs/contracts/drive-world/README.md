@@ -10,7 +10,7 @@ Pi가 수락한 mapper 시계 구간의 반환과 S/M identity 제안은
 [mapper clock·source 계약](mapper-clock-and-source.md)을 따른다.
 운영 차량 값은 이 schema에 넣지 않는다. `lattice-lab-1`은 합성 Ackermann 차량과
 시험 지도를 위한 프로필이며 실제 차량의 보정·성능·안전 수락을 대신하지 않는다.
-현재 후보의 시험 수준은 [후속 보고](../../verification/recovery-scenario-closure-20261030.md#history-driving-app)에 구분한다.
+현재 후보의 시험 수준은 [후속 보고](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#history-driving-app)에 구분한다.
 
 ## 통로와 소유자
 
@@ -110,6 +110,13 @@ transport callback의 별도 `received` 인자는 uptime **ms**이므로 이 네
 별도 구현 대상이다. 아직 지원하지 않는 parking state를 FOLLOW로 바꾸어 승인하지 않는다.
 Python은 검사하지 않은 unknown bytes를 사본 fingerprint에 넣거나 다시 relay하지 않는다.
 문자열 식별자는 공통 ASCII 범위이며 C 문자열의 NUL 뒤 suffix로 신원을 다르게 표현할 수 없다.
+
+### Jetson의 LaneModel 송신 전 변환
+
+- `lane_model_from_road()`는 원 Road의 기하·오차·ID를 옮긴다. Road, 시각, 권한, 기한을 다시 만들지 않는다. 공용 Python/C 검증은 `outer = 2*center - divider`로 외곽을 복원하며, 위치 오차로 방향을 한정할 수 없는 짧은 구간은 거절한다.
+- 원 기하의 루프·순서·좌우 위치와 float32 외곽 복원을 먼저 검사한다. 원 표현이 유효하면 유지한다. 외곽 방향 불확실성으로 실패한 때만 최대 32개 입력에서 같은 인덱스로 점을 골라 최대 30개 부분열을 시험한다. 양 끝과 전체 구간을 보존한다.
+- 원 station 보간과 새 chord의 정점 최대 편차 및 float32 양자화 오차를 원 위치 오차에 더해 올림한다. 방향 오차에는 생략한 subsegment의 각도 차이와 양자화 차이를 더한다. 합친 구간의 crossing은 원 구간의 AND, inferred는 양 끝에 OR로 반영한다. 원 stable ID와 revision은 유지한다.
+- Python 후보와 실제 C decoder를 함께 확인한다. 좌표와 복원 외곽은 `abs(coordinate) < 1e6` 범위다. 유효성을 증명할 수 없는 급곡·짧은 구간·잘못된 topology는 거절한다. 이 검증이 C의 `hypotf`에 대해 모든 수치 입력의 동등성을 보장하거나 실제 카메라 오차를 보정하지는 않는다.
 
 ## 도로 우선 입력 — feature bit 0
 

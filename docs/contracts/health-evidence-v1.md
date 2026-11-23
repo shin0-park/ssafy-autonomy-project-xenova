@@ -16,8 +16,8 @@
 | Zephyr Diagnostics | 유효 CPU 구간·heap/pool 여유·thread 목록 완전성과 필수 작업 결과를 분리해 로컬 판정 |
 | 공통 drive 펌웨어 | AUTO/MANUAL 계산 소유자를 분리하고 각각의 실제 결과·원 20ms release deadline을 준비 판단에 연결. 선택된 불충족 결과는 0 출력 후보로 제한 |
 | Xen·dom0 독립 근거 | 기존 Manager probe/execution-context/cpu-layout 및 unit/journal. 새로운 host 건강 수집기나 재시작기 없음 |
-| Linux·Agent | 기존 계측·heartbeat·systemd 감독은 있음. 아래 기능 진행·로컬 복구 연동은 [Linux·Agent 요청](../requests/2026-10-27-linux-health-agent.md) 대상 |
-| Worker | 기존 D01 per-VM 전달 분류 반례와 자원/기능 판단 연결은 [Worker 요청](../requests/2026-10-27-recovery-health-ctrl.md) 대상. 제품 수정·종단 수락 전 |
+| Linux·Agent | 기존 계측·heartbeat·systemd 감독은 있음. 아래 기능 진행·로컬 복구 연동은 [Linux·Agent 요청](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/2026-10-27-linux-health-agent.md) 대상 |
+| Worker | 기존 D01 per-VM 전달 분류 반례와 자원/기능 판단 연결은 [Worker 요청](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/2026-10-27-recovery-health-ctrl.md) 대상. 제품 수정·종단 수락 전 |
 | Gateway | 기존 모드·owner·재무장·출력 권한의 단일 소유자. 건강 모듈·Agent·Worker가 대신 변경하지 않음 |
 
 기존 D01 반례는 **다른 VM의 수신으로 대상 VM의 전달 경로를 정상으로 판단한 문제**다.
@@ -183,6 +183,6 @@ operation/attempt·의도 revision·미완료 소유·원 deadline·예산을 �
 `cpu_valid=false`이면 `cpu_percent_milli=null`이다. 수집·해석 오류를 실제 0%로 바꾸지 않는다.
 cache·local 평가와 시각은 RAM이며 guest 재실행에서 초기화된다. 영구 원문 저장은 추가하지 않는다.
 
-기존 후보는 [건강 검증 보고](../verification/health-evidence-20261027.md), 독립 실행 기반의
-현 후보·시험·미수행은 [기반 검증 보고](../verification/zephyr-drive-foundation-20261029.md)에 둔다.
+기존 후보는 [건강 검증 보고](../verification/recovery.md#health), 독립 실행 기반의
+현 후보·시험·미수행은 [기반 검증 보고](../verification/vehicle.md#runtime)에 둔다.
 Linux/Worker 요청 작성, 담당자 제품 구현, 소비 연결, 설치본·Xen·실보드 수락은 각각 별도 단계다.

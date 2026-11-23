@@ -1,6 +1,6 @@
 # HDMI A안 — 웹 UI는 표시 domU, 그리기는 dom0 (S15P31E110-414)
 
-작성: 2026-11-09 · 이전 설계(B안, 보류): [display-plan-b-domu-render-relay.md](display-plan-b-domu-render-relay.md)
+작성: 2026-11-09 · 이전 설계(B안, 보류): [이전 B안 설계](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/design/display-plan-b-domu-render-relay.md)
 
 ## 1. 결정
 
@@ -51,5 +51,5 @@ Chromium kiosk (HDMI, X11 :5) ──── GET /display/mobile ───▶ (dom
 ## 5. 배포·빌드
 
 - 지금은 VM3에 손으로 임시 설치한다(박신영 확인).
-- 이미지에 넣을 항목: [BUILD-CHECKLIST.md](../../platform/services/display/router/deploy/guest-display/BUILD-CHECKLIST.md)
-- 요청서: [2026-11-09-display-domu-renderer-platform.md](../requests/2026-11-09-display-domu-renderer-platform.md)
+- 이미지에 넣을 항목: [표시 이미지 확인](../platform/image-build-checklist.md#display-image)
+- 요청서: [2026-11-09-display-domu-renderer-platform.md](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/2026-11-09-display-domu-renderer-platform.md)

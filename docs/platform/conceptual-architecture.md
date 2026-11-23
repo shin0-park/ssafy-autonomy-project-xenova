@@ -971,7 +971,7 @@ intent, prepare_launch, guard_launch, bind_launch, 관측·수락 경계. 함께
 
 ### S05 · 원 create 기한·실패 종결·예약 반환
 
-대화에 첨부된 STAGE5_IMPLEMENTATION_PROPOSAL.md, 특히 3~5절과 수락표. 후속으로 대화에서 전달한 CODEX_STAGE5_IMPLEMENTATION_PLAN.md의 시간·정상 실패 뒤처리·명시 수습·예약 소비 계약을 함께 사용했다.
+5단계 구현 제안의 3~5절과 수락표, 후속 설계의 기한·정상 실패 정리·명시적 수습·예약 소비 계약이 개념 모델의 근거다. 현재 구현과 검증 결과는 [12절](#s12)에 기록한다.
 
 본문의 5번 관련 설명은 이 합의 방향을 포함한 개념 모델이다. 공개 action 이름·필드·상태값이나 제품 완료를 임의로 추가하지 않았다. 최종 구현 대조는 다음 장의 별도 항목이다.
 
@@ -1027,15 +1027,15 @@ Store·netfront·watch·worker·grant의 확보/노출/종료/반환, 부분 초
 
 ### S12 · Jetson–Pi–ESP32의 합의한 주행 구조
 
-첨부 drive-pipeline-architecture(2).md, 문서 ID XENOVA-DRIVE-ARCH-1.0, 문서 버전 1.1. 대응 저장소 경로는 [docs/platform/drive-pipeline-architecture.md](drive-pipeline-architecture.md)다.
+[주행 파이프라인 설계](drive-pipeline-architecture.md) XENOVA-DRIVE-ARCH-1.0, 문서 버전 1.1.
 
-4절 책임·신원, 67절 지도·좌표·시간, 914절 앱·입력·승계·복구·장치 경계를 중심으로 사용했다. 구형 대화의 Pi 직접 지도 구축이나 broker 단일화 대신 이 기준본의 최신 결정을 따른다.
+책임·신원은 4절, 지도·좌표·시간은 6~7절, 앱·입력·승계·복구·장치 경계는 9~14절을 따른다. 지도는 Jetson에서 구축하며 MQTT broker는 Jetson과 Pi에 각각 둔다.
 
 <a id="src13"></a>
 
 ### S13 · Linux·Agent 관측과 로컬 감독
 
-[docs/requests/2026-10-27-linux-health-agent.md](../requests/2026-10-27-linux-health-agent.md)
+[docs/requests/2026-10-27-linux-health-agent.md](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/2026-10-27-linux-health-agent.md)
 
 서비스 실행·실제 진행·Agent 수집/전달·로컬 복구 소유와 VM 복구 경합의 요구를 제공한다.
 
@@ -1043,7 +1043,7 @@ Store·netfront·watch·worker·grant의 확보/노출/종료/반환, 부분 초
 
 ### S14 · Recovery의 사건·시도·후속 책임
 
-[recovery/model.py](../../platform/services/dom0-manager/dom0_manager/recovery/model.py) · [recovery/state.py](../../platform/services/dom0-manager/dom0_manager/recovery/state.py) · [20261029-request-recovery-worker.md](../requests/20261029-request-recovery-worker.md)
+[recovery/model.py](../../platform/services/dom0-manager/dom0_manager/recovery/model.py) · [recovery/state.py](../../platform/services/dom0-manager/dom0_manager/recovery/state.py) · [20261029-request-recovery-worker.md](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/20261029-request-recovery-worker.md)
 
 복구 episode/attempt·상태별 필수 정보·pending 사건, 기능 회복·예산·재합류의 담당 경계를 구별한다.
 
@@ -1051,7 +1051,7 @@ Store·netfront·watch·worker·grant의 확보/노출/종료/반환, 부분 초
 
 ### S15 · HTTP·Spring·화면의 원 요청 소비
 
-[docs/requests/20261029-request-http-spring-ui.md](../requests/20261029-request-http-spring-ui.md)
+[docs/requests/20261029-request-http-spring-ui.md](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/20261029-request-http-spring-ui.md)
 
 원 key, 수락/pending/미확정, 원 결과와 현재 상태, API 권한, 세션 입력 생산과 상위 진행성을 설명한다.
 
@@ -1059,7 +1059,7 @@ Store·netfront·watch·worker·grant의 확보/노출/종료/반환, 부분 초
 
 ### S16 · 저장 책임을 읽는 배경
 
-첨부 persistence-transaction-audit-20261027(1).md, 특히 「저장 책임 지도」와 저장 엔진으로 대체할 수 없는 외부 효과 경계.
+[복구 검증 요약](../verification/recovery.md#health)에 연결된 2026-10-27 영속성 감사의 「저장 책임 지도」와 외부 효과 경계.
 
 이 자료는 2026-10-27 감사 당시의 코드·결함·단순화 후보를 담는다. 본문은 그 책임 구분을 사용했으며, 과거 [S01](#src01)/[S02](#src02) 결함을 이후에도 그대로 남은 현재 결함으로 재선언하지 않는다.
 
@@ -1075,7 +1075,7 @@ Store·netfront·watch·worker·grant의 확보/노출/종료/반환, 부분 초
 
 ### S18 · 구현 단계의 근거
 
-첨부 recovery-scenario-closure-20261030(4).md, 현재 상태 요약과 마지막 「4번 후속: 재검증 상한·슬롯 중단과 반환」. 대응 저장소 경로는 [docs/verification/recovery-scenario-closure-20261030.md](../verification/recovery-scenario-closure-20261030.md)다.
+[복구 검증 요약](../verification/recovery.md#health)에 연결된 2026-10-30 복구 시나리오 검증 보고의 상태 요약과 「4번 후속: 재검증 상한·슬롯 중단과 반환」.
 
 과거 측정·새 소스·로컬 시험·부분 패키징·설치본·제품 종단을 분리하는 근거로만 사용한다. 다음 장의 적용 상태를 위한 자료이며 개념 모델의 정상 동작을 시험 횟수로 대신 정의하지 않는다.
 
@@ -1083,15 +1083,15 @@ Store·netfront·watch·worker·grant의 확보/노출/종료/반환, 부분 초
 
 ## 12. 실제 적용 상태와 남은 정의
 
-여기부터는 개념 모델이 아니라 적용 상태다. 0~11장은 사용자가 제공한 읽기용 개념 모델 1.0 원문을 보존했다. 이번에는 그 본문을 구현 계획으로 바꾸지 않고 이 장에서 현재 소스·정식 계약·기존 원자료와 대조한 범위를 갱신한다.
+0~11장은 개념 모델 1.0을 바탕으로 한다. 이 장에서는 현재 소스, 정식 계약, 검증 자료를 기준으로 개념별 적용 범위를 기록한다.
 
 ### 12.1 이 장의 후보와 확인 범위
 
 1번 마감 당시 기준은 `feat/platform/recovery-scenario-closure`의 **4a585d49a25d12459000306ffa74c42d0d473dcb**다. 과거 `69387c1`은 5번 구현의 기반 HEAD이며 최종 구현 후보 자체가 아니다. 그 위의 제품 `1aa64ac`, 시험 `4334967`, 계약 `53c5077`, 보고 `4a585d4`를 P5 source/commit manifest와 대조했다. 당시 착수 작업트리는 깨끗했고, 5번 시험 snapshot의 platform 915파일과 바이트가 일치했다. 이후 작업트리의 적용 차이는 12.5절에 구분한다.
 
-현재 기능별 상세 대조는 [기본 관리 기준선](../verification/platform-management-baseline.md)에 한곳으로 모았다. [5번 검증 보고](../verification/recovery-scenario-closure-20261030.md#원-create-기한실패-종결과-예약-반환)의 실제 시험 JSON/log·assertion과 부분 tar/manifest를 열어 대응했다. 696개 관련 회귀·별도 dom0-manager 576개는 기존 결과를 재사용하며 집중 66개를 합산하지 않는다. P5 실행 목록에 없던 Network Zephyr의 카탈로그 신규 등록·협조 stop/reboot 기존 두 시험만 같은 소스의 격리 fixture에서 보충해 2 passed를 확인했다. Xen/Store·OS/장치 경계는 대역이며 제품 종단 수락이 아니다.
+현재 기능별 상세 대조는 [기본 관리 기준선](../verification/platform.md#management)에 한곳으로 모았다. [5번 검증 보고](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#원-create-기한실패-종결과-예약-반환)의 실제 시험 JSON/log·assertion과 부분 tar/manifest를 열어 대응했다. 696개 관련 회귀·별도 dom0-manager 576개는 기존 결과를 재사용하며 집중 66개를 합산하지 않는다. P5 실행 목록에 없던 Network Zephyr의 카탈로그 신규 등록·협조 stop/reboot 기존 두 시험만 같은 소스의 격리 fixture에서 보충해 2 passed를 확인했다. Xen/Store·OS/장치 경계는 대역이며 제품 종단 수락이 아니다.
 
-제공된 원문과 0~11장 동일성, 링크·기호·후보 및 제품 불변성의 이번 확인 자료는 `C:/Users/SSAFY/Documents/Codex/2026-10-31/xenova-stage1-closure/`에 둔다. 개념 문서 버전 1.0은 Manager/MQTT schema 버전이 아니다. 원문의 S05/S18은 당시 제안·보고 출처로 유지하며, 5번 현재 구현의 기준은 이 장과 연결한 정식 계약/후보다.
+개념 문서 1.0과 Manager·MQTT 스키마는 각자의 버전을 사용한다. S05와 S18은 당시 설계 및 검증 근거다. 5번의 구현 범위는 이 장에서 연결한 계약과 후보를 따른다.
 
 ### 12.2 개념별 현재 대응
 
@@ -1101,7 +1101,7 @@ Store·netfront·watch·worker·grant의 확보/노출/종료/반환, 부분 초
 |사용자 의도·원 제어|원 key/revision·pending·완료 replay·효과 미확정과 현재 관측 분리. FastAPI key stop/원 key 조회는 이미 제공|Spring 원 key 보존·후속 이행·응답 역전, 신규 하위 동시성/수습의 HTTP 소비|
 |실행·관측|host/execution/incarnation·guard, 요청별 ReadContext·잠금 밖 일반 조회, 제한된 재관측|보드/상위 부하의 실제 비용·지연·공정성. 화면 snapshot을 제출 guard로 대체하지 않음|
 |준비 실행·예약·실패 종결|5번의 원 host/기한·소유 자원 정상 종료·명시 private 수습·동일 수습 재개·내구 예약 반환. 양 Linux 실패 뒤 별도 신규 생성까지 로컬 통과|승인한 시간 정책을 포함한 새 이미지의 실제 생성, 같은 모듈 후보 설치, 실제 Xen/SD/mount/loop·전원 상실·외부 권한 수락|
-|Zephyr 앱·runtime|원문이 설명한 공통 실행/준비·앱 신원·cancel/join·자원 보호와 [기반 결과](../verification/zephyr-drive-foundation-20261029.md)를 기본 관리 접점에 연결|상태 있는 planner·실제 상태 전송·운영 예산·일반 자동 앱 복구. 이번에 게스트 전체 재검증하지 않음|
+|Zephyr 앱·runtime|원문이 설명한 공통 실행/준비·앱 신원·cancel/join·자원 보호와 [기반 결과](../verification/vehicle.md#runtime)를 기본 관리 접점에 연결|상태 있는 planner·실제 상태 전송·운영 예산·일반 자동 앱 복구. 이번에 게스트 전체 재검증하지 않음|
 |신원 공급·재합류|실행/receipt/Store·binding·최소 소비와 하위 복구 완료의 다른 의미를 연결|원 결과 수습의 전체 상위 반영·실제 provisioning/입력/Standby 종단|
 |건강·복구|개념의 episode/attempt·의도/예산·관측 불가 보호를 현재 관리/Worker 요청과 연결|D01 Linux 기능·대상별 전달·안정 구간·episode 간 누적 예산·공통 기반 정책 대기 유지|
 |Gateway Authority|독립 권위/재무장/출력 책임과 현재 [Gateway 원문](../../platform/services/gateway/README.md)·요청을 연결|다른 프로세스의 전환 연결, stateful 인계·장치 ACK/정지·연속 승계. 이번 전체 감사 대상 아님|
@@ -1126,36 +1126,36 @@ Store·netfront·watch·worker·grant의 확보/노출/종료/반환, 부분 초
 
 ### 12.4 남은 정의와 후속 경계
 
-회복 정책과 Linux 기능 모델은 원문 5장 및 [Worker](../requests/20261029-request-recovery-worker.md)·[Linux/Agent](../requests/20261029-request-linux-agent.md)의 기존 D01/D03 요청에 남는다. 원 create의 시간/수습 형식은 이제 정식 계약과 하위 로컬 결과로 확인했지만, 실제 HTTP·Spring·화면의 권한/원 key·원 기한/명시 수습·후속 이행은 [담당자 요청](../requests/20261029-request-http-spring-ui.md)에 남는다. API cgroup/backend 귀속도 별도 미완료다.
+회복 정책과 Linux 기능 모델은 원문 5장 및 [Worker](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/20261029-request-recovery-worker.md)·[Linux/Agent](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/20261029-request-linux-agent.md)의 기존 D01/D03 요청에 남는다. 원 create의 시간/수습 형식은 이제 정식 계약과 하위 로컬 결과로 확인했지만, 실제 HTTP·Spring·화면의 권한/원 key·원 기한/명시 수습·후속 이행은 [담당자 요청](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/20261029-request-http-spring-ui.md)에 남는다. API cgroup/backend 귀속도 별도 미완료다.
 
 상태 있는 주행·장치, Worker host 보존 정책, 손상 Authority의 최신성 있는 복원, 기록 한도 이후 수습을 이번 문서로 결정하지 않는다. 과거 사건/원자료와 운영값·부분 포함/설치/실물 수락을 구분한다.
 
-[기능별 기준선의 후속 표](../verification/platform-management-baseline.md#followups)는 5.5에 현재 소유 플랫폼의 반복 비용/대기 점검, 6에 실제 생산자/소비자·정책 공급 연결, 7에 동일 후보 설치/보드/제품 종단을 배정한다. 이번 1번은 그 현재 구조를 설명하고 근거를 연결한 문서 마감이며 후속을 실행하지 않았다. 0~11장의 개념을 새 Entity/서비스/DB/원장/정책 도입 계획으로 바꾸지 않았다.
+[기능별 기준선의 후속 표](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/platform-management-baseline.md#followups)는 5.5에 현재 소유 플랫폼의 반복 비용/대기 점검, 6에 실제 생산자/소비자·정책 공급 연결, 7에 동일 후보 설치/보드/제품 종단을 배정한다. 이번 1번은 그 현재 구조를 설명하고 근거를 연결한 문서 마감이며 후속을 실행하지 않았다. 0~11장의 개념을 새 Entity/서비스/DB/원장/정책 도입 계획으로 바꾸지 않았다.
 
 ### 12.5 5.5 후속의 적용 범위
 
-현재 후속은 `9b69cdf`와 보존 작업트리의 후보 manifest를 사용한다. [후속 보고](../verification/recovery-scenario-closure-20261030.md#stage55-followup)에 원자료·단일 후보·OS별 관리 수락을 연결한다. 첫 P55가 남긴 restore 공통 대기는 대상 실행 lease와 짧은 채택/정산으로 분리했다. 검사 중 소유와 내구 수락, 활성 재전달과 종료 뒤 재개, 상속 FD와 논리 예약은 여전히 별개다.
+현재 후속은 `9b69cdf`와 보존 작업트리의 후보 manifest를 사용한다. [후속 보고](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#stage55-followup)에 원자료·단일 후보·OS별 관리 수락을 연결한다. 첫 P55가 남긴 restore 공통 대기는 대상 실행 lease와 짧은 채택/정산으로 분리했다. 검사 중 소유와 내구 수락, 활성 재전달과 종료 뒤 재개, 상속 FD와 논리 예약은 여전히 별개다.
 
 CPU는 Debian·Ubuntu·Zephyr 모두 UUID별 정적 pinning·해제를 제공한다. 차량 A/B 전용 두 개는 초기 프리셋이며 플랫폼의 VM 개수/OS 권한 조건이 아니다. 공유 pinning과 전용 예약을 구별하고 다중 vCPU의 실제 mask를 모두 확인한다. 새 정책/journal 2.0과 구형 원본 1.0 회수는 [정식 CPU 계약](cli-manager-spec.md#cpu-contract)을 따른다. 실행 중 guest 재배치·scheduler·pool 변경은 미지원으로 유지한다.
 
 고정 Zephyr의 기존 native kernel worker 9개 시나리오도 격리 실행했지만 실보드 주기 총비용·Xen/IRQ/SD·API backend 귀속·운영 create 정책·상위 제품 연결·장치 종단은 완료가 아니다. 0~11장의 개념 본문은 이번 구현 이력으로 바꾸지 않았다.
 
-그 뒤의 [좁은 교차 보완](../verification/recovery-scenario-closure-20261030.md#stage55-cross-boundaries)은 firmware·자원 usage·lifecycle DHCP의 무관한 stop 대기를 분리하고, 정적 CPU 배치와 자원 수 변경·준비 오류·수습·새 host의 연쇄를 로컬 확인했다. 같은 단계의 정책/원장 재읽기는 줄였지만, 관측 후 새 journal과 효과 제출·새 실행의 검증은 유지한다. 책임/권한/식별자/수명의 개념 정의를 바꾼 작업이 아니다.
+그 뒤의 [좁은 교차 보완](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#stage55-cross-boundaries)은 firmware·자원 usage·lifecycle DHCP의 무관한 stop 대기를 분리하고, 정적 CPU 배치와 자원 수 변경·준비 오류·수습·새 host의 연쇄를 로컬 확인했다. 같은 단계의 정책/원장 재읽기는 줄였지만, 관측 후 새 journal과 효과 제출·새 실행의 검증은 유지한다. 책임/권한/식별자/수명의 개념 정의를 바꾼 작업이 아니다.
 
-이후 [입력·진단 보완](../verification/recovery-scenario-closure-20261030.md#defaults-errors-review)은
+이후 [입력·진단 보완](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#defaults-errors-review)은
 신규 create의 선택 자원을 공통 카탈로그에서 해석하고 원 제출/확정값을 보존한다.
 재전달은 현재 기본값으로 과거 결정을 바꾸지 않는다. 부가 진단의 반복 처리·출력 대기는
 줄이되 오류 원인·코드·수습 구분과 필수 저장은 보존한다. 하위 CLI/Manager·Gateway의
 로컬 범위이며 HTTP/Spring 연결·운영 정책·설치본/보드 수락을 완료한 것은 아니다.
 
-그 뒤 [create 입력 호환 보완](../verification/recovery-scenario-closure-20261030.md#create-compatibility)은
+그 뒤 [create 입력 호환 보완](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#create-compatibility)은
 같은 원 생성값의 자원 생략/명시를 양방향 동등하게 처리한다. 원장에 최초 선택을 보존하는
 일과 새 표현을 같은 요청으로 인정하는 일은 별개다. 일반 호출자는 내부 저장 버전을 선택하지 않는다.
 
 [맨 위로](#contents)
 
 
-6번의 현재 적용은 [배포 준비](deployment-readiness.md)와 [검증 결과](../verification/recovery-scenario-closure-20261030.md#stage6)에 연결했다. 담당자 현재 지시/이력과 내부 배포 단위를 정리하고 Gateway 정규 비활성 포장·로컬 target 검증을 보완했다. 이 사실은 운영 정책·실제 설치·제품 연결·7번 완료가 아니다. 앞 장의 개념·권한·수명은 바꾸지 않았다.
+6번의 현재 적용은 [배포 준비](deployment-operations.md)와 [검증 결과](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#stage6)에 연결했다. 담당자 현재 지시/이력과 내부 배포 단위를 정리하고 Gateway 정규 비활성 포장·로컬 target 검증을 보완했다. 이 사실은 운영 정책·실제 설치·제품 연결·7번 완료가 아니다. 앞 장의 개념·권한·수명은 바꾸지 않았다.
 
-[Gateway 제공자 후속](../verification/recovery-scenario-closure-20261030.md#gateway-provider)은 실제 로컬 호출·지속 보호/종결과 상태 사본/장치 피드백의 제공자 경계를 구현했다.
+[Gateway 제공자 후속](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#gateway-provider)은 실제 로컬 호출·지속 보호/종결과 상태 사본/장치 피드백의 제공자 경계를 구현했다.
 원 결과·현재 보호·앱 적용·장치 보고·물리 관측을 구분하며 Worker·실제 planner/장치와 설치본 수락은 별도다.

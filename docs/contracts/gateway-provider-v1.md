@@ -1,10 +1,10 @@
 # Gateway 제공자 계약 — 로컬 호출·상태 사본·장치 피드백
 
 2026-11-01 제공자 구현이다. 이 문서의 wire 선택은 이번 변경에서 추가했다.
-검증 후보·실행 결과·대역 경계는 [보고서](../verification/recovery-scenario-closure-20261030.md#gateway-provider)에 둔다.
+검증 후보·실행 결과·대역 경계는 [보고서](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#gateway-provider)에 둔다.
 외부 HTTP API·VM 복구 정책·실제 ESP32/차량 수락은 포함하지 않는다.
 후속 실제 planner·binary 인계의 제공 범위와 검증 수준은
-[drive-world-1](drive-world/README.md) 및 [현재 보고](../verification/recovery-scenario-closure-20261030.md#history-driving-app)를 따른다.
+[drive-world-1](drive-world/README.md) 및 [현재 보고](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#history-driving-app)를 따른다.
 
 2026-11-09 신규 ESP32 연결 목표는 별도 [feedback-3 계약](gateway-feedback-3.md)이다.
 원4시각/INSTALL ACK·원 absolute cutoff·STOP/HOLD와 측정 조향 품질을 정의하며
@@ -235,7 +235,7 @@ Pi의 현재 device view는 broker/Jetson 접속을 기다리지 않는다. 새 
 codec·고정 vector·PTY 가상 장치는 [제품 codec](../../platform/services/gateway/xenova_gateway/feedback.py),
 [시험](../../platform/services/gateway/tests/test_feedback.py), [가상 장치](../../platform/services/gateway/examples/virtual_esp32.py)에 있다.
 고정 hex vector는 [feedback-1 JSON](vectors/gateway-feedback-1.json)이며 제품 시험이 매번 encode 결과와 대조한다.
-실제 ESP32 생산·watchdog/E-stop·차량 물리 정지는 [장치 요청](../requests/20261029-request-esp32.md)과 7번에서 공동 수락한다.
+실제 ESP32 생산·watchdog/E-stop·차량 물리 정지는 [장치 요청](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/20261029-request-esp32.md)과 7번에서 공동 수락한다.
 
 ### 명시 선택 feedback-2와 Pi 로컬 odometry
 

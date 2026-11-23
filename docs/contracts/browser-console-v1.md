@@ -92,7 +92,7 @@ Spring DB에 등록하지 않은 외부 Xen 도메인은 기존 HTTP API와 동�
 - 라즈베리파이 실보드 시험과 Zephyr 양방향 입력 기능 검증은 별도다.
 
 5단계 장애/재접속 시험과 발견한 경쟁 조건 수정은
-[MO-04 QEMU 인수 검증](../verification/mo-04-qemu-acceptance.md)에 기록한다.
+[MO-04 QEMU 인수 검증](../verification/platform.md#zephyr)에 기록한다.
 
 브라우저 준비·정리 대기 제한과 모의 WebSocket 화면 검증은
-[251 보드 없는 콘솔 검증 (2026-10-30)](../verification/display-251-offline-console-20261030.md)에 기록한다.
+[251 보드 없는 콘솔 검증 (2026-10-30)](../verification/display.md#console)에 기록한다.

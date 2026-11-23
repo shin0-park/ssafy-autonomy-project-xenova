@@ -1,7 +1,7 @@
 # 휴대폰 표시 접속 계약 v1 — 349
 
 2026-11-03 사용자 선택: 갤럭시 S24의 첫 접속은 **임시 6자리 연결번호 입력** 방식이다.
-휴대폰 자체 렌더링과 휴대폰 우선/필요 시 HDMI 대체 시연 원칙(348~352)을 따른다.
+휴대폰 브라우저는 HDMI와 같은 통합 화면을 직접 렌더링한다. 모드 선택과 전환 절차는 [차량 표시 운영](../platform/display-operations.md)을 따른다.
 
 ## 데이터·제어 경계
 
@@ -9,7 +9,7 @@
 - USB 전용 접속 서비스는 허용된 GET만 중계한다. 수집기·VM/Gateway 상태·MQTT를 새로 만들지 않는다.
 - 서비스 토큰은 기존 root 전용 환경에서 주입하고 loopback GET에만 사용한다.
   휴대폰에는 내부 Bearer 토큰·관리자 비밀번호·기존 feed cookie를 전달하지 않는다.
-- 휴대폰 cookie는 중계 전용이다. 허용 범위는 `/display/mobile`, 빌드된 정적 자산,
+- 휴대폰 cookie는 중계 전용이다. 허용 범위는 `/display/combined`, 호환 경로 `/display/mobile`, 빌드된 정적 자산,
   `/api/v1/display/presentation`이다. 주행 명령·VM 관리·화면 선택·내부 state/WS·세션 발급·HDMI ACK는 차단한다.
 - 별도 WebSocket·비디오 캡처·인코더·HDMI 브라우저가 필요하지 않다.
 

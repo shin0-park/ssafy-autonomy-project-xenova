@@ -1,6 +1,6 @@
 # Pi4 KMS 상시 HDMI 실행 프로파일
 
-2026-11-02 후속 선택형 native 영상 송신기는 [STREAM.md](STREAM.md)를 따른다. 출력별 복구 격리·상태 파일 공유를 포함한 [최종 실제 viewer·HDMI 검증과 제한](../../../../../../docs/verification/display-257-browser-acceptance-20261102.md)을 추가했다. 기존 기본 FFmpeg와 HDMI 배포 프로파일을 유지하며 선택형 native 서비스는 아직 보드에 상시 설치하지 않았다.
+2026-11-02 후속 선택형 native 영상 송신기는 [STREAM.md](STREAM.md)를 따른다. 출력별 복구 격리·상태 파일 공유를 포함한 [최종 실제 viewer·HDMI 검증과 제한](../../../../../../docs/verification/display.md#hdmi)을 추가했다. 기존 기본 FFmpeg와 HDMI 배포 프로파일을 유지하며 선택형 native 서비스는 아직 보드에 상시 설치하지 않았다.
 
 실보드에서 검증한 전용 graphics rootfs를 사용하는 프로파일이다. 호스트 패키지 설치나 VM 제어를 하지 않는다. 다른 보드/이미지의 임의 경로에 그대로 복사하지 말고 rootfs·Python ABI·Chromium sandbox·실제 EDID·UUID를 먼저 확인한다.
 
@@ -55,4 +55,4 @@ systemctl disable --now xenova-display.target
 
 2026-10-28 실제 두 HDMI에서 수동 기동, 제품 브라우저/감독 프로세스 장애 복귀(선행 시험), 기본 설정 정상 재부팅 후 자동 표시를 확인했다. 재부팅 후 별도 start 명령을 보내지 않았다. 사용자 육안 확인과 실제 출력 캡처를 남겼다. 실제 주행 데이터/앱 영상과 원격 전송 성능은 253·255·257의 별도 연동 범위다.
 
-2026-10-30에는 두 실제 출력의 PC 동시 수신·재접속을 확인했다. `chvt`가 없는 실행 묶음의 종료 복원은 호스트 VT ioctl로 보완한다. CPU/FPS 목표와 종단 표시 지연·장시간 수락은 아직 통과하지 않았으며, 임시 SSH 허용·그래픽 감독 코드는 시험 후 원복했다. 실행 환경·제약과 계측 증거는 [257 실보드 재시험 기록](../../../../../../docs/verification/display-257-dual-physical-20261030.md)에 있다.
+2026-10-30에는 두 실제 출력의 PC 동시 수신·재접속을 확인했다. `chvt`가 없는 실행 묶음의 종료 복원은 호스트 VT ioctl로 보완한다. CPU/FPS 목표와 종단 표시 지연·장시간 수락은 아직 통과하지 않았으며, 임시 SSH 허용·그래픽 감독 코드는 시험 후 원복했다. 실행 환경·제약과 계측 증거는 [257 실보드 재시험 기록](../../../../../../docs/verification/display.md#hdmi)에 있다.

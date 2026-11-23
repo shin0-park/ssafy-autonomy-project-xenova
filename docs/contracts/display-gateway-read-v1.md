@@ -6,7 +6,7 @@
 
 사용자가 ‘기존 정보를 직접 읽어 연결’과 ‘자율 모드 선택 · 구동 준비 중’ 표시를 선택했다. **표시 수집기의 주행 상태는 기존 Gateway context 읽기 하나로만 받는다.**
 
-> **2026-11-06 사용자 결정:** 처음에는 `XENOVA_DISPLAY_DRIVE_TRANSPORT=gateway` 선택형(기본값 mqtt)이었으나, mqtt 경로(`xenova/v1/display/drive-state`)는 발행자·ACL이 없어 항상 미확인이었으므로 그 경로와 설정을 없애고 Gateway 읽기를 유일한 입력으로 정리했다. 예전 환경 파일의 `XENOVA_DISPLAY_DRIVE_TRANSPORT`·`XENOVA_DISPLAY_CONTROL_SOURCE`는 기동을 막지 않고 경고 로그 후 무시한다. [폐기된 MQTT 규격](display-drive-state-v1.md)은 이력으로만 남긴다.
+> **2026-11-06 사용자 결정:** 처음에는 `XENOVA_DISPLAY_DRIVE_TRANSPORT=gateway` 선택형(기본값 mqtt)이었으나, mqtt 경로(`xenova/v1/display/drive-state`)는 발행자·ACL이 없어 항상 미확인이었으므로 그 경로와 설정을 없애고 Gateway 읽기를 유일한 입력으로 정리했다. 예전 환경 파일의 `XENOVA_DISPLAY_DRIVE_TRANSPORT`·`XENOVA_DISPLAY_CONTROL_SOURCE`는 기동을 막지 않고 경고 로그 후 무시한다. [폐기된 MQTT 규격](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/contracts/display-drive-state-v1.md)은 이력으로만 남긴다.
 
 Gateway·VM·주행 제어 서비스를 자동 기동하지 않는다.
 
@@ -57,4 +57,4 @@ AUTO/MANUAL 선택은 있지만 active_vm_id가 없으면 ‘자율/수동 모�
 3. 새 수집기·web build를 함께 준비한다. socket 경로·budget이 기본값과 다를 때만 [환경 예시](../../platform/services/display/router/deploy/board-kms/gateway-read.env.example)의 설정을 기존 private 환경에 추가한다. 토큰·MQTT·binding을 덮지 않는다.
 4. 복원은 이전 수집기·web release와 환경 설정을 함께 되돌린다. 예전 mqtt 경로로 되돌려도 존재하지 않는 발행자가 생기지는 않는다.
 
-소켓 부재·조회 오류에서는 미확인으로 남는다. client 패키지나 host boot id가 없어도(개발 PC 등) 수집기는 기동하고 주행 상태는 unknown이며 1초마다 다시 시도한다. MQTT나 Authority 파일로 조용히 우회하지 않는다. Yocto 표시 패키지는 xenova-gateway-client에 의존한다. 추가 표시 토픽·ACL은 새 경로에 필요 없다. 보드 수신과 전체 255 완료는 [검증 기록](../verification/display-255-gateway-read-20261102.md)과 구분한다.
+소켓 부재·조회 오류에서는 미확인으로 남는다. client 패키지나 host boot id가 없어도(개발 PC 등) 수집기는 기동하고 주행 상태는 unknown이며 1초마다 다시 시도한다. MQTT나 Authority 파일로 조용히 우회하지 않는다. Yocto 표시 패키지는 xenova-gateway-client에 의존한다. 추가 표시 토픽·ACL은 새 경로에 필요 없다. 보드 수신과 전체 255 완료는 [검증 기록](../verification/display.md#console)과 구분한다.

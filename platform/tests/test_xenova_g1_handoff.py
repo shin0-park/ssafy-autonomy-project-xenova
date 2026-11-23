@@ -96,7 +96,10 @@ class HandoffTest(unittest.TestCase):
                 self.assertEqual((self.output/name).read_bytes(), (ROOT/name).read_bytes())
                 self.assertEqual(manifest["files"][name], handoff.file_info(ROOT/name))
         for name in ("RUNBOOK.md", "docs/platform/build-guide.md",
-                     "platform/guests/zephyr/telemetry/README.md"):
+                     "platform/guests/zephyr/telemetry/README.md",
+                     "docs/platform/management-api-integration.md",
+                     "docs/verification/display.md", "docs/verification/platform.md",
+                     "docs/verification/recovery.md", "docs/verification/vehicle.md"):
             document = self.output/name
             for link in re.findall(r"\]\(([^)]+)\)", document.read_text()):
                 if "://" in link or link.startswith("#"):
@@ -109,7 +112,8 @@ class HandoffTest(unittest.TestCase):
         self.assertNotIn("docs/build-guides/xenova-zephyr-xenstore-g1.md", guide)
         for name in ("README.md", "management-boundaries.md", "management-boot-boundaries.md", "cpu-layout.md"):
             self.assertTrue((self.output/"docs/platform"/name).is_file())
-        self.assertTrue((self.output/"docs/verification/platform-management-boundaries-history.md").is_file())
+        for name in ("display.md", "platform.md", "recovery.md", "telemetry.md", "vehicle.md"):
+            self.assertTrue((self.output/"docs/verification"/name).is_file())
 
     def test_modified_document_is_rejected_by_handoff_verification(self):
         self.package()

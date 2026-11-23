@@ -248,7 +248,7 @@ CPU 준비 자체가 정리를 시작하거나 기다리지는 않는다. 새 CP
 일반 create/delete/start/조회에 새 CPU 준비 관문을 넣지 않는다. 생성·삭제·수습의 긴 I/O와
 CPU 준비의 private 사용 관측 중에도 다른 VM의 조회·stop은 기존 경로로 진행한다.
 소스 후보·정상/실패 보호·동시성의 로컬 검증은
-[CPU 준비의 실패 자산 격리 검증](../verification/cpu-preparation-asset-isolation-20261110.md)을 참고한다.
+[CPU 준비의 실패 자산 격리 검증](../verification/platform.md#management)을 참고한다.
 
 ### 저장 중단·부분 적용
 
@@ -308,11 +308,11 @@ CPU 오류 때문에 이 확인을 우회하거나 실행 불확실성을 임의
 
 host 재부팅 전후 검증에는 새 host_boot_id, cpu-layout, 준비 로그, 기존 UUID·자산 해시가
 필요하다. 특정 후보·실보드 결과와 남은 검증은
-[검증 이력](../verification/platform-management-boundaries-history.md)에 보존한다.
+[검증 이력](../verification/platform.md#management)에 보존한다.
 
 동일 읽기 단계의 정책·전체 publication journal은 내부에서 함께 전달한다. CPU 관측 뒤에는
 정책과 전체 이력을 새로 검증하므로 정책 값이 그대로인 새 prepared journal도 준비 완료로
 읽지 않는다. 요청 간 cache는 없다. pinning된 Linux의 정지 2→4→2 변경·해제, 준비 오류 중
 정확한 Manager stop, 빈 placements·새 host·과거 factory ticket, 생성 수습 후 실제 정책
 변경의 로컬 assertion과 대표 20조건의 비용 계수는
-[5.5 교차 보완](../verification/recovery-scenario-closure-20261030.md#stage55-cross-boundaries)에 연결한다.
+[5.5 교차 보완](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#stage55-cross-boundaries)에 연결한다.
