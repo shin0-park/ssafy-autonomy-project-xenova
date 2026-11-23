@@ -1,0 +1,1919 @@
+{
+  "app": "drive",
+  "base_commit": "cbc2f1313715f555e4813c2d3bb63b1c723e26d5",
+  "compiler_sha256": "5509bfb82f1e08e8a601326078c7c0fd2d3efe350ce3467170692a58f1720a2c",
+  "compiler_version": "aarch64-zephyr-elf-gcc (Zephyr SDK 1.0.0) 14.3.0",
+  "config_sha256": "1dbb74e7ee41b8153b907465b696c3810bccc0569c5e60717b142f8a01cd3257",
+  "crlf_files": [
+    "platform/apps/drive/world/world.c"
+  ],
+  "kconfig_settings_sha256": "2eb4ba32efc309dc2e47248362bcf8e2a751f24cb8f2fd1a93df56dd9ae40435",
+  "original_build_root": "/home/ssafy/xenova-r45-forward.69H8x2/arm-drive-1.0.52",
+  "profile": "warm-lattice-lab",
+  "sdk_version": "1.0.0",
+  "source_files": {
+    "docs/contracts/drive-world/README.md": {
+      "bytes": 26722,
+      "sha256": "8c7454437fd36a21c62d0d5caf356651f5f80f9e465f4629c7252e2607b6b97d"
+    },
+    "docs/contracts/drive-world/episode-registry-and-control-facts.md": {
+      "bytes": 9758,
+      "sha256": "fe98a48fc179a25bedcc2397c71a1ade3ee59f5217ae4269729009abcb9422d1"
+    },
+    "docs/contracts/drive-world/mapper-clock-and-source.md": {
+      "bytes": 14329,
+      "sha256": "3459172711066b9b19b1d29bf1d7b5c47298f60fcd6daac798be4875ce1ef03c"
+    },
+    "docs/contracts/drive-world/operation-and-input-preflight.md": {
+      "bytes": 9694,
+      "sha256": "b14d6df639571bdbe4b226a9ce36eb924c532388704271e8a175dac625d959b0"
+    },
+    "docs/contracts/drive-world/route-and-return.md": {
+      "bytes": 16865,
+      "sha256": "fe227533701326196fc8b027ea07dfe4df98a84dc47f3249042cf001ea026d96"
+    },
+    "docs/contracts/drive-world/scene-grant-consumption.md": {
+      "bytes": 4225,
+      "sha256": "c4116600af5cd88eb84d19421c74365ff43b799b702902f22a2f023e74cc2b19"
+    },
+    "docs/contracts/drive-world/state-clock-and-direction-witness.md": {
+      "bytes": 8952,
+      "sha256": "177cba7ebb878303aa2a24fe4bafa903259340d37d6d1907db22da80a8b1ee68"
+    },
+    "docs/contracts/drive-world/vectors/world-4x4.json": {
+      "bytes": 1440,
+      "sha256": "200a66b308d2f2dd8f3b8d85cdcb21fef7476de6bd4b9155212b2c83cae56cd1"
+    },
+    "docs/contracts/drive-world/vectors/world-4x4.textproto": {
+      "bytes": 1588,
+      "sha256": "550535d78c7f8e3472040945a1b91dec92c0c510a72bd25691a2b39d1c672a76"
+    },
+    "docs/contracts/drive-world/world.options": {
+      "bytes": 23670,
+      "sha256": "ea99c91d3f7db8a7e805b65e41693d96c5b04b0ec785e93fb9d66cc310805411"
+    },
+    "docs/contracts/drive-world/world.proto": {
+      "bytes": 52975,
+      "sha256": "18799b5ba5feded2a84c177792dc2b1e5bed8297de58e818b479c92f29b3cda5"
+    },
+    "platform/apps/autonomous/zephyr/src/autonomous.c": {
+      "bytes": 5995,
+      "sha256": "ce78a14a868de58d44dcd637d3ca1bd63df3f1b104646c6d97b941a0741a019a"
+    },
+    "platform/apps/autonomous/zephyr/src/autonomous.h": {
+      "bytes": 4525,
+      "sha256": "96766bfc320763aa2b71972bd87e2177c7f0c903a91cdeb61bced4ddfb618b82"
+    },
+    "platform/apps/autonomous/zephyr/src/main.c": {
+      "bytes": 4975,
+      "sha256": "567685830a6cc64deb5caa08897e7358fd0d97fcae6ad2b382ed0924897b83e6"
+    },
+    "platform/apps/common/xenova-drive-runtime/CMakeLists.txt": {
+      "bytes": 663,
+      "sha256": "455accdfe22bf0dac943403509323d185e9c5325a8917801bc12f045b23880bb"
+    },
+    "platform/apps/common/xenova-drive-runtime/Kconfig": {
+      "bytes": 5066,
+      "sha256": "28dfc6f3f71002c00aabc51fd28a493ee2c8358a5db935fef84557590ab98d39"
+    },
+    "platform/apps/common/xenova-drive-runtime/README.md": {
+      "bytes": 27189,
+      "sha256": "2e4efebda53ad6a865876eb4cd9cc32b7020a2546f50ae4031a2e74a58b2feec"
+    },
+    "platform/apps/common/xenova-drive-runtime/include/xenova/auto_delay.h": {
+      "bytes": 1660,
+      "sha256": "8ffb04e7888f06f3ff3f585cfabb906c89390e7cd5169e40d538ea1d99c465fc"
+    },
+    "platform/apps/common/xenova-drive-runtime/include/xenova/auto_exit.h": {
+      "bytes": 735,
+      "sha256": "20d6b415364609d149c7cc039d5f3adace5225db8f0b64b65397bdf90685a7ce"
+    },
+    "platform/apps/common/xenova-drive-runtime/include/xenova/auto_input_fault.h": {
+      "bytes": 868,
+      "sha256": "e4323d009a286376ba94d002d89b93b986b1510b96c98a467890377fcf731b69"
+    },
+    "platform/apps/common/xenova-drive-runtime/include/xenova/auto_tx_block.h": {
+      "bytes": 427,
+      "sha256": "78cf233af09e2fbd8209fdf7d32ccaa88c9cf427648245ff249eeed677136eb9"
+    },
+    "platform/apps/common/xenova-drive-runtime/include/xenova/drive_context.h": {
+      "bytes": 507,
+      "sha256": "4bfb60056a40a409062feb5eb11b6fe49b58bc12b7a6669ba940c335cf998279"
+    },
+    "platform/apps/common/xenova-drive-runtime/include/xenova/drive_io.h": {
+      "bytes": 3952,
+      "sha256": "6aa88f1204d97cb2b7868cfa63b1c8ade37e980d50b5a1c686ffe1b70b9fb83f"
+    },
+    "platform/apps/common/xenova-drive-runtime/include/xenova/drive_runtime.h": {
+      "bytes": 4273,
+      "sha256": "bb488e0f2afa7bd97c5bdcd14a3967256978b8252ba253dcab7e3bebe7dd2662"
+    },
+    "platform/apps/common/xenova-drive-runtime/include/xenova/manual_input.h": {
+      "bytes": 6671,
+      "sha256": "f600064777d0b032609efc0bf225be5303e967c64165c636fe6f65d58cf80eb0"
+    },
+    "platform/apps/common/xenova-drive-runtime/include/xenova/sha256.h": {
+      "bytes": 4064,
+      "sha256": "8c6483088e33bf4fb4b2f1248baf9b55f8b878ea7af1979327cbf95a36c6f3fd"
+    },
+    "platform/apps/common/xenova-drive-runtime/src/auto_delay.c": {
+      "bytes": 2409,
+      "sha256": "bdc381631429d3321c30bdbdb92dfe5b74e5b8a2295ec4d54ab11b7d57a477a1"
+    },
+    "platform/apps/common/xenova-drive-runtime/src/auto_exit.c": {
+      "bytes": 2076,
+      "sha256": "0300fe40e6082c80f22ef2b3a86f6fececc97a550a57fb576a87c57612e8f337"
+    },
+    "platform/apps/common/xenova-drive-runtime/src/auto_input_fault.c": {
+      "bytes": 1096,
+      "sha256": "f4ba90be7d43ed379d431c552a806153dc815416d6054205e8c7910bffedc052"
+    },
+    "platform/apps/common/xenova-drive-runtime/src/auto_tx_block.c": {
+      "bytes": 786,
+      "sha256": "d536c423bc40dcd97292ae30125df3d2fa47a3f60d86776b1ce025d1675a56ce"
+    },
+    "platform/apps/common/xenova-drive-runtime/src/context.c": {
+      "bytes": 3692,
+      "sha256": "0c7fa862a52021b87b712785f09137754f735f6062a13f2c4ab03ed108337859"
+    },
+    "platform/apps/common/xenova-drive-runtime/src/io.c": {
+      "bytes": 39221,
+      "sha256": "18ceea894b3ca4838c989fb2dac729a335d76c70a6a8b9fc830743eaecd6efd4"
+    },
+    "platform/apps/common/xenova-drive-runtime/src/runtime.c": {
+      "bytes": 38958,
+      "sha256": "8bb41afa85d26f6e4fdfbc719c5d2bf8160dba8d3dae4ba0787ed2c96d6e0078"
+    },
+    "platform/apps/common/xenova-drive-runtime/tests/input-native/CMakeLists.txt": {
+      "bytes": 1130,
+      "sha256": "a27c1ca2b3d8fa07d3ece13cebf1e4edb94f18eaad71ec4b9259489347ddec92"
+    },
+    "platform/apps/common/xenova-drive-runtime/tests/input-native/prj.conf": {
+      "bytes": 268,
+      "sha256": "94b7d990e195155491844652a41a103b2ae21801793f4c32cf6180a8060d0b71"
+    },
+    "platform/apps/common/xenova-drive-runtime/tests/input-native/src/main.c": {
+      "bytes": 19882,
+      "sha256": "10a3529358621a538b4b8159028d2d0e6d8318aa5230c72f64e9ddf3c6628edf"
+    },
+    "platform/apps/common/xenova-drive-runtime/tests/run_native_acceptance.py": {
+      "bytes": 10025,
+      "sha256": "58e39ded377bd10c437e688be7e905aaad599d156fab53480c2abe6fe19c0907"
+    },
+    "platform/apps/common/xenova-drive-runtime/tests/sha256_wire_probe.c": {
+      "bytes": 2003,
+      "sha256": "e5138db45b40eac8a86acf087bd4347e44267ceb5c0a21ee3bbe979c7438266f"
+    },
+    "platform/apps/common/xenova-drive-runtime/tests/test_sha256_wire.py": {
+      "bytes": 6348,
+      "sha256": "f42a5b07ca8646a15d936fbd139b9c4e21df020ffc2314e6212e1bf868e0c048"
+    },
+    "platform/apps/common/xenova-drive-runtime/tools/analyze.py": {
+      "bytes": 14420,
+      "sha256": "ad5eca5f88aa11a4d7a2dd8b641cc61638cc07cc2f748452fcd754cc49dbf887"
+    },
+    "platform/apps/common/xenova-drive-runtime/tools/collect_console.py": {
+      "bytes": 11838,
+      "sha256": "a577c64c521a788951f7f29445b66572433d1e3e684d2215ded966a7eb2734eb"
+    },
+    "platform/apps/common/xenova-drive-runtime/tools/cpu_load.py": {
+      "bytes": 3546,
+      "sha256": "95ecd58343be4cde7c1fbb896e5c14f74e1cb19dc7c0a9a190a6f7b42b390829"
+    },
+    "platform/apps/common/xenova-drive-runtime/tools/drive_probe.py": {
+      "bytes": 12726,
+      "sha256": "7357a2f77002e70b6d68a26c27ae657700272775b0867f2d6e0a73a82585e6fa"
+    },
+    "platform/apps/common/xenova-drive-runtime/zephyr/module.yml": {
+      "bytes": 37,
+      "sha256": "d07bb911c0bc94886392c44667528097f1dde729766d6963a4e949ec56aa189a"
+    },
+    "platform/apps/common/xenova-mqtt-c/CMakeLists.txt": {
+      "bytes": 2248,
+      "sha256": "292b8cf0673ea4d077e271797a9918c77292b881ca8046c562246399657df5db"
+    },
+    "platform/apps/common/xenova-mqtt-c/README.md": {
+      "bytes": 3022,
+      "sha256": "5f37edb4e2abdea1d63075ff36c139aaebf8453785e65b1db36891f78a371a74"
+    },
+    "platform/apps/common/xenova-mqtt-c/include/xenova/mqtt/xm.h": {
+      "bytes": 13528,
+      "sha256": "381116f81d2cf2ed15ec891e7ecf959a3dfd82c9de5b287cbcda24118ce7c17e"
+    },
+    "platform/apps/common/xenova-mqtt-c/ports/zephyr/xm_zclient.c": {
+      "bytes": 14781,
+      "sha256": "aaac4787f953fe0101674e684dc5ae3f71356447e41691688d9e09031d7eb940"
+    },
+    "platform/apps/common/xenova-mqtt-c/ports/zephyr/xm_zclient.h": {
+      "bytes": 4706,
+      "sha256": "2d8008a8cfdd2d737896cb4e63ad0dec89fa72dc55a507bcea5b7ffd32d04cbd"
+    },
+    "platform/apps/common/xenova-mqtt-c/src/xm_envelope.c": {
+      "bytes": 6170,
+      "sha256": "e1eb6095d80583c04553b54cca5bc65ca02418c6eb579c936ed0a5b915280aef"
+    },
+    "platform/apps/common/xenova-mqtt-c/src/xm_internal.h": {
+      "bytes": 1994,
+      "sha256": "7aa04416bec18368542455f460187f0f59565674c87809739e790f9f45c4fb0a"
+    },
+    "platform/apps/common/xenova-mqtt-c/src/xm_json.c": {
+      "bytes": 7484,
+      "sha256": "6b2184a1d00633d628a488ee743ffc56ade90135e1943bada788f19c8a4daf8f"
+    },
+    "platform/apps/common/xenova-mqtt-c/src/xm_manual.c": {
+      "bytes": 14934,
+      "sha256": "04106bbaa104b7269f8b9fa2ef05f4bd5b59c55516844d0ebe1f1a075c3cf8f0"
+    },
+    "platform/apps/common/xenova-mqtt-c/src/xm_payload.c": {
+      "bytes": 34306,
+      "sha256": "a608bf311df197ddd26b7232ac25bf5a9690ab6ce60f41d15959e572c8f0f849"
+    },
+    "platform/apps/common/xenova-mqtt-c/src/xm_policy.c": {
+      "bytes": 2149,
+      "sha256": "81e121e7500bad38bf3adad593156182bd077fcdd50355728eb8129dc6db06bf"
+    },
+    "platform/apps/common/xenova-mqtt-c/src/xm_seq.c": {
+      "bytes": 1908,
+      "sha256": "dce90b839698d233a860a21ec3a2595c41d0c7db349ef590ed0a620b28c93820"
+    },
+    "platform/apps/common/xenova-mqtt-c/src/xm_topic.c": {
+      "bytes": 4891,
+      "sha256": "073266a183dd6cd64bf18aee40b1e708f769ddd247307a46460f32080124ab15"
+    },
+    "platform/apps/common/xenova-mqtt-c/tests/test_payload_threads.c": {
+      "bytes": 2233,
+      "sha256": "bed3fa5506835f1b4b59cfe9af5f64899eba9272043276c68123872e8b741639"
+    },
+    "platform/apps/common/xenova-mqtt-c/tests/test_state_transfer.c": {
+      "bytes": 3782,
+      "sha256": "3ffc68c405a2f1d0393b5f94e3a0e5d61e9e6b49a1cc5092744b2dc19a1e8bcf"
+    },
+    "platform/apps/common/xenova-mqtt-c/tests/test_xm.c": {
+      "bytes": 24503,
+      "sha256": "82b70365092192e1fbcfc65f5678272a576920a17e0b0f486115581ef1f62f63"
+    },
+    "platform/apps/common/xenova-mqtt-c/tests/vectors/policy.json": {
+      "bytes": 2351,
+      "sha256": "8f7a260c68d9bdec0ee757313c90ec8b78ef4f6d2ac5decec18683b781da603f"
+    },
+    "platform/apps/common/xenova-mqtt-c/tests/vectors/seq.json": {
+      "bytes": 1519,
+      "sha256": "117d8b4a448a6480b77b4ab752415e62b195c803423fe92ba24591ac08c74f26"
+    },
+    "platform/apps/common/xenova-mqtt-c/tests/vectors/topics.json": {
+      "bytes": 3172,
+      "sha256": "dc79470aa887249980ed3e82aefdfcaa1ba25219217000ebbeb5256b6e79afe4"
+    },
+    "platform/apps/common/xenova-mqtt-c/tests/vectors/validate.json": {
+      "bytes": 8845,
+      "sha256": "9884b084e76517ab38ba4c8d6fc74c7687c8adbb774132b187de2ed019ecb3f5"
+    },
+    "platform/apps/common/xenova-mqtt-c/third_party/jsmn/jsmn.h": {
+      "bytes": 12023,
+      "sha256": "1ed6154dedf009212a08a397e9c4ed50a0ce31d5a8301bb294e137ae3188c13b"
+    },
+    "platform/apps/common/xenova-mqtt-c/zephyr/CMakeLists.txt": {
+      "bytes": 701,
+      "sha256": "4a299da6e4abda3919f2ff1031757b4f2fb477771a73cc649871bbf382347a8d"
+    },
+    "platform/apps/common/xenova-mqtt-c/zephyr/Kconfig": {
+      "bytes": 1658,
+      "sha256": "ed6f2b165812e79230ac23dcdea2b1eb89303b84b7474f82b6a545a9122ab404"
+    },
+    "platform/apps/common/xenova-mqtt-c/zephyr/module.yml": {
+      "bytes": 69,
+      "sha256": "6f8878ef8a4976d22476f2a8f01719800700d355e43b5fdd2c4b3af1e708b861"
+    },
+    "platform/apps/drive/planner/behavior.c": {
+      "bytes": 15277,
+      "sha256": "0314e475eab3857c760ca0ce442a9383ee4920802ce538547e7534352c7202ce"
+    },
+    "platform/apps/drive/planner/behavior.h": {
+      "bytes": 3528,
+      "sha256": "1d63ea74f13a926a4eefd79b8b90674585ec8d1acd7f1bf306d2365710958b55"
+    },
+    "platform/apps/drive/planner/engine.c": {
+      "bytes": 144315,
+      "sha256": "e976bd4830d057aa327400646a20c1b25d1eef7a2c765e49744d6c62ff46f843"
+    },
+    "platform/apps/drive/planner/engine.h": {
+      "bytes": 10529,
+      "sha256": "c13e905da482eb45257bc2363ba2dde34dcd2995c46d9e1dfdfb8941cf3f5e54"
+    },
+    "platform/apps/drive/planner/generated/primitive-manifest.json": {
+      "bytes": 3142,
+      "sha256": "e9508369058b532f5672cdc15647e3a943dc9527f2dcb5769fb6f5a6fbca0382"
+    },
+    "platform/apps/drive/planner/generated/primitives.c": {
+      "bytes": 101697,
+      "sha256": "1dbb9107b9ee92490ad0d888dff1232d526b34e72cc6527d9962f652ed033b15"
+    },
+    "platform/apps/drive/planner/lattice.c": {
+      "bytes": 120140,
+      "sha256": "2b40c70175f11bd41768b03c2f3deabfe78de16b3be7386c2480fc8baf8cb2b8"
+    },
+    "platform/apps/drive/planner/lattice.h": {
+      "bytes": 15261,
+      "sha256": "7ef008ce32bd3d0d5f22937c4ddb9324ae09b956070b6ddf31ab98c93d3e03bf"
+    },
+    "platform/apps/drive/planner/parking.c": {
+      "bytes": 9070,
+      "sha256": "cb4e366678045e83ab5df33f7f99c7537328b8643808df62847384e4ea00e284"
+    },
+    "platform/apps/drive/planner/parking.h": {
+      "bytes": 3328,
+      "sha256": "c89e94770bb0b8396c59b1e026355ef49e8d4d98f8bb333646c1511b6cd6ce62"
+    },
+    "platform/apps/drive/planner/route_exit.c": {
+      "bytes": 12279,
+      "sha256": "ec75a018677d13427f4c359ea45ccb08ae1adabd1b0870bafa232afcd3ced1aa"
+    },
+    "platform/apps/drive/planner/route_exit.h": {
+      "bytes": 1462,
+      "sha256": "05a013dbe491a63356838d2eb0f87c3dec29599bbdfb5557ba57ace001f201e3"
+    },
+    "platform/apps/drive/planner/route_plan.c": {
+      "bytes": 8763,
+      "sha256": "d15b7f4ded2eed6e5c99ad61772f3d75c9b556eb4eb6eea10e0d94bcf1980363"
+    },
+    "platform/apps/drive/planner/route_plan.h": {
+      "bytes": 1655,
+      "sha256": "410076ebb58513d0c353b2dd069340250f3194a1bb9394cf85b57acdef59672e"
+    },
+    "platform/apps/drive/planner/route_progress.c": {
+      "bytes": 16064,
+      "sha256": "c657983f98e6e9cd75191e346728117cfeb8056149c3df2aba1a01c20183cdbd"
+    },
+    "platform/apps/drive/planner/route_progress.h": {
+      "bytes": 2045,
+      "sha256": "a4786aa61c35c216236e66e138c34ba4e4be16195e38e0f69ef84f7456347c38"
+    },
+    "platform/apps/drive/planner/route_reference.c": {
+      "bytes": 15375,
+      "sha256": "63fbefab0c5e618f0842465d0061a605722c750afa6fe2aaa4ec48e6a66908f0"
+    },
+    "platform/apps/drive/planner/route_reference.h": {
+      "bytes": 2008,
+      "sha256": "074ecdef0335918e7dec7ac8315ae363d494c46a8afc4cf185a9f7f8949d582b"
+    },
+    "platform/apps/drive/planner/task_reference.c": {
+      "bytes": 21436,
+      "sha256": "55694273b47a0de5bcc34f524bb1ee9ead95538270c36d05ab5c16c65f3d2aed"
+    },
+    "platform/apps/drive/planner/task_reference.h": {
+      "bytes": 3716,
+      "sha256": "cfcd147197401b9a09ae07b73386cf32dd678474b71338dfec8ea29852597d7d"
+    },
+    "platform/apps/drive/planner/tof_auto.c": {
+      "bytes": 6518,
+      "sha256": "be47a8bbcb2b433cbd816070db6d9758e29bfaffbe286ebfae80240b230d3a14"
+    },
+    "platform/apps/drive/planner/tof_auto.h": {
+      "bytes": 2155,
+      "sha256": "8207baf9476d26be3f81a80ce60d6821549757e3fbafe0accb9a36fdfa7531be"
+    },
+    "platform/apps/drive/planner/tof_recovery.c": {
+      "bytes": 14306,
+      "sha256": "2682a72dc2a124bd49e51fc573f5e731c54ecfcf27b09cd29c256bcf8896ccf2"
+    },
+    "platform/apps/drive/planner/tof_recovery.h": {
+      "bytes": 2033,
+      "sha256": "203010e176b1d72116dd6332ef70439c3d740af16e618e72870e01100492388f"
+    },
+    "platform/apps/drive/profiles/course-clearance-narrow-test.json": {
+      "bytes": 213,
+      "sha256": "1d3224f63fcbd74287c4013d72e4f03658be0836dee368947573c26b1db81722"
+    },
+    "platform/apps/drive/profiles/course-development-1/primitive-manifest.json": {
+      "bytes": 3371,
+      "sha256": "bd97d8f8395d302f8ad163b1b97dd1da2d8108370d209059662b2ae36d376a6f"
+    },
+    "platform/apps/drive/profiles/course-development-1/primitives.c": {
+      "bytes": 101746,
+      "sha256": "73454601f62b21e7646de1ee779ca6e7f6f487260876c956758f873b5fc012a4"
+    },
+    "platform/apps/drive/profiles/course-development-1/profile.json": {
+      "bytes": 2085,
+      "sha256": "78a7495e09d6a78c34155a6e33923603a4fa97bd4f80bcb4c74f587153bc3769"
+    },
+    "platform/apps/drive/profiles/course-development-1/source-receipt.json": {
+      "bytes": 3483,
+      "sha256": "c55703ff5e0bb4e9a1c89c9480f6a745a9041d3678b658ce250695829c855c99"
+    },
+    "platform/apps/drive/profiles/course-development-1/sources/calibration-bound.json": {
+      "bytes": 3787,
+      "sha256": "06980e63cd3aaef24c171dc60a53b1e91e3ff02bd018c4ff6e13db6ea58071a4"
+    },
+    "platform/apps/drive/profiles/course-development-1/sources/development.canonical.json": {
+      "bytes": 2063,
+      "sha256": "32f79148b2ef9982b54eacc48da73f50d369f037fa4fe8aa4b0dec31217b4c0f"
+    },
+    "platform/apps/drive/profiles/course-development-1/sources/grid.json": {
+      "bytes": 69,
+      "sha256": "acb65731c702660ba4515d858e784c7f7935ee6e29520522b35b441fbe96bd4e"
+    },
+    "platform/apps/drive/profiles/course-development-1/sources/lattice-lab-policy.json": {
+      "bytes": 2146,
+      "sha256": "01c9d1cf2cdbded2d78bf750bf445b4a1708064d818d9b587b725024f144ba62"
+    },
+    "platform/apps/drive/profiles/course-development-1/sources/motion-metadata-receipt.json": {
+      "bytes": 3606,
+      "sha256": "8b3793cae9344a83158b76a311dabded4a506caecdae6369cace1d11ac86577e"
+    },
+    "platform/apps/drive/profiles/course-development-1/sources/motion.canonical.json": {
+      "bytes": 1581,
+      "sha256": "d63ee963fe61cf2d6266d6d5b21606e20f1515038ed84386fa66abc6904e1e43"
+    },
+    "platform/apps/drive/profiles/course-development.md": {
+      "bytes": 10691,
+      "sha256": "8b87fd84d6b20fa18d4934841fc047d6186d55af41aea0391cfc44ef28b61d6a"
+    },
+    "platform/apps/drive/profiles/lattice-lab-1.json": {
+      "bytes": 2146,
+      "sha256": "01c9d1cf2cdbded2d78bf750bf445b4a1708064d818d9b587b725024f144ba62"
+    },
+    "platform/apps/drive/profiles/r45-forward.json": {
+      "bytes": 2186,
+      "sha256": "5fe65b1ccdb5c629e5849cc054149fbeeda596bf97fcaa7fab6e691c64aa3357"
+    },
+    "platform/apps/drive/profiles/r45-forward/primitive-manifest.json": {
+      "bytes": 3329,
+      "sha256": "91d9d04272700f7cda0e7f37a9b88d8ba68b29593119d589910a23000a05fe17"
+    },
+    "platform/apps/drive/profiles/r45-forward/primitives.c": {
+      "bytes": 101916,
+      "sha256": "60c187c3d322be5f3d8a0a677818a3a7588dca465ea133d88539cdae865dd861"
+    },
+    "platform/apps/drive/profiles/xenova-rc-1-r45.json": {
+      "bytes": 2045,
+      "sha256": "89efe8032219790f657aa1d6685ef1f0c8532e15466bf58e8d241b0f19fe3d67"
+    },
+    "platform/apps/drive/profiles/xenova-rc-1-r45/primitive-manifest.json": {
+      "bytes": 3331,
+      "sha256": "0466eda5c644ffd8bff6c48773e089c462d0a08e9fab9b727324ef0ef7095517"
+    },
+    "platform/apps/drive/profiles/xenova-rc-1-r45/primitives.c": {
+      "bytes": 101920,
+      "sha256": "2217de229a7ba6bb301e4990da34ddae219799144387cdf258352678d4f89a5a"
+    },
+    "platform/apps/drive/profiles/xenova-rc-1.json": {
+      "bytes": 2348,
+      "sha256": "57c8a2a6189bf9b06d9c329d85e3c426da59faf809ee00e60b2a45704481eb03"
+    },
+    "platform/apps/drive/profiles/xenova-rc-1.md": {
+      "bytes": 5914,
+      "sha256": "8d5168ab289bf86193d31457395cc103773390d0348be39c46462192a0b5e9b9"
+    },
+    "platform/apps/drive/profiles/xenova-rc-1/primitive-manifest.json": {
+      "bytes": 3344,
+      "sha256": "aca2ac665df92e6eccca43412d924efb1bef597adc9ba3b5fe854d1753f48e24"
+    },
+    "platform/apps/drive/profiles/xenova-rc-1/primitives.c": {
+      "bytes": 101703,
+      "sha256": "b36b62564511c74e6a786a6b81b72f69373998ee0bc40ab6bcaaabe40999aea6"
+    },
+    "platform/apps/drive/tools/generate_primitives.py": {
+      "bytes": 7185,
+      "sha256": "7a5b1f19e1ef2836e0f2bf8f219ac90c5b87475cd1929502f53e4ad64a272b03"
+    },
+    "platform/apps/drive/tools/generate_world.py": {
+      "bytes": 2118,
+      "sha256": "20183bb790e7fc934ab779344fcefd5f0dd60ec0ee49f96444ab5af4115dbbee"
+    },
+    "platform/apps/drive/tools/prepare_course_profile.py": {
+      "bytes": 6220,
+      "sha256": "e7ba2766ccc20e3ec06d43b8313f81bbd93c64e0cba3cfa3d73847db57d0f32a"
+    },
+    "platform/apps/drive/tools/prepare_development_profile.py": {
+      "bytes": 9719,
+      "sha256": "d6b5162b56a4ee9163d0aa1c1a413f16101c6138cfe21cd90094692d4b7a4f74"
+    },
+    "platform/apps/drive/world/dependencies.lock.json": {
+      "bytes": 983,
+      "sha256": "c42afd6adcfbb25b66064078638a6d51a230326a3f8177137f58ccdf7c3f29bc"
+    },
+    "platform/apps/drive/world/episodes.inc": {
+      "bytes": 12799,
+      "sha256": "9dd441bcd6fee2977bce210d50ed5dbaae26f2ee821025cae4fddf281ded72dd"
+    },
+    "platform/apps/drive/world/fingerprints.inc": {
+      "bytes": 6173,
+      "sha256": "76dfd0a9e7201de1abd05c4bcfab77a6732bcdf070e4f346c017f4315162d0d1"
+    },
+    "platform/apps/drive/world/generated/world.pb.c": {
+      "bytes": 6578,
+      "sha256": "0770c1441e3e2b4ecda75e7bfa25a9ce2f6704b451ce11c75cad121820f36255"
+    },
+    "platform/apps/drive/world/generated/world.pb.h": {
+      "bytes": 380085,
+      "sha256": "7c4da95dcc5705556797db1be08ce39a0d6fc0c01e903ceaa04386bc6c07a01f"
+    },
+    "platform/apps/drive/world/nanopb/LICENSE.txt": {
+      "bytes": 898,
+      "sha256": "e2f2fc8fe3faa7dcb09dbe995db48c6ec5c1f72705db915101e4a83fed44f66d"
+    },
+    "platform/apps/drive/world/nanopb/pb.h": {
+      "bytes": 44074,
+      "sha256": "a2ecdca9fdaeef5f4972ed983540c0d6fb0a5c402a2e0b0349d7e1bc5e188d29"
+    },
+    "platform/apps/drive/world/nanopb/pb_common.c": {
+      "bytes": 12141,
+      "sha256": "8d2ec28baaaf2b7a5e90e4cb2fa9700d21cef7f826f051a637c30b7a1e6a0516"
+    },
+    "platform/apps/drive/world/nanopb/pb_common.h": {
+      "bytes": 1677,
+      "sha256": "6495a691aca68d6973f2274b5dd54b74fbb57f6b019c45fff255a857fe1abcfd"
+    },
+    "platform/apps/drive/world/nanopb/pb_decode.c": {
+      "bytes": 53847,
+      "sha256": "6c2fc2f357bffdb774c1d329b533e981498d58405c0b1ef066f5a87fd46b5a17"
+    },
+    "platform/apps/drive/world/nanopb/pb_decode.h": {
+      "bytes": 7870,
+      "sha256": "1747746e5961de5789bcf0795588da0790cd18b2e4e706ad9c7099a0fa1cc83f"
+    },
+    "platform/apps/drive/world/nanopb/pb_encode.c": {
+      "bytes": 30425,
+      "sha256": "d8dff2a1acc58683095a41b0dc3103ba46248e4a8d8c4e20f5810be04127b650"
+    },
+    "platform/apps/drive/world/nanopb/pb_encode.h": {
+      "bytes": 7176,
+      "sha256": "9aa00fee4ff08adf0da16e33a55be08810ea657800a648dc78f82e89c60c10cf"
+    },
+    "platform/apps/drive/world/operations.inc": {
+      "bytes": 6165,
+      "sha256": "0e68aa206e3de13865feb50b08159cd3897f77f081a43de7efe74a00678526e0"
+    },
+    "platform/apps/drive/world/pyproject.toml": {
+      "bytes": 428,
+      "sha256": "6ef4263777fa36bdd38765e3734569e04f2b2dd3b7060014352c006fb5b325a0"
+    },
+    "platform/apps/drive/world/python/world_codec.py": {
+      "bytes": 147,
+      "sha256": "2363ee1f6db391e5fe591992d1e62b2c487b8b6e9fc36b8c7cf168f36a4dba72"
+    },
+    "platform/apps/drive/world/python/xenova_drive_world/__init__.py": {
+      "bytes": 1204,
+      "sha256": "361f822ec83634a5f7837657cebdb9d814d90e91e5ee51181acffbee819bfa79"
+    },
+    "platform/apps/drive/world/python/xenova_drive_world/codec.py": {
+      "bytes": 49188,
+      "sha256": "6d566e8e4e9526d2d06a2be6ba8ee4177f9674c9bce5b6ba10ead8dc3cfa6684"
+    },
+    "platform/apps/drive/world/python/xenova_drive_world/episodes.py": {
+      "bytes": 15221,
+      "sha256": "d3a20dbe9d532da6b5d28a40fb5976b749ca00d5bc6d0ed03fe817dc624f7dcf"
+    },
+    "platform/apps/drive/world/python/xenova_drive_world/fingerprints.py": {
+      "bytes": 5625,
+      "sha256": "143fc51720d40c9980a59bd0f5c9d192fcb4126128e91640fd4768ab00deeb54"
+    },
+    "platform/apps/drive/world/python/xenova_drive_world/mapper_clock.py": {
+      "bytes": 27651,
+      "sha256": "7a5ed5ecff68238f28857e1b551ac4bd7ec5ca88d4d6ccf8d207672a48724990"
+    },
+    "platform/apps/drive/world/python/xenova_drive_world/operations.py": {
+      "bytes": 5841,
+      "sha256": "cd838b00e82c47871d78355e4a3779f387f89b4f2fe6a6952a27d04c29f6349d"
+    },
+    "platform/apps/drive/world/python/xenova_drive_world/planner_profile.py": {
+      "bytes": 4125,
+      "sha256": "fab6a98e927c35a471c5970074f53a2c3ef31dfd884cc253ed85fe8e7dd0b507"
+    },
+    "platform/apps/drive/world/python/xenova_drive_world/road.py": {
+      "bytes": 2355,
+      "sha256": "a1e00ce6c1a2a20b11f57068075fe5391cc5f3ccf678aef410d20845fdbaa722"
+    },
+    "platform/apps/drive/world/python/xenova_drive_world/route.py": {
+      "bytes": 50520,
+      "sha256": "cc2ac1c1798577c95ccb08905915bf07b29065a4dd6cd81ffa3347ad40ff677b"
+    },
+    "platform/apps/drive/world/python/xenova_drive_world/world_pb2.py": {
+      "bytes": 67795,
+      "sha256": "ba24737ed48befa26542bc9c01af929553b2bb61d2b405f2b40245b315a2f5dc"
+    },
+    "platform/apps/drive/world/route.h": {
+      "bytes": 3239,
+      "sha256": "5704595f97c03a883a1ef3ad07b2b33d282c4a4a3419506adae6d7015ee7cd97"
+    },
+    "platform/apps/drive/world/route.inc": {
+      "bytes": 36187,
+      "sha256": "ad7436553a7efabda88c6093bfc3329f61d7d2f618a5e4d547567b307b105577"
+    },
+    "platform/apps/drive/world/route_meta.inc": {
+      "bytes": 11137,
+      "sha256": "a874d18306654dfa4ae63e88c50decb02d346e59b1abcd6ca75465a4acbfeb06"
+    },
+    "platform/apps/drive/world/tests/episode_probe.c": {
+      "bytes": 1405,
+      "sha256": "2ec7a2e8a17d05d1b8aaeef11f9d448d5e5932ebf7b8f2f162ef7ce9f1b1c9e0"
+    },
+    "platform/apps/drive/world/tests/input_bridge.c": {
+      "bytes": 1741,
+      "sha256": "2c80e2b304d1117d132ec457f95f1e454138a26754141ebc1a33062d1455b939"
+    },
+    "platform/apps/drive/world/tests/input_bridge.h": {
+      "bytes": 572,
+      "sha256": "76f5afa095981c6128b3e6cb4354fcc41f7bdb438c8b7c0a164cac5ea73f5de1"
+    },
+    "platform/apps/drive/world/tests/operations_probe.c": {
+      "bytes": 2051,
+      "sha256": "7bca280825e5a3c1b85b159a3d840782f9f29310703f61cd70385832212901ff"
+    },
+    "platform/apps/drive/world/tests/test_episode_contract.py": {
+      "bytes": 7248,
+      "sha256": "ac18b34347fe0a9639a00d8abc61b7e3aa624b7d773641d203bf2b1cabada982"
+    },
+    "platform/apps/drive/world/tests/test_identifier_bounds.py": {
+      "bytes": 1613,
+      "sha256": "efd7ed8649792870910db1a14756ccae8e5552ec4a9b62fcdb461021d0b22f5b"
+    },
+    "platform/apps/drive/world/tests/test_operations_contract.py": {
+      "bytes": 10935,
+      "sha256": "5679010215c3082f9725912f3fcfd102d29bc4a0c7f14739358fde49e37e7c9b"
+    },
+    "platform/apps/drive/world/tests/test_vehicle_decode_cache.py": {
+      "bytes": 2276,
+      "sha256": "e3cfe8b9dda84808c322a3a07454df800559f96a1804401d9363b683a6ffd434"
+    },
+    "platform/apps/drive/world/world.c": {
+      "bytes": 66853,
+      "sha256": "9d6d18bcf0893df99e123f7c09e725a5a2ae5ba000115c843dae5ca4cc9dfaab"
+    },
+    "platform/apps/drive/world/world.h": {
+      "bytes": 9618,
+      "sha256": "dc7a27d0e23e224aa7eeccedb52175b7383eb4e384357fa7e5b49789666ae093"
+    },
+    "platform/apps/drive/zephyr/CMakeLists.txt": {
+      "bytes": 3137,
+      "sha256": "d1731b9f591e40975044b31bf61fba8164e61d5eaba80d2dc0e627632d8457fb"
+    },
+    "platform/apps/drive/zephyr/Kconfig": {
+      "bytes": 648,
+      "sha256": "f1ee2d8444a6f397d91c52fc259e4338ee66c0ab92fea4e7852657fcb742ee4f"
+    },
+    "platform/apps/drive/zephyr/boards/native_sim_native_64.conf": {
+      "bytes": 457,
+      "sha256": "8565acf4c4005cda5082923c84d0f7f4d45c42924a6ee5140583b67ac53640f9"
+    },
+    "platform/apps/drive/zephyr/boards/xenvm.conf": {
+      "bytes": 476,
+      "sha256": "b3431781188568726311975447a17b5a2f34272713a19f6ad1fd9f1f7485c72f"
+    },
+    "platform/apps/drive/zephyr/boards/xenvm.overlay": {
+      "bytes": 308,
+      "sha256": "d6bea9d071f32fadb8b3bcc1850efedc1c1b0f966a5d8787c1d21d456700c3eb"
+    },
+    "platform/apps/drive/zephyr/prj.conf": {
+      "bytes": 1734,
+      "sha256": "103b22dc384a138077f67ae3f283d638ad2e600b7cf948d25376818c9600621e"
+    },
+    "platform/apps/drive/zephyr/profiles/experiment.conf": {
+      "bytes": 147,
+      "sha256": "a3560be8e6014a5726b8f68e2148f15ce9f4cc6d5e54f3a07a11a8c5b46eff88"
+    },
+    "platform/apps/drive/zephyr/profiles/lattice-native.conf": {
+      "bytes": 549,
+      "sha256": "c5bb994e41478501a082abd0af5090e87382c79b5b13b5ca08d145b450dcd5c2"
+    },
+    "platform/apps/drive/zephyr/profiles/operations.conf": {
+      "bytes": 213,
+      "sha256": "0c34269b914068fe7fcbdcd0d8e7e01b18c554ec2f0759e0a7ccb2d1f70694b7"
+    },
+    "platform/apps/drive/zephyr/profiles/warm-experiment.conf": {
+      "bytes": 166,
+      "sha256": "a8197098623858869a66db7af54d5a56bfea98b5413f843e5cff937cc12a2287"
+    },
+    "platform/apps/drive/zephyr/profiles/warm-lattice-development.conf": {
+      "bytes": 775,
+      "sha256": "1cb50c1f5b9c5e3a64fe66dcc505f86b27ccddc4d3b66a637e2131feaed88105"
+    },
+    "platform/apps/drive/zephyr/profiles/warm-lattice-lab.conf": {
+      "bytes": 1634,
+      "sha256": "eb09b5a4d18db67f624802b7f0cc57cb10231e66c5163abf725d8b7df6ea4431"
+    },
+    "platform/apps/drive/zephyr/profiles/warm-operations.conf": {
+      "bytes": 173,
+      "sha256": "d042e4d7224d0426771a1c7f846a10c91b019cb7e263e46fdf7aaa497dca0101"
+    },
+    "platform/apps/drive/zephyr/src/adapter.c": {
+      "bytes": 6058,
+      "sha256": "7595c87e28351c88ca3a14271bf204ea11ba8401f1e68edddd9a5ec188c3e454"
+    },
+    "platform/apps/drive/zephyr/src/adapter.h": {
+      "bytes": 4336,
+      "sha256": "87bf4c58127d4c441adcea2b51f1a45a87478f4e46dfecb7edb7eb4d7b85ae8a"
+    },
+    "platform/apps/drive/zephyr/src/controller.c": {
+      "bytes": 7842,
+      "sha256": "6ccc76f56898f1e32665169602f3aa9ffee48c44c5e9ca0e520a8e4f9cbc7d42"
+    },
+    "platform/apps/drive/zephyr/src/controller.h": {
+      "bytes": 3629,
+      "sha256": "5c517c357a9034aa4e1f927c92ce5f8994890c7f7671ee791c8a3abee0040017"
+    },
+    "platform/apps/drive/zephyr/src/lattice_app.c": {
+      "bytes": 80856,
+      "sha256": "070ac7d3229c89f829590c416e1f4fffa29c6c85918e7f28577bcd49c62e8f48"
+    },
+    "platform/apps/drive/zephyr/src/lattice_app.h": {
+      "bytes": 1428,
+      "sha256": "797f55ae2920e3ccfe0cb9f34278dcc86e71cf2e05b64409a8482f543c1d558a"
+    },
+    "platform/apps/drive/zephyr/src/lattice_input.c": {
+      "bytes": 87727,
+      "sha256": "07ab11d1db1c9cbbe926495ec1fa4da8cd590ab7c7b78091f268a0f3c9545e6f"
+    },
+    "platform/apps/drive/zephyr/src/lattice_input.c.orig": {
+      "bytes": 87253,
+      "sha256": "e276c1adbb88d0a3364ed01b64c4130876c7eb32cb9a0cbc172d88418b7c01af"
+    },
+    "platform/apps/drive/zephyr/src/lattice_input.h": {
+      "bytes": 3284,
+      "sha256": "71e170f13b920623db4b8e3f1c2102a6d4eb5a9e4ba8a4124533f0e094c9867f"
+    },
+    "platform/apps/drive/zephyr/src/lattice_memory.c": {
+      "bytes": 1305,
+      "sha256": "3bb80e1f59c9ce3c70498a2032b8493566db5084cae1d483fbca9184d95b6fdc"
+    },
+    "platform/apps/drive/zephyr/src/lattice_memory.h": {
+      "bytes": 272,
+      "sha256": "305477ae9147a0295c7e7b242636bfccc353d21ce5ff819a55718eff4eac319f"
+    },
+    "platform/apps/drive/zephyr/src/lattice_route_input.h": {
+      "bytes": 2122,
+      "sha256": "9893a249314604c0712b3480fae1ca7abf56c4e17d5a395178f0779ab51329ad"
+    },
+    "platform/apps/drive/zephyr/src/lattice_route_input.inc": {
+      "bytes": 22878,
+      "sha256": "fd9ffed09341e667b591aba3b9384c311171fe86cf1e4532e0a7e5d072690b51"
+    },
+    "platform/apps/drive/zephyr/src/lattice_tof.inc": {
+      "bytes": 10488,
+      "sha256": "eee2fd9cc8f87bdc18a8967223e4a89a04a95708e2fa383029d2afba7c1a75f6"
+    },
+    "platform/apps/drive/zephyr/src/lifecycle.h": {
+      "bytes": 2119,
+      "sha256": "777dd23733bd2b45a071bf169d93fd41cf1d3e009544b0bbb4ea6784f3e84e7d"
+    },
+    "platform/apps/drive/zephyr/src/main.c": {
+      "bytes": 20519,
+      "sha256": "cb254c5de8ed46c4990a013585ea12314db40feb49d2ef3244df3bac165d4f7f"
+    },
+    "platform/apps/drive/zephyr/src/manual_session.h": {
+      "bytes": 1942,
+      "sha256": "00f7770e262b1cb6fb4ae3d51ab4a5ff1a8551ff72154d7cf491b42d28f3d9a0"
+    },
+    "platform/apps/drive/zephyr/src/planner_health.h": {
+      "bytes": 1845,
+      "sha256": "54a51e44ee56031f941bb56f032d2fd14e4ba46f6674d4659ffa85166232ddc2"
+    },
+    "platform/apps/drive/zephyr/src/preflight_cadence.h": {
+      "bytes": 875,
+      "sha256": "e613c8d19e15133e48c5d17fb83de81f5ce926fbf32a6eb516e926522ab43810"
+    },
+    "platform/apps/drive/zephyr/src/preparation.h": {
+      "bytes": 4230,
+      "sha256": "44dcfa9b66597727b6e1d51bf56fa75c8d786cc20b3da1e79a0a6933a5c6057d"
+    },
+    "platform/apps/drive/zephyr/src/state_transfer.h": {
+      "bytes": 2629,
+      "sha256": "7ee413cf4b0cac90c077142f89144ae5aa49985d23f050b8521ba15e71284b4f"
+    },
+    "platform/apps/drive/zephyr/src/workers.c": {
+      "bytes": 18806,
+      "sha256": "f62240ddd949e6959b194d79687941a0ebc7a2a1505ae32e66d2f7391d668f3b"
+    },
+    "platform/apps/drive/zephyr/src/workers.h": {
+      "bytes": 4758,
+      "sha256": "e57f69ad03d079f1b25d7077bc96138fe1c0b1cea582d6eb2e6916e5ef4f7539"
+    },
+    "platform/apps/manual/zephyr/src/main.c": {
+      "bytes": 4228,
+      "sha256": "341e513db3f8a8363b9a91cd4888e73657dc8cc3fe64f65c68a6a53893abc0d1"
+    },
+    "platform/apps/manual/zephyr/src/manual.c": {
+      "bytes": 8292,
+      "sha256": "4657cb77385b7c5632005afece98e4be9458bf61cf78b0b65b40ec9c52e3f270"
+    },
+    "platform/apps/manual/zephyr/src/manual.h": {
+      "bytes": 3709,
+      "sha256": "358dd44333080ecd6b02b3d26937caaebb6b11d912b0cce99f6a6c3d11a0bd23"
+    },
+    "platform/first-install/artifact_io.py": {
+      "bytes": 2396,
+      "sha256": "f381142e4b5865e6aec4f4fe1fda1eca709f162a4fa8681f24fd2ceff9c09408"
+    },
+    "platform/first-install/first_install_contract.py": {
+      "bytes": 6371,
+      "sha256": "38905cafe0cf7cade9ee555cc53f9043daa3d205877c5336343474d4d1e11e1c"
+    },
+    "platform/guests/zephyr/diagnostics/CMakeLists.txt": {
+      "bytes": 319,
+      "sha256": "1b262432fc569bab623daf4a252cf9e6e5abe0cb488d37b46751c92d98d36da7"
+    },
+    "platform/guests/zephyr/diagnostics/Kconfig": {
+      "bytes": 1805,
+      "sha256": "23e647cc0ae1ef2405f49f75c4e4e69ac0aae2eb50a431afd82789b9ad0ac834"
+    },
+    "platform/guests/zephyr/diagnostics/README.md": {
+      "bytes": 16011,
+      "sha256": "56c89d265ebd5331087a48d7259a2e8bd54a5c9a14e13ee079ed4042ba6f343d"
+    },
+    "platform/guests/zephyr/diagnostics/include/xenova/diagnostics.h": {
+      "bytes": 3429,
+      "sha256": "65b050f121c6500778a6684d049b0a2060192d1655c61e22ccd02ef892cb9dd2"
+    },
+    "platform/guests/zephyr/diagnostics/include/xenova/diagnostics_core.h": {
+      "bytes": 2394,
+      "sha256": "7c8dbfe60127fe664b9bc2d94eb0b07154b993f756aa7abd9a11182ef35d00e9"
+    },
+    "platform/guests/zephyr/diagnostics/include/xenova/health.h": {
+      "bytes": 1348,
+      "sha256": "5daf9e4deb067b9158c9933084812970973e508967a59afba4a89d212228bba8"
+    },
+    "platform/guests/zephyr/diagnostics/include/xenova/resources.h": {
+      "bytes": 2677,
+      "sha256": "056bec0e163ee8d2a205a2c126ddae5f6b99817b5df02e1c3873ff5040d24a20"
+    },
+    "platform/guests/zephyr/diagnostics/src/core.c": {
+      "bytes": 4795,
+      "sha256": "8cc2038732111466b6b9b0a6a2d0871d3c792801e75638b30409ba75954c26c2"
+    },
+    "platform/guests/zephyr/diagnostics/src/diagnostics.c": {
+      "bytes": 7487,
+      "sha256": "47fd59ae725d9c8a1ef6a31144619f6b9ae40ee0cbd2addf818c0ab69e30bc69"
+    },
+    "platform/guests/zephyr/diagnostics/src/health.c": {
+      "bytes": 2157,
+      "sha256": "cb4383948ae97ad01d2c034bc6c098e11772bec21cc6675703a77c9871bb947f"
+    },
+    "platform/guests/zephyr/diagnostics/src/resources.c": {
+      "bytes": 11709,
+      "sha256": "a7d269d506fac1807d3373104c6e951e50f950fdc02d2fa76ac3404ba2becf35"
+    },
+    "platform/guests/zephyr/diagnostics/src/resources_core.c": {
+      "bytes": 1158,
+      "sha256": "c44ff84102fd2533ff47f8c84a46cb8dad935a77efa408be0a50504cad0b40df"
+    },
+    "platform/guests/zephyr/diagnostics/src/shell.c": {
+      "bytes": 8132,
+      "sha256": "9369d652ab2d523b7f731633d0d535f7acd329b446ac67365cbcad026ab4e45a"
+    },
+    "platform/guests/zephyr/diagnostics/tests/test_core.c": {
+      "bytes": 4872,
+      "sha256": "f3d3fe3dcbe44cd01fb15edc36fea710cf04090f6ba75f0983d575d3c96f21e6"
+    },
+    "platform/guests/zephyr/diagnostics/tests/test_health.c": {
+      "bytes": 2279,
+      "sha256": "ac1344122e0bc467233376a10b271ae71d0a1545d2036aae5dfffca707817ddb"
+    },
+    "platform/guests/zephyr/diagnostics/tests/zephyr-app/CMakeLists.txt": {
+      "bytes": 443,
+      "sha256": "a16e97ace7570c7b9464ef4d5cd87ad07cdb461f688227c3430a0589fb8a57f4"
+    },
+    "platform/guests/zephyr/diagnostics/tests/zephyr-app/prj.conf": {
+      "bytes": 343,
+      "sha256": "c79f81891f288ac45e1c7c3bb1b69e7b9b5acc5d2ee8db96f6dfd8326080b6ce"
+    },
+    "platform/guests/zephyr/diagnostics/tests/zephyr-app/resources-network.conf": {
+      "bytes": 103,
+      "sha256": "a140ee26b583af5657096a1fa8c8055bbb30f13c9c8304a131833f0c224715d9"
+    },
+    "platform/guests/zephyr/diagnostics/tests/zephyr-app/src/main.c": {
+      "bytes": 14900,
+      "sha256": "4af8ece7f9fcb4166ae9b4cd2683505fa716c674ec2a2572bceef344e87d4f84"
+    },
+    "platform/guests/zephyr/diagnostics/tests/zephyr-app/testcase.yaml": {
+      "bytes": 582,
+      "sha256": "ecbfd1484c1b7d2408f6d4f2e5f36d27309699f39788c6418bc6e3100818c645"
+    },
+    "platform/guests/zephyr/diagnostics/zephyr/module.yml": {
+      "bytes": 62,
+      "sha256": "431f0c930223c258a8b5690ec8ba84fa4992fb336c4572080a0718e9b81e4b2f"
+    },
+    "platform/guests/zephyr/network-xen.cfg.in": {
+      "bytes": 295,
+      "sha256": "9d4351e4d1f0a96e6fca7e8ea8ee7a8003e0a5e9758b4880eb2c59985aa06afb"
+    },
+    "platform/guests/zephyr/starter.lock.json": {
+      "bytes": 814,
+      "sha256": "29aa843ffe11c2dedbe4d6f9f820b32fae9b2a105c9d237dbf3222e877c8ee59"
+    },
+    "platform/guests/zephyr/telemetry/CMakeLists.txt": {
+      "bytes": 1570,
+      "sha256": "32c5073b41a0eb0a863de1dc851cba2ad77718a063e85c440abe5d28c44b182a"
+    },
+    "platform/guests/zephyr/telemetry/Kconfig": {
+      "bytes": 854,
+      "sha256": "6e39f787246dbf900c6382f787c53e6fd74d29bb25356ceaae4ec34833ac1771"
+    },
+    "platform/guests/zephyr/telemetry/README.md": {
+      "bytes": 24942,
+      "sha256": "c7ee97a3d0faa42f2941349b1c7329dfe466cfd651a45f0be9e21e58d241fdb5"
+    },
+    "platform/guests/zephyr/telemetry/contract/CONTRACT.md": {
+      "bytes": 62251,
+      "sha256": "49f932787f5dedb549ca8fb060c4c97ef238e8774baf999483eedbc7655a95a9"
+    },
+    "platform/guests/zephyr/telemetry/contract/README.md": {
+      "bytes": 1820,
+      "sha256": "f37aa5ffab21f3539c3369fdecb62827cd503014d34d04416080fe10590b6a4a"
+    },
+    "platform/guests/zephyr/telemetry/contract/SHA256SUMS": {
+      "bytes": 17976,
+      "sha256": "b774a589ac06ed85d715795aa35ac912f1c4a3a976a098d3adc7026f5e3a6e54"
+    },
+    "platform/guests/zephyr/telemetry/contract/docs/ACL.example": {
+      "bytes": 1048,
+      "sha256": "ef3b82b3be1c0e7b52f1945f04aa48d1a9c554e3e69058cef0294ca2aad5314b"
+    },
+    "platform/guests/zephyr/telemetry/contract/docs/CODEX_HANDOFF.md": {
+      "bytes": 10143,
+      "sha256": "daf65ab862c01e216b649ac580f34847471694d4683cd6a2dbc35536df469a2c"
+    },
+    "platform/guests/zephyr/telemetry/contract/docs/CONSUMER_HANDOFF.md": {
+      "bytes": 19573,
+      "sha256": "ce65112533e6292f80630845d808645cb0a0dae6c576d0b3fd3dd213d69e0a37"
+    },
+    "platform/guests/zephyr/telemetry/contract/docs/GOLDEN_INDEX.md": {
+      "bytes": 7174,
+      "sha256": "d31ec83f028c45f07bf53a9556aade9fffe906c30ea916ec30a68f2550706702"
+    },
+    "platform/guests/zephyr/telemetry/contract/docs/REVIEW.md": {
+      "bytes": 3560,
+      "sha256": "12479940fee9fdd758dce1fef53540d56c725f286a369e4c63a0ec661339d9c6"
+    },
+    "platform/guests/zephyr/telemetry/contract/docs/SOURCES.md": {
+      "bytes": 3122,
+      "sha256": "cbcaf794b395c4d26c784b4a04f09d5794481584df88c6a39121066dfd260489"
+    },
+    "platform/guests/zephyr/telemetry/contract/docs/VALIDATION.md": {
+      "bytes": 2060,
+      "sha256": "36f0076dac21244608505b16c64478fe1aeea36c9e77d5d96b429b1b96540dff"
+    },
+    "platform/guests/zephyr/telemetry/contract/docs/source-inputs.json": {
+      "bytes": 463,
+      "sha256": "5d58ca009a619291184a703c9b07c67f0e1099c8d1646da6648e46cacb345fac"
+    },
+    "platform/guests/zephyr/telemetry/contract/docs/validation-results.json": {
+      "bytes": 8363,
+      "sha256": "445908f13e01c6d39d7ff105a5a002c5679946409f3ed01468e5ec78dcd42e91"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/app-memory-busy.json": {
+      "bytes": 2480,
+      "sha256": "9f0f034c500ac1216598d5fdcad879389b6c2a1e066c920b81ed8d19fc8da2ba"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/app-memory-empty.json": {
+      "bytes": 2289,
+      "sha256": "876b6de8aaf68c6ed53be89e2d4cb6510f83bcb97885ee4a8655b148816c240a"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/app-memory-full.json": {
+      "bytes": 2289,
+      "sha256": "c0bb6cc9f86a27efa23b7cc5a8cb15d9cb1a15cc1eba5c306794ecdaf1dfbfd7"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/app-memory-released.json": {
+      "bytes": 2287,
+      "sha256": "45bbf48bfb2b27856aab3474f3124f2ef1174bd9f985888f418c86ebe07066ad"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/app-memory-stack-max-used.json": {
+      "bytes": 1857,
+      "sha256": "1291c5cb890972ced64543e16b9f5bb7843ee1630808cde0dbd679d78af57352"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/app-memory-stack-scan-limit.json": {
+      "bytes": 1869,
+      "sha256": "dbeb6a317cce091a1fd26d3b7538e00b8559cdc114ef4f56e0597eaacc9e487e"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/cpu.json": {
+      "bytes": 1851,
+      "sha256": "7b1a75967b01b49a872ad54286bc1777b7fc5271aba1a41f54d0df68080d9bd0"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-buffer-on-auto.json": {
+      "bytes": 2302,
+      "sha256": "801296910b0f48e950fb4b6f735267b88b61a231c68d8d1825afe33c6168c397"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-busy-has-buffer.json": {
+      "bytes": 2772,
+      "sha256": "f15c4cf81f3b682f337d9998f146ce0fae6b6d55a372ef018724ec314cd8feed"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-content-over-owned-slot.json": {
+      "bytes": 2584,
+      "sha256": "478dea560b9ad9a8f4effaeed2c644861cabefedcc3bbef6b2909843a1857df5"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-empty-has-sequence.json": {
+      "bytes": 2559,
+      "sha256": "dcefd13a7961971ad69282e8db70f3c1c2756db04626282bf025a280e217b4bd"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-future-original-time.json": {
+      "bytes": 2569,
+      "sha256": "c5c76806b86c37955b30ff2d98e648cf20d3a62f7a064ea8fa3a52a9b5988764"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-input-contention-u32-overflow.json": {
+      "bytes": 2574,
+      "sha256": "7500f60a5f5bd97f0821934ae74a65a646a08046579b37188e6152dfc6409203"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-input-performed.json": {
+      "bytes": 2565,
+      "sha256": "ec6368e602b97e5fbe23e55cbbcab570b60fda0e9cba9f001f637e5bbbea6823"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-input-read-sequence.json": {
+      "bytes": 2564,
+      "sha256": "81a6d673900590fda80b76207e3f5056f6e0d29572aad53c03bcdc336df5397b"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-invalid-slot-accounting.json": {
+      "bytes": 2583,
+      "sha256": "07f831197ef7b8225570cd061dc7af5953a852618eea135b8db03531ecc0ba9f"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-missing-buffer.json": {
+      "bytes": 2306,
+      "sha256": "cf338c3f748b02d2d48c79fc92de5833b50f74da8ae7ae15444c7847d6303c48"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-missing-original-metric.json": {
+      "bytes": 2376,
+      "sha256": "120144767c3715d6d576e21fb1c949f6d17e7e0331224c0d459376689ea9f13f"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-mixed-owner-regions.json": {
+      "bytes": 2563,
+      "sha256": "93584d12b86b7bf7917f473b1c0c79d8ba6e4e42383ce5a5ddb9e987a0ca0f62"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-null-observed-buffer.json": {
+      "bytes": 2320,
+      "sha256": "74deb69f92871a0507d60c319f4e742576e43099d13aac5fe3aaace4b2c89a6c"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-positive-source-rc.json": {
+      "bytes": 2564,
+      "sha256": "5fe2e2a9f29ba825829c0be4650c2dc1895701daa350423a293d221077d22f77"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-result-missing-performed.json": {
+      "bytes": 2576,
+      "sha256": "ace91530def3250c4675087e3929f0a7c7ea873726ac186002b1e20cf7088199"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-revoked-not-boolean.json": {
+      "bytes": 2578,
+      "sha256": "4fc7a9913745ee515a01b263df35a3ef0d680c453d96de1a8dd71c1f318e3175"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-sequence-u64-overflow.json": {
+      "bytes": 2584,
+      "sha256": "e9e38bfe84852816c416135cc16e04a2e08fece6326b828932d8322d87326477"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-stored-missing-sequence.json": {
+      "bytes": 2566,
+      "sha256": "37bedf72dac03000274923f49c39765c7b1f8fa130901ab3473043f805f8caf1"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-unknown-buffer-property.json": {
+      "bytes": 2604,
+      "sha256": "2ba91c01f702ddcab29a3432d9caf8d74eecf96afb037e38e46105493945dc01"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-unknown-input-status.json": {
+      "bytes": 2562,
+      "sha256": "68c81a2c1ae703f541785a97a60c63bb44b1f5f71af0b9285757fdd60c455c97"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-unknown-phase.json": {
+      "bytes": 2583,
+      "sha256": "35bf6019f1cd24a04167d1e69d1a2fc3f05063e3afb3598de3dba410fc1f2c41"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-wrong-owner-phase.json": {
+      "bytes": 2582,
+      "sha256": "6dc4baad8ef72b01728cc0ba435c46420274c9ffde8474d2b8c8f2e29206536d"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-zero-lifetime.json": {
+      "bytes": 2583,
+      "sha256": "b2794ecfafca144ed6f1b0808904c8f7defa87887a79181eeb51bc895695e5cf"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/invalid/manual-memory-zero-read-sequence.json": {
+      "bytes": 2576,
+      "sha256": "04845fd98eee0e2fc2f0deb9b5123b424783d5fe6e3c9813c3a8b2314ca05e1d"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/inventory.json": {
+      "bytes": 2858,
+      "sha256": "d9102449fdcab287cd342f306271f58ac2b1a162a5686704d1161907e0fe796b"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/manifest.json": {
+      "bytes": 40324,
+      "sha256": "0e28e382d4d2295db627de1946d368f80034984394376d4b96661f5a766e528c"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/manual-memory-busy.json": {
+      "bytes": 2522,
+      "sha256": "94f53f15aba00158b6c80d65f5899d42bb3886d709ef6c4a6e0580b3b98d6c9f"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/manual-memory-input-empty.json": {
+      "bytes": 2560,
+      "sha256": "11032e4d8c5b359d4dd5b054a5525bab2c79619d691cc205979a14a661d9c8d8"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/manual-memory-input-expired.json": {
+      "bytes": 2566,
+      "sha256": "8bb5dc83c0d4e7c4aeeb8866db3ef5e9e84f5a6092ed07a274e7a5f6ee59776c"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/manual-memory-input-invalid.json": {
+      "bytes": 2566,
+      "sha256": "89b5ad6063c905497706a3083ed012f57346b07a51d2c4cb0ef9bb3d16d6b943"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/manual-memory-input-negative-time.json": {
+      "bytes": 2566,
+      "sha256": "bd6a1291ed921bfa8daf3e5a10672caad3e910a94e333ccb004dc1d0415a53f1"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/manual-memory-input-seq-zero.json": {
+      "bytes": 2565,
+      "sha256": "ec6a2252d06817fca53213a047c55170a86bc6a1172dbb9e11e445c9f8310b29"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/manual-memory-input-unclassified.json": {
+      "bytes": 2569,
+      "sha256": "e66262dd44298949e4818a8a339de7c62b0c06497293d75a7f7fabb76c31cee7"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/manual-memory-pending-empty.json": {
+      "bytes": 2576,
+      "sha256": "3e45e9a0f07c27ca380fb40357d8fb884e23343261fa2edf83cc3c3346ae9b0e"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/manual-memory-pending-full.json": {
+      "bytes": 2583,
+      "sha256": "41a34cebb3d0c2db0faea5786e3e90ebcf9a04e1aeb1e2363ecfaf2742effc7b"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/manual-memory-result-empty.json": {
+      "bytes": 2569,
+      "sha256": "5ddc5af7ca15e7528b29ece97d6eb5f11c67793603e627f9dd8bac403c988f77"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/manual-memory-result-read.json": {
+      "bytes": 2576,
+      "sha256": "bdb61c519ce27bd8672eff3f40372738aad7527d3831f6279f5ab4e142e237c0"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/manual-memory-result-retained.json": {
+      "bytes": 2577,
+      "sha256": "136c945bc620c67ab20cdc4c7158c5f375d2d8619d2b0abde5a8e3540885c241"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/manual-memory-result-revoked.json": {
+      "bytes": 2578,
+      "sha256": "f699b1b16857dca24c887bf9fd77cd41b1b232000690afcb901290e8f7799097"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/manual-memory-running-empty.json": {
+      "bytes": 2576,
+      "sha256": "58beee0a9e9986ee747fc6ae1ec056866cc2dd30fb74a12eafe8b3bc4282e46b"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/manual-memory-running-full.json": {
+      "bytes": 2583,
+      "sha256": "5b317f98d5b07a59f84c97533c8e68520931a06eac6bddd8d1ffa31967a5ab42"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/manual-memory-sample-expired.json": {
+      "bytes": 2562,
+      "sha256": "535e6bec1686be25b2c991bf847019d712dbcdd2ef36436fda5a6d29af17c31a"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/manual-memory-u64-boundary.json": {
+      "bytes": 2933,
+      "sha256": "855be9a35f34d40475c26a0c5549af92287c5ed0e5112dab86d5552029527a3c"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/memory_regions.json": {
+      "bytes": 1944,
+      "sha256": "8235150bd63993e615235ba7a9479718984fd0eb69c84e29e32b4df18b0da896"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/ram-collection-unavailable.json": {
+      "bytes": 2124,
+      "sha256": "5f44c36ae6b7bc95399a977d213aa05fbe84bcdf1a7f5f602ea1b5bc0e6d145d"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/ram-committed.json": {
+      "bytes": 2107,
+      "sha256": "abe9baa6ce9d1d5affe493a79e1c32dc9459e71d6da9ca964c4507cbea42f474"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/ram-free-over-total.json": {
+      "bytes": 2107,
+      "sha256": "76da8694189c26464e691cfa2437d777d11955d81882da9dcc231a97c87b3e2a"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/ram-half-up.json": {
+      "bytes": 2109,
+      "sha256": "b8cae860baea664da75f963fb702fdcf7533ec749de7ad4b3f8c56bc1070bb34"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/ram-heap-changed.json": {
+      "bytes": 2105,
+      "sha256": "bae4cfd6277acf249a337244c39d0ecf9a1ec7457a212a981ea12a21317e20e2"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/ram-legacy-unidentified.json": {
+      "bytes": 1473,
+      "sha256": "e3cce2f61f9de77d016e935c1b4271ade7d974cbe3b410e86249360d19532984"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/ram-mapped-free-conflict.json": {
+      "bytes": 2107,
+      "sha256": "c5f04ad49cd1c00a0e497afba17fefe4689d40d37ed7a85784471252512fb064"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/ram-mapped-over-total.json": {
+      "bytes": 2108,
+      "sha256": "1212142e2d298b20183b5fe4166761f9a432216d0f1f77436fe93ad205c11b29"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/ram-missing-field.json": {
+      "bytes": 1938,
+      "sha256": "155127be3df26228e623237d4d1d1976535ca22c97b52592be9b5ea0ac46a556"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/ram-mixed-messages.json": {
+      "bytes": 4217,
+      "sha256": "8963a5c44287bf96dd2bebf45a4462dc205c2b78723800c6ebf3e28f0191068e"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/ram-null-ok.json": {
+      "bytes": 2104,
+      "sha256": "48f2bb473bc27173aa7b4bd1be69e7a87ed266bac5bfb91991d3559353235444"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/ram-owner-busy.json": {
+      "bytes": 2129,
+      "sha256": "555eefb910070d1ba0467d94ce9596bd621f06b61a4c9b39ae2f9d2554304356"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/ram-partial-context.json": {
+      "bytes": 2073,
+      "sha256": "0330d1f1afa7505dc204bd3e108fe32eae5c1a84cf4bf12a7120048f589cf817"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/ram-reserved-increase.json": {
+      "bytes": 2106,
+      "sha256": "f1181c2533682b4dd290eaf3c21157c404e26f174fa0a2a0faaf0ef9aaa51382"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/ram-returned.json": {
+      "bytes": 2107,
+      "sha256": "abe9baa6ce9d1d5affe493a79e1c32dc9459e71d6da9ca964c4507cbea42f474"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/ram-source-expired.json": {
+      "bytes": 2106,
+      "sha256": "80f095028504d5ba22b1da69911fc0a1300569fc533ac89a325f7cf96a8dc6f1"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/ram-source-pair-partial.json": {
+      "bytes": 2083,
+      "sha256": "861fb4055d20e1d178d55f52dc2df0d7cc4339e5c42fcc61f0d46972dde40162"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/ram-source-unidentified.json": {
+      "bytes": 2054,
+      "sha256": "9992f29c607066d7e87a7b78782f06355c6bf13eb2583c3735a507c748247b19"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/ram-static-over-mapped.json": {
+      "bytes": 2107,
+      "sha256": "9107a580742ea15176386e70cc1b9c620576abc5ad247b215a1c1f14ca981276"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/ram-total-zero.json": {
+      "bytes": 2093,
+      "sha256": "7501e390fbebfd5b191706c9eef66f817f6296be9b88881b105b7389b1702659"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/ram-u64-precision.json": {
+      "bytes": 2118,
+      "sha256": "67bbc608a9dacae709e43be29cae5f0a7a9a5aa34a967ca30dbac507cd2e1b78"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/ram-unsupported.json": {
+      "bytes": 2124,
+      "sha256": "c7377f30fd3ebdee91c0167f24e327421627c460ac187520e496f6273ad91f7b"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/ram-valid-zero.json": {
+      "bytes": 2101,
+      "sha256": "1d75e266648282a1b73580f3754c97174083a1f5f696717494dc03aeb46c446e"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures-2.1/utc.json": {
+      "bytes": 1206,
+      "sha256": "16e4d6dd7043b0fa5300c0d1d0385c9dfe6c8ac146f59a66c20896f37bb11d89"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/01_v1_schema.json": {
+      "bytes": 2750,
+      "sha256": "b405a0c88581f190e19bab0ca4b3c751550ff05c4e21509d0fc88d84821c6543"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/02_topic_wrong_vm.json": {
+      "bytes": 2070,
+      "sha256": "9acb4bdd0dff26eb59232c2989440fdb81455cb9e8d19c8b47f1f6d70f56b034"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/03_message_id_counter_only.json": {
+      "bytes": 1951,
+      "sha256": "dd9c43156a6008f30fcf27d02bde12c1f26269b62a60232a6c7bbb2958db470c"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/04_numeric_seq.json": {
+      "bytes": 2068,
+      "sha256": "f2b9b75377d96a692e919eaaabd9f9c8101385418b297daa2b25817697918a3e"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/05_u64_overflow.json": {
+      "bytes": 2085,
+      "sha256": "c7e4a9072fa048e16a645b3b71068266a6ae08b11fb88bd50ec243474ad71a33"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/06_failure_zero.json": {
+      "bytes": 1247,
+      "sha256": "8f2c4aca5d54ac7404f13f57b5631d9954ebd0f637412d97145ebb95ac8d575e"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/07_unavailable_fake_utc.json": {
+      "bytes": 2772,
+      "sha256": "5dd5b2f26404c9255957ec6d64936c6305786c4ad3bd8b0f84ff3adc72b2f792"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/08_synced_without_source.json": {
+      "bytes": 2882,
+      "sha256": "4c6eb5fc268ffc9829b3d3fff63526abe015f4afa800b05295b580adbd7df99a"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/09_unbound_with_execution.json": {
+      "bytes": 2784,
+      "sha256": "ac96137b63a7a2ca9a8220ce8abf1a13d9c28965c9f82da8f7b3dba434a42a29"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/10_collection_after_send.json": {
+      "bytes": 2070,
+      "sha256": "764aa8b3e6dca806262913377025b01c7c82999935c2d2feb5d51f48b3488269"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/11_wrong_unit.json": {
+      "bytes": 2070,
+      "sha256": "d804cbec363dab34f9c8cebe930b06b3fc0bf8572bd7a83a95990d7ff73bfe27"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/12_counter_double.json": {
+      "bytes": 1236,
+      "sha256": "86123dd28df1db6b4bc45aa591d76bbf08baf8fabcb28135148dcf06451441c1"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/13_exact_p99_mislabel.json": {
+      "bytes": 1897,
+      "sha256": "88b86e839a1922799b93037719d2aafb647da94a5137072628b28e86594db205"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/14_hist_count_mismatch.json": {
+      "bytes": 1896,
+      "sha256": "23867594cb3c2de20021085d6a164a6c6b70a7f3bbceeac4959e93581598069f"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/15_no_samples_zero_summary.json": {
+      "bytes": 1893,
+      "sha256": "93e3351f6c0db6e017cee0899bc3a2b48266478bc7a3e49e98fb91b0c2aef9d3"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/16_open_bucket_finite_p99.json": {
+      "bytes": 1919,
+      "sha256": "77c11981206f0844f5c27d9c36a64c6f220de5ed14a95a76ffb4d76b7e75ac99"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/17_metrics_retained.json": {
+      "bytes": 2070,
+      "sha256": "9acb4bdd0dff26eb59232c2989440fdb81455cb9e8d19c8b47f1f6d70f56b034"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/18_heartbeat_qos1.json": {
+      "bytes": 1175,
+      "sha256": "2507914107da7b726965898b0f2909b0eb31bd4e8061ebb3af3364c5ea6b09c5"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/19_app_health_from_reporter.json": {
+      "bytes": 1174,
+      "sha256": "c911c8895674ddaa32dec743a315b30e4fc7a9aff63217dc5e0ac587a8525ed7"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/20_stack_bad_unused.json": {
+      "bytes": 1881,
+      "sha256": "62ff7cead7e537b54801d8ba0b5b4e8febd3cd3ce228eb6f39ba3045d1cd3c75"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/21_truncation_silent.json": {
+      "bytes": 1882,
+      "sha256": "d372f69074a9b309d3c5d5e305f0f17a0a798e8ec357faf08b128688f48d817f"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/22_bad_part_index.json": {
+      "bytes": 2553,
+      "sha256": "33d70121b1db288eb6a6fbfcc8c93c3e88e19a97f3fd48e1ec8d9d2213652d97"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/23_raw_counter_widened.json": {
+      "bytes": 2470,
+      "sha256": "86aa5f57b689f68bb81f826ca6732eeca362db782af3da1fb22665ce296aa7d7"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/24_stage_multibyte_limit.json": {
+      "bytes": 1505,
+      "sha256": "f5660f770cfde0707801dd5ec5626192be04bcc12c4dc9a08cd5747636f3d36c"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/25_packet_oversize.json": {
+      "bytes": 9424,
+      "sha256": "7054ca0d170fb5249bc117d1af699114725f61a8bdb061ae177cf01f04998ab9"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/26_unknown_metric.json": {
+      "bytes": 2059,
+      "sha256": "2d09d719ed12e17147c0f19ffd404aa5c246064a3e59efa8f45df93003715883"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/27_metrics_missing_labels.json": {
+      "bytes": 3382,
+      "sha256": "d6407b7a06bd155866803b8c0f0a9442153e93c572bcc3f34ecda82e12a73c3b"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/28_history_cannot_claim_lossless.json": {
+      "bytes": 1695,
+      "sha256": "ba8cbe03f886ff63f1461aecc9a4626182ed5935cd35267c573a8019a0843bac"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/29_unrequested_zero_count.json": {
+      "bytes": 1210,
+      "sha256": "c819c74c8774217eb1d44df481e3d3a51198c38761edb189dff86fb455843acb"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/invalid/30_failed_history_zeroed.json": {
+      "bytes": 1339,
+      "sha256": "d82d88169ad3f446fe1c5c3140e2b3dc9bd97c6fa7cc83c161406f0b89ebca8d"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/manifest.json": {
+      "bytes": 20767,
+      "sha256": "92a7241fed3440d9c2f3ff87a2864ecd7b334d474d4f86f0239b49df6cdf5e40"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/sequences/01_duplicate_no_lease_refresh.json": {
+      "bytes": 976,
+      "sha256": "336966df89958344208244c3afe70d5c76dad3c68445be3e5a85681a9c84e209"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/sequences/02_vm_independence.json": {
+      "bytes": 1027,
+      "sha256": "79aa14516d16280760a259c1ef260d88d532530f8f356caf330e886d5e766e0d"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/sequences/03_reboot_requires_binding.json": {
+      "bytes": 1426,
+      "sha256": "6191ff5d009838a62c71a584c13db4679cbb96266de6e0960548a948e3bd4997"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/sequences/04_publisher_restart.json": {
+      "bytes": 1051,
+      "sha256": "01d3d0955f5c635e0f05b4d6b9bf217925da48ea1524a4dc54443f80ab81de17"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/sequences/05_retained_not_liveness.json": {
+      "bytes": 966,
+      "sha256": "e34925a3edcce57b6e874fecc6de0409e5471479ee7451d90187b47a6e345d8a"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/sequences/06_stream_ordering.json": {
+      "bytes": 816,
+      "sha256": "5acd11df5504e83b3e9a257e21e254fcca1b72bb40ab577fc182c10254502ea7"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/sequences/07_snapshot_out_of_order.json": {
+      "bytes": 812,
+      "sha256": "d5e1e1ebef1879db2a67839991ea00f990fd2b6f85b05be901da4450ee876f97"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/sequences/08_truncated_not_complete_source.json": {
+      "bytes": 643,
+      "sha256": "ad92879b5a96c2a2675842ce0d0d53cc6db6a29978735dc508a2b9a4f157c3c5"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/sequences/09_other_metrics_not_refresh.json": {
+      "bytes": 1152,
+      "sha256": "d1f7360f1ddd5b55b912b9e8e64a22395f7cf488ac11494110ee421c6586f213"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/sequences/10_heartbeat_not_loop_progress.json": {
+      "bytes": 1044,
+      "sha256": "abb087dcbf63d7ea290051857d5d14e52fc2e93f97f409b582f210f860e4a82b"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/sequences/11_unavailable_snapshot.json": {
+      "bytes": 834,
+      "sha256": "a8d2405afeda19702a0368c9530a85af5a15f90f51c0ec07d7aef7a5ca368fc0"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/01_inventory_unsynced.json": {
+      "bytes": 2750,
+      "sha256": "1362a4c1dcf1d4b4ce9c21dbf5d6084d7b45214e6a3e1b791cb21bc6a9fce62e"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/02_inventory_bound_time.json": {
+      "bytes": 2884,
+      "sha256": "604c3e2a39c7f078d201b5c191a713a8f570d2deaee55ac0ce02035bc14443fb"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/03_publisher_heartbeat.json": {
+      "bytes": 1175,
+      "sha256": "2507914107da7b726965898b0f2909b0eb31bd4e8061ebb3af3364c5ea6b09c5"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/04_heap_and_unsupported_cpu.json": {
+      "bytes": 2070,
+      "sha256": "9acb4bdd0dff26eb59232c2989440fdb81455cb9e8d19c8b47f1f6d70f56b034"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/05_collection_error.json": {
+      "bytes": 1248,
+      "sha256": "c9b8700bd8963f39edfa5dd6ef24a44e1eb1d003b3317c195c6c4f6ddf9eb107"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/06_network_raw32.json": {
+      "bytes": 2461,
+      "sha256": "89afb8c2e04c6677080740e3e563338d8c60b77c218399c9786db082739a6214"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/07_loop_progress.json": {
+      "bytes": 3484,
+      "sha256": "d77dea4875508db8c4024c0346fb0fb9627c2fb0365e9fdccd2ff2508c35eaf2"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/08_loop_stalled.json": {
+      "bytes": 3487,
+      "sha256": "9ab60b5ced5a023084b011257da330139ff09d5087511303ea91d2445e8212e2"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/09_first_completion_missing.json": {
+      "bytes": 1710,
+      "sha256": "dac2d4146a2a8e46567004d76af06afa10014c76201c37b16d8dbd0bd83d8b3b"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/10_timing_histogram.json": {
+      "bytes": 1897,
+      "sha256": "9e18eb852f86fb11d656c2fff7d1cdb23612a03fc1fe55ede448cb2558112fcd"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/11_no_timing_samples.json": {
+      "bytes": 1894,
+      "sha256": "2bdccce2d94c5f0e111b2ea66d62743bd1140dcd73b9b3050f99010fa6153175"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/12_open_histogram_bucket.json": {
+      "bytes": 1911,
+      "sha256": "5692a936bba035b5b8455da610c8d2f232b52963efea59c2c914aa5f90536021"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/13_boot_event.json": {
+      "bytes": 1463,
+      "sha256": "e4d0c865c04b71594ab2dd0c6b4b2b9685b6ed10d0e4d08260f0ecd2e43e3f9b"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/14_error_event.json": {
+      "bytes": 1458,
+      "sha256": "355eaf400e1af48b00b08cd924df89022904f48721ffe3e5d3f03d986b2761dd"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/15_threads_with_scan_limit.json": {
+      "bytes": 1881,
+      "sha256": "e0f183ae8b90d7886180ee272e07d12eb10c7497fec84b1c452f5e0c8804b60d"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/16_threads_truncated.json": {
+      "bytes": 1891,
+      "sha256": "bac9c12ccf4053c8286790fa54f849a92995f1bb94f7d6cab4ec5f90b9d46712"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/17_history_loss.json": {
+      "bytes": 1694,
+      "sha256": "2f5546cac0391e9cb3d372fff206b5bbdccb2397b492ebc41d41ea43e26eaa9e"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/18_second_vm.json": {
+      "bytes": 2070,
+      "sha256": "298bfe669f4918d7e73ca3cfa6cac376a52461170bd3a8923dab700370ad5d57"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/19_new_guest_boot.json": {
+      "bytes": 2065,
+      "sha256": "8aa2b0e3e0fd12fbd65ca401914042bac224abe1dfd41a7ddf551becc732b040"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/20_publisher_restart_only.json": {
+      "bytes": 2070,
+      "sha256": "7497b7e349b006136c1b9d42cba9e6fe1882c05b5d9b4b17cdb7fa87f9b98d0f"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/21_uint64_precision.json": {
+      "bytes": 1238,
+      "sha256": "bcdb879c6cca177269ea4ba670e491d3037c58a351a33d846cdce4c8afb6cfe2"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/22_publisher_degraded.json": {
+      "bytes": 1173,
+      "sha256": "53833a5bdfe2bd2fb10a9c87539a90094732429cda53048ff84f9991bf4e69f7"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/23_threads_part0.json": {
+      "bytes": 2553,
+      "sha256": "9914f506e7c125ddf970ddedc047c6b79b77ada2b911f250f83008696dadce8c"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/24_threads_part1.json": {
+      "bytes": 1539,
+      "sha256": "1a91fd6374404d0e351c091896b5f4eb995204622dd6fc69fc0951e0188e8c25"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/25_loop_not_registered.json": {
+      "bytes": 1356,
+      "sha256": "c7c1a00ddfe5af5db82c92a3ddd49da79b6fd0b42fff8a49716135d24e7d0403"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/26_raw_counter_before_wrap.json": {
+      "bytes": 2470,
+      "sha256": "03a42fd5e38ab0be16a45fafec7a1166633ff0a3564b07d19c7a6924570ac0b0"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/27_raw_counter_after_wrap.json": {
+      "bytes": 2461,
+      "sha256": "4f9781ccaedead18e00e3c9cf784e7b1d0eb301fc2e260d73801977ee246afb4"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/28_saturated_summary.json": {
+      "bytes": 1900,
+      "sha256": "53f754e744b7a569175595b3a7723197f2df598f5ab154f7fcf657c634565499"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/29_thread_scan_not_requested.json": {
+      "bytes": 1213,
+      "sha256": "776b72ec740d7f5a6f08d442b4aced6219b86ea73629526015b24ad9833e3fc5"
+    },
+    "platform/guests/zephyr/telemetry/contract/fixtures/valid/30_history_collection_failed.json": {
+      "bytes": 1162,
+      "sha256": "fb9a717bbb953eeaff8476d0fd22ff0c8a742d393064086a7fefb66fc5cf19ab"
+    },
+    "platform/guests/zephyr/telemetry/contract/schemas/message.schema.json": {
+      "bytes": 43746,
+      "sha256": "7aa8d3734c9b69f0a0adfa51a0598f1f402601672a57d02dbbea77f1da1c6d67"
+    },
+    "platform/guests/zephyr/telemetry/contract/schemas/metric-catalog.json": {
+      "bytes": 18081,
+      "sha256": "a57e6c23fad4b018ef0b3a373549a444cd4d675908c41c5855fc015fecd7aaa1"
+    },
+    "platform/guests/zephyr/telemetry/contract/tools/requirements.txt": {
+      "bytes": 92,
+      "sha256": "5e21f19ce10063e3e2eb4a231fc6e5b357b6f83812a22e7341b00677c822e6b6"
+    },
+    "platform/guests/zephyr/telemetry/contract/tools/validate_contract.py": {
+      "bytes": 62071,
+      "sha256": "5115f026d064306fa89aa85c981afae57b2ebd764cbbdd3ec722f2d1a6e809bc"
+    },
+    "platform/guests/zephyr/telemetry/contract/versions/2.0/CONTRACT.md": {
+      "bytes": 32428,
+      "sha256": "dab6d49dd26dfc59f63e05e1698bb13a4113ae9479aa1cf0edfcaa0339e09fb8"
+    },
+    "platform/guests/zephyr/telemetry/contract/versions/2.0/ORIGINAL_SHA256SUMS": {
+      "bytes": 9185,
+      "sha256": "f633d8ee156858ad0db0477cd287af8302dadf900b9a553e9eb75e1405a55b99"
+    },
+    "platform/guests/zephyr/telemetry/contract/versions/2.0/schemas/message.schema.json": {
+      "bytes": 31082,
+      "sha256": "07e2b81987772be5265e7bc080ec095c2b7e3ad93094cbd70c09bfe974bc9d78"
+    },
+    "platform/guests/zephyr/telemetry/contract/versions/2.0/schemas/metric-catalog.json": {
+      "bytes": 9171,
+      "sha256": "b194d282e22e8dd35bcf0563f381a151be0573bc6faa768c3b66e942311aede7"
+    },
+    "platform/guests/zephyr/telemetry/include/xenova/mqtt_socket.h": {
+      "bytes": 324,
+      "sha256": "4cab4963e154315c308d75cf377627f96ee04fc3ddce6d4e7f4460219a1c74c9"
+    },
+    "platform/guests/zephyr/telemetry/include/xenova/telemetry.h": {
+      "bytes": 3607,
+      "sha256": "1fa53345cdb41a0166987f45a033c20e1df6b72d5c1a0a3715e8c5f2e8912548"
+    },
+    "platform/guests/zephyr/telemetry/include/xenova/telemetry_core.h": {
+      "bytes": 4366,
+      "sha256": "6e0736ff85e0d2c0c02650766453dbbe4774822734e252b33e904656b8c0daab"
+    },
+    "platform/guests/zephyr/telemetry/src/adapter.c": {
+      "bytes": 3158,
+      "sha256": "d2b8385af75d2916d697433d1902d85b0500b697672955a50d530e8653ced503"
+    },
+    "platform/guests/zephyr/telemetry/src/bootstrap.c": {
+      "bytes": 6621,
+      "sha256": "91c331bc6ce8926c0d8d5bf84e3c5271bb86b8e168f1414171388959f7a936cd"
+    },
+    "platform/guests/zephyr/telemetry/src/build.c": {
+      "bytes": 221,
+      "sha256": "7d6f5b9e4fad7bb69c4fe05d7421d9a3a8989aa11d7bef491d1f325e2b1c7a43"
+    },
+    "platform/guests/zephyr/telemetry/src/clock.c": {
+      "bytes": 2297,
+      "sha256": "f8d6529f7b89f482a4742fb9531ff3eb7f9cc0e404d2ab3775a2219049637818"
+    },
+    "platform/guests/zephyr/telemetry/src/model.c": {
+      "bytes": 32862,
+      "sha256": "00654858a45a7aa16f02e097e2f18d03fbf94021dc29f19f4947f7d893d21e3a"
+    },
+    "platform/guests/zephyr/telemetry/src/shell.c": {
+      "bytes": 1309,
+      "sha256": "e325f172a225e9336acdf24559d9f08caf39889e3ad0bc6e423531ac796093d2"
+    },
+    "platform/guests/zephyr/telemetry/src/socket_transport.c": {
+      "bytes": 3592,
+      "sha256": "5cc8766eebfb5b551d3d4472530d0e6dad336ff56f6fe3ca65c03ffe0af98ca7"
+    },
+    "platform/guests/zephyr/telemetry/src/socket_transport.h": {
+      "bytes": 153,
+      "sha256": "a2c90d1a869a3fe8ca7899e1eebdcabc0c820fc03830030e1dad077f404fb35f"
+    },
+    "platform/guests/zephyr/telemetry/src/worker.c": {
+      "bytes": 23052,
+      "sha256": "8479f2b0d8dd348036cc87c54253cf141cea12a4a7280c3cc4d4c8387151978b"
+    },
+    "platform/guests/zephyr/telemetry/src/writer.c": {
+      "bytes": 1719,
+      "sha256": "578c312071b4140409807ac88cd0dbb2db0ddd1a812ab3bfebd76c6b68bbe942"
+    },
+    "platform/guests/zephyr/telemetry/src/writer.h": {
+      "bytes": 513,
+      "sha256": "2c482532752ef9155f539686632f2e08c9c278dd15b1ee57578b42b30a3f2f8f"
+    },
+    "platform/guests/zephyr/telemetry/src/xen_bootstrap.c": {
+      "bytes": 4950,
+      "sha256": "bd80a12c384f1a8b0ac7a12d88946c72dface6ca2c98effed2e243493860b3ee"
+    },
+    "platform/guests/zephyr/telemetry/tests/emit.c": {
+      "bytes": 15050,
+      "sha256": "1d2ac17669c12748a96315948c92cca891d45a21f0e8d73ecca62d05a6d2211b"
+    },
+    "platform/guests/zephyr/telemetry/tests/native-app/CMakeLists.txt": {
+      "bytes": 1439,
+      "sha256": "5b0c91c1c45d32dc209e48821a3c62180c10def72c5ec95414d397cbe55f44c7"
+    },
+    "platform/guests/zephyr/telemetry/tests/native-app/manual-memory.conf": {
+      "bytes": 208,
+      "sha256": "c758b35667c0fd1015143d5c181289827420256076aa6455d2fcf4adb0094c96"
+    },
+    "platform/guests/zephyr/telemetry/tests/native-app/prj.conf": {
+      "bytes": 887,
+      "sha256": "3c59b045cb3c663bbdc31e7aaf6ec50b6c1f7849e39e47f59960833d052c00ab"
+    },
+    "platform/guests/zephyr/telemetry/tests/native-app/src/main.c": {
+      "bytes": 10403,
+      "sha256": "e6764ae0900bd0e35db1d2257d16f71bda6628c5fc29584525fa1f9a76e6b230"
+    },
+    "platform/guests/zephyr/telemetry/tests/run_native_acceptance.py": {
+      "bytes": 32129,
+      "sha256": "4526697cc0a7aa20113641e9312e16630f1c4abb3026ada83df72c195a339fe6"
+    },
+    "platform/guests/zephyr/telemetry/tools/build_identity.py": {
+      "bytes": 2831,
+      "sha256": "ce87e3a888cb2220ce1f1f176c752a6e547d13690f7c7d085a7fab0856ec5cfe"
+    },
+    "platform/guests/zephyr/telemetry/tools/reference_subscriber.py": {
+      "bytes": 8042,
+      "sha256": "ae54e622999a43125be28b37ab85fb4b72edeb526d89407f30cea348eaab6979"
+    },
+    "platform/guests/zephyr/telemetry/zephyr/module.yml": {
+      "bytes": 60,
+      "sha256": "9cea33284905031e8e5dc201c8bdb71723f9fba1589e0c9b1a7d29c02b131110"
+    },
+    "platform/guests/zephyr/xen-runtime/CMakeLists.txt": {
+      "bytes": 340,
+      "sha256": "3dc48f6fcdb7aa947198f65e0129064de6d01b63418d981cdf36960fe395f029"
+    },
+    "platform/guests/zephyr/xen-runtime/Kconfig": {
+      "bytes": 1068,
+      "sha256": "2b6cf05e7297d46d08f2210875f850f663ff6f2e99fc355a130259e9ace5e80b"
+    },
+    "platform/guests/zephyr/xen-runtime/README.md": {
+      "bytes": 16255,
+      "sha256": "187ad9f5af56cd9648228742a7e89f4838d8bd891374563b6df57f20311e36a4"
+    },
+    "platform/guests/zephyr/xen-runtime/include/xenova/grant_pool.h": {
+      "bytes": 544,
+      "sha256": "138bf6f737fc65d6f077749832a5b8141ca110f5bde111839870c8bf012da9a5"
+    },
+    "platform/guests/zephyr/xen-runtime/include/xenova/netfront.h": {
+      "bytes": 2154,
+      "sha256": "a331f94aa36f75a0140c5e7ee43fa79a7528dd0a7d7793988a9c081b9c9a6946"
+    },
+    "platform/guests/zephyr/xen-runtime/include/xenova/netfront_ring.h": {
+      "bytes": 2178,
+      "sha256": "313f0ac0c12b7b7490f42e91777d1b1f92d53af1f4b97af83d30b78c83db09c8"
+    },
+    "platform/guests/zephyr/xen-runtime/include/xenova/runtime.h": {
+      "bytes": 1633,
+      "sha256": "b84f511d1f8417a2b07f55e901388cc098dbd85dc648f90a1797ce916052617c"
+    },
+    "platform/guests/zephyr/xen-runtime/include/xenova/shutdown.h": {
+      "bytes": 1160,
+      "sha256": "333dce09ca1e47d0ea70f4c1a3ba1cb8e818dcd36089af46ab7ec9b13a2bf80b"
+    },
+    "platform/guests/zephyr/xen-runtime/include/xenova/shutdown_flow.h": {
+      "bytes": 758,
+      "sha256": "f3f7c8494b6d1d0e5ec5a2bea6002370fd3dd70f4e22c8b8cef379a5d4757242"
+    },
+    "platform/guests/zephyr/xen-runtime/references/grant_table.h": {
+      "bytes": 24547,
+      "sha256": "0ca2a97f28bcaf11271820c15dbeb4fc39134b64541988a6b022d775a3c10871"
+    },
+    "platform/guests/zephyr/xen-runtime/references/lock.json": {
+      "bytes": 718,
+      "sha256": "c8a1ab4ecaead8c97b6e52aa3ba0a9c5f9ea3ffccee3fdefb29a5eb873f1967a"
+    },
+    "platform/guests/zephyr/xen-runtime/references/netif.h": {
+      "bytes": 40400,
+      "sha256": "3c6ddff7ff7b7bb5bb8ab1c7775a9fbfb67d2bc6808dd31e6a92d992ab5399c7"
+    },
+    "platform/guests/zephyr/xen-runtime/references/ring.h": {
+      "bytes": 25373,
+      "sha256": "499db7cb9735822faa7dd44e3f684e5e8f5e12c968d1fc0d316438c5194119eb"
+    },
+    "platform/guests/zephyr/xen-runtime/src/grant_pool.c": {
+      "bytes": 1101,
+      "sha256": "abcc72290b0ab9adebe9ad89b5b64d03c4030dc2cda63feeabe67f9de119b39b"
+    },
+    "platform/guests/zephyr/xen-runtime/src/grants.c": {
+      "bytes": 2697,
+      "sha256": "204e0c8b97429de144bfbd257e91c3c6f95c9c6bf699f5031e8a961de0e72177"
+    },
+    "platform/guests/zephyr/xen-runtime/src/netfront.c": {
+      "bytes": 23079,
+      "sha256": "d63a57d9f2c0391129c7ad90b0fb852c73c82b57a7370b5aa9272cba3510549f"
+    },
+    "platform/guests/zephyr/xen-runtime/src/netfront_ring.c": {
+      "bytes": 5264,
+      "sha256": "7310ab54a1a9cca508f00ce5e79e62286e50aaa3c6a405cd2a8995425a26486f"
+    },
+    "platform/guests/zephyr/xen-runtime/src/runtime.c": {
+      "bytes": 2965,
+      "sha256": "947ce11c04f604ab8c76ffafe303970ad06fdb755967432f1e1ac860f19680e9"
+    },
+    "platform/guests/zephyr/xen-runtime/src/shutdown.c": {
+      "bytes": 7467,
+      "sha256": "d11fcdc3a9169c2edf5b65f4e11d6cafbb22333d09b60c16d9f444ea5a96b977"
+    },
+    "platform/guests/zephyr/xen-runtime/src/shutdown_flow.c": {
+      "bytes": 1386,
+      "sha256": "1f189a8bcf5d709458bf622d929ff163efbfb61b9865ade6a4ef5f9411518e89"
+    },
+    "platform/guests/zephyr/xen-runtime/tests/test_grant_pool.c": {
+      "bytes": 1612,
+      "sha256": "64d4d9f0ec8eeec75ed9fc300b82806873c718c0c99ee982df6c9044de3be81a"
+    },
+    "platform/guests/zephyr/xen-runtime/tests/test_netfront_ring.c": {
+      "bytes": 9251,
+      "sha256": "e424abbe9d6057cd5c99921e69945ac291334c80d9d01ca3a91a945d008ac161"
+    },
+    "platform/guests/zephyr/xen-runtime/tests/test_shutdown_flow.c": {
+      "bytes": 2218,
+      "sha256": "ba6ba1e04fafc4d30ac96b58e2d955deea1be084353ada0c2028d9f1f263d86e"
+    },
+    "platform/guests/zephyr/xen-runtime/zephyr/module.yml": {
+      "bytes": 37,
+      "sha256": "d07bb911c0bc94886392c44667528097f1dde729766d6963a4e949ec56aa189a"
+    },
+    "platform/guests/zephyr/xen-store/CMakeLists.txt": {
+      "bytes": 251,
+      "sha256": "33d1ddc1e09adfc0a130ca741039e7819fea1a2feeb70cbf9a2bb17fd22ca4b9"
+    },
+    "platform/guests/zephyr/xen-store/Kconfig": {
+      "bytes": 545,
+      "sha256": "2880f346ea9ddcaf029c99bf19a544b3da9a14f0603a60dc9c803a4845cdb678"
+    },
+    "platform/guests/zephyr/xen-store/LICENSES/MIT-Xen": {
+      "bytes": 1376,
+      "sha256": "8553a89c13d93c8e2875cdda5fbdefcdc48c5f79e93ed4c27b8afd06cbd69191"
+    },
+    "platform/guests/zephyr/xen-store/README.md": {
+      "bytes": 5221,
+      "sha256": "09335fad5ff1574fd0052bd31135f6fc10d1fedfc49496e833bc9a8322ecba46"
+    },
+    "platform/guests/zephyr/xen-store/include/xenova/abi/xenbus.h": {
+      "bytes": 1425,
+      "sha256": "52603e558cec542a31624a11466786de8c52a3f375bf0e906c810fd6ea6de209"
+    },
+    "platform/guests/zephyr/xen-store/include/xenova/abi/xs_wire.h": {
+      "bytes": 3983,
+      "sha256": "d2bd676f7c1512596f0589189773dcdf5e7c1160ac18bd244be320a567ca1d1e"
+    },
+    "platform/guests/zephyr/xen-store/include/xenova/xenbus_vif.h": {
+      "bytes": 1087,
+      "sha256": "e52c04fb02a545dea1204bee1ac396e22e34bcbe797263c4745b9e8eda9f4aee"
+    },
+    "platform/guests/zephyr/xen-store/include/xenova/xenstore.h": {
+      "bytes": 3552,
+      "sha256": "260fb280da1efe8b4a323bc836bb43e04cbea9cf7d97b11ee6b21e698372296c"
+    },
+    "platform/guests/zephyr/xen-store/include/xenova/xenstore_link.h": {
+      "bytes": 895,
+      "sha256": "314579d2c4a7e58bb496460c1cace578aec374b08d12cc44175608a7ed319f4d"
+    },
+    "platform/guests/zephyr/xen-store/include/xenova/xenstore_zephyr.h": {
+      "bytes": 422,
+      "sha256": "e0abad02433384f4daa8018453a3a7bd8d475e486a28c14df00a905c380db3ee"
+    },
+    "platform/guests/zephyr/xen-store/references.lock.json": {
+      "bytes": 2463,
+      "sha256": "92a9ef2a26a402fcd4a4c866d7a40b93879a2e25c66471a856a95931f4251dfb"
+    },
+    "platform/guests/zephyr/xen-store/src/xenbus_vif.c": {
+      "bytes": 5770,
+      "sha256": "d3aba28ee259fe96402704fa821e3ac218c901e2d6b2ad7627e539eafae76cee"
+    },
+    "platform/guests/zephyr/xen-store/src/xenstore.c": {
+      "bytes": 22925,
+      "sha256": "8681a4776f563aa65f04c53b6386337ef2beab595158a11f6b4bbec9924183d3"
+    },
+    "platform/guests/zephyr/xen-store/src/xenstore_link.c": {
+      "bytes": 2025,
+      "sha256": "708c6d39d00c842634f7f4d8ff9f0271466b949016f5ee0a461465ce309b6154"
+    },
+    "platform/guests/zephyr/xen-store/src/xenstore_zephyr.c": {
+      "bytes": 4386,
+      "sha256": "6f730e2cfb658c68a70788efb24037f36ad382ff9e6e06f0dcf9862d2c3072be"
+    },
+    "platform/guests/zephyr/xen-store/tests/host/zephyr/arch/arm64/hypercall.h": {
+      "bytes": 87,
+      "sha256": "f00a6b574015ff8c897c4c3fb27604bed1140dbb94d5ba6f1ddadaef8a531997"
+    },
+    "platform/guests/zephyr/xen-store/tests/host/zephyr/irq.h": {
+      "bytes": 102,
+      "sha256": "90b379e3e14de069c85e577d8df295589bb073b40fe9527d936d1002dd7f778a"
+    },
+    "platform/guests/zephyr/xen-store/tests/host/zephyr/kernel.h": {
+      "bytes": 767,
+      "sha256": "dc13473a1d04d77ee47a324c5cbde98c18593138f0da18cb1bb775db92842421"
+    },
+    "platform/guests/zephyr/xen-store/tests/host/zephyr/kernel/mm.h": {
+      "bytes": 233,
+      "sha256": "2f275748d9f4ce4e9e6d1f93e310f2251576db41aa9a3119021b17230c63964c"
+    },
+    "platform/guests/zephyr/xen-store/tests/host/zephyr/sys/printk.h": {
+      "bytes": 83,
+      "sha256": "25debf17b0ab81a7818dee7492a51c0164e4e478c6fe86a4631c9a8357ed0db2"
+    },
+    "platform/guests/zephyr/xen-store/tests/host/zephyr/xen/events.h": {
+      "bytes": 292,
+      "sha256": "d4ac3ddd58dbb933e4c62647fd12caf6c6221243d1b03e1abc29c4f79119b616"
+    },
+    "platform/guests/zephyr/xen-store/tests/host/zephyr/xen/generic.h": {
+      "bytes": 95,
+      "sha256": "a7cfd5c180c76f8076c0b3f5a2f5e19f6791dfb8e1ba2ae549325ca2766875b5"
+    },
+    "platform/guests/zephyr/xen-store/tests/host/zephyr/xen/hvm.h": {
+      "bytes": 261,
+      "sha256": "1462f2bfce3527a35fe53cf4bcf68aef3e98f93312679aa32b3c320cbc110869"
+    },
+    "platform/guests/zephyr/xen-store/tests/host/zephyr/xen/public/event_channel.h": {
+      "bytes": 282,
+      "sha256": "b8c99c5a31a6d34826acb8c580b1b1979793af0f7c5ca7864513ead8e0927e52"
+    },
+    "platform/guests/zephyr/xen-store/tests/test_adapter.c": {
+      "bytes": 4738,
+      "sha256": "43a2fef22977f62372f3bef12ef94e13e607a5eaae3861833ad02f8467421b5e"
+    },
+    "platform/guests/zephyr/xen-store/tests/test_store.c": {
+      "bytes": 37490,
+      "sha256": "24dfc301a91fa29fe6d0d9a28cb45c95aa9435b66fb65031f6826ca116051d30"
+    },
+    "platform/guests/zephyr/xen-store/zephyr/module.yml": {
+      "bytes": 59,
+      "sha256": "d5306849e5dfe819f28cc406cb7b721902bcdaf239f2f794f11c569aed7fcc04"
+    },
+    "platform/scripts/build-xenova-drive-app.py": {
+      "bytes": 36660,
+      "sha256": "d8bc8ab425fc5c9bf5c0543f8d6e6aef6f4a03cf5ee4efd9b723c564729206a3"
+    },
+    "platform/scripts/build-xenova-network-starter.py": {
+      "bytes": 13428,
+      "sha256": "1cf600a2a6efd7d9c0eaa916f2af290045d4db6876a81f9843f6a6abf3510c30"
+    },
+    "platform/scripts/package-xenova-firmware.py": {
+      "bytes": 10496,
+      "sha256": "268dffeef0aeaaeca0ba93c5e54cf14bb9ea9087e1e6c3e8892d48eeca53b5f0"
+    },
+    "platform/yocto/meta-xenova/recipes-core/xenova-platform/files/xenova_catalog.py": {
+      "bytes": 8416,
+      "sha256": "8f3754c883d9099b545876cf1fae96952fd087169b2483cd73ab166ac09f040f"
+    },
+    "platform/yocto/meta-xenova/recipes-core/xenova-platform/files/xenova_guest_profile.py": {
+      "bytes": 4107,
+      "sha256": "6caef703789c865d212cc0ea294026a9ee49da9d4a7375d972077db38fa65939"
+    },
+    "platform/yocto/meta-xenova/recipes-core/xenova-platform/files/xenova_runtime.py": {
+      "bytes": 7441,
+      "sha256": "23e3318001529ed51b9bdf0a2e5306cd61637f860f5a50c3863b546a9229c74c"
+    },
+    "platform/yocto/meta-xenova/recipes-core/xenova-platform/files/xenova_trace.py": {
+      "bytes": 7669,
+      "sha256": "3ef09edb0193285d3338a0fa3b509d5fd55d7628455c40b4a591a0f65118c5a3"
+    },
+    "platform/yocto/meta-xenova/recipes-core/xenova-platform/files/xenova_zephyr.py": {
+      "bytes": 19124,
+      "sha256": "d8dfcc43201ecdee9e3745667116bbb131f4727396755c7db6b46ab12271411d"
+    }
+  },
+  "source_sha256": "7b4f9edec19c5147835708588881432546b9a0b98f4d5c8afbf5f098f4dda05a",
+  "vehicle_profile": "r45-forward",
+  "zephyr_commit": "684c9e8f32e4373a21098559f748f06915f950c9"
+}
