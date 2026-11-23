@@ -7,6 +7,7 @@
 #include "lattice_memory.h"
 #include "preflight_cadence.h"
 #include "planner_health.h"
+#include "tof_auto.h"
 #include <zephyr/random/random.h>
 #include <zephyr/sys/atomic.h>
 #include <errno.h>
@@ -14,6 +15,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <pb_encode.h>
+#include <xenova/auto_delay.h>
 #include <xenova/sha256.h>
 
 extern const struct lp_config lp_selected_config;
@@ -22,13 +24,20 @@ static struct drive_engine engine;
 static struct drive_planner_health planner_health;
 static struct manual_cfg manual_config;
 static struct k_thread planner_thread;
-K_THREAD_STACK_DEFINE(planner_stack,8192);
+K_THREAD_STACK_DEFINE(planner_stack,16384);
 K_MUTEX_DEFINE(app_metadata);
+K_MUTEX_DEFINE(tof_lock);
+static struct lt_auto tof;
+static atomic_bool tof_active;
 static atomic_t stop,planner_stop;
 static bool planner_started,planner_joined,initialized;
 static char app_instance[37];
 static bool locally_active;
 static uint32_t current_generation;
+static bool recovery_probe,recovery_probe_passed;
+static atomic_bool recovery_deadline_failed;
+static uint32_t prepared_recovery_generation;
+static uint64_t next_recovery_probe;
 static uint64_t preparation_sequence,snapshot_revision;
 static struct de_reference prepared;
 static atomic_bool prepared_valid;
@@ -162,7 +171,9 @@ static bool tracker_cancelled(void *unused){ARG_UNUSED(unused);return atomic_get
 static int current_vehicle_role(bool manual,struct dl_clock *clock,uint64_t *now,dw_vehicle *vehicle){
  int rc=manual?dl_manual_clock_get(clock,now):dl_clock_get(clock,now);if(rc)return rc;
  struct xt_bootstrap boot;if(xd_context_get(&boot))return -EAGAIN;
- if(dw_vehicle_latest(&engine.odometry,vehicle)||strcmp(vehicle->host_boot,boot.identity.host_boot_id)||
+ enum dw_result latest=dw_vehicle_latest(&engine.odometry,vehicle);
+ if(latest==DW_BUSY)return -EBUSY;
+ if(latest||strcmp(vehicle->host_boot,boot.identity.host_boot_id)||
   strcmp(vehicle->odom_epoch,clock->trust.odom_epoch)||*now<vehicle->pi_sample_us||
   *now-vehicle->pi_sample_us+vehicle->clock_error_us>lp_selected_config.pose_age_us)return -ENODATA;
  if(clock->acknowledged&&(!vehicle->has_gateway_instance||!vehicle->has_pi_session||
@@ -188,7 +199,7 @@ static void input_preflight(const struct dl_clock *mapping,uint64_t now,uint64_t
  uint32_t generation=0;
  planner_operation_available=!dl_operation_status(&planner_operation,now);
  if(!mapping->acknowledged||!mapping->probe_sequence||!mapping->confirmed_guest_us||
-    now>=mapping->expires_pi||guest<mapping->confirmed_guest_us||guest>INT64_MAX-100000){preflight_revoke();return;}
+    now>=mapping->expires_pi||guest<mapping->confirmed_guest_us||guest>INT64_MAX-100000)return;
  /* A skipped turn cannot renew the published report. The link owner still
   * applies its original expiry and context fences. */
  if(k_mutex_lock(&app_metadata,K_NO_WAIT)){preflight_last_result=-EBUSY;return;}
@@ -196,28 +207,29 @@ static void input_preflight(const struct dl_clock *mapping,uint64_t now,uint64_t
  generation=current_generation;k_mutex_unlock(&app_metadata);
  if(!identity){preflight_revoke();return;}
  preflight_last_result=de_input_current(&engine,now,&preflight_current);
- if(preflight_last_result==DE_BUSY)return;
+ if(preflight_last_result==DE_BUSY||preflight_last_result==DE_EXPIRED||preflight_last_result==DE_CLOCK)return;
  if(preflight_last_result!=DE_OK){preflight_revoke();return;}
  bool cached=atomic_load(&preflight_geometry_valid)&&preflight_current.map_generation==preflight_inputs.map_generation&&
-  preflight_current.scene_generation==preflight_inputs.scene_generation&&preflight_current.vehicle.sequence==preflight_inputs.vehicle.sequence&&
-  preflight_current.valid_until_pi_us==preflight_inputs.valid_until_pi_us&&
+  preflight_current.scene_generation==preflight_inputs.scene_generation&&now<preflight_inputs.valid_until_pi_us&&
   preflight_current.pose.x==preflight_inputs.pose.x&&preflight_current.pose.y==preflight_inputs.pose.y&&preflight_current.pose.yaw==preflight_inputs.pose.yaw&&
   preflight_current.vehicle.position_error_m<=preflight_inputs.geometry_position_bound_m&&
   preflight_current.vehicle.heading_error_rad<=preflight_inputs.geometry_heading_bound_rad;
  if(!cached){
-  /* Replace a report in the same turn when the new body check succeeds.
-   * If the inputs changed and we cannot verify them now, withdraw it. */
-  if(engine.planning||engine.apply_pending){preflight_last_result=-EBUSY;preflight_revoke();return;}
-  /* One idle body check is capped at 1ms. */
-  struct lp_budget budget={guest+1000,clock_us,cancelled,NULL,NULL};
+  /* A skipped check keeps the previous report at its original expiry. */
+  if(engine.planning||engine.apply_pending){preflight_last_result=-EBUSY;return;}
+  /* Footprint work is bounded by map size and the collision limit. */
+  struct lp_budget budget={.deadline_us=UINT64_MAX,.cancelled=cancelled};
   preflight_geometry_checks++;
+  atomic_store(&preflight_geometry_valid,false);
   preflight_last_result=de_input_preflight(&engine,now,budget,&preflight_inputs);
+  if(preflight_last_result==DE_BUSY||preflight_last_result==DE_EXPIRED||preflight_last_result==DE_CLOCK)return;
   if(preflight_last_result!=DE_OK){preflight_revoke();return;}
   atomic_store(&preflight_geometry_valid,true);
  }
+ const struct de_input_check *report_input=cached?&preflight_current:&preflight_inputs;
  bool same_report=cached&&atomic_load(&preflight_report_accepted)&&preflight_report.control_generation==generation&&
-    preflight_report_map_generation==preflight_inputs.map_generation&&
-    preflight_report.vehicle_sequence==preflight_inputs.vehicle.sequence&&preflight_report.source.world_sequence==preflight_inputs.source.world_sequence&&
+    preflight_report_map_generation==report_input->map_generation&&
+    preflight_report.vehicle_sequence==report_input->vehicle.sequence&&preflight_report.source.world_sequence==report_input->source.world_sequence&&
     preflight_report.clock_probe_sequence==mapping->probe_sequence&&!memcmp(preflight_report.clock_reply_sha256.bytes,mapping->reply_sha256,32);
  uint64_t width=(uint64_t)mapping->upper-(uint64_t)mapping->lower;
  if(same_report&&now<preflight_report.valid_until_pi_us&&
@@ -226,25 +238,26 @@ static void input_preflight(const struct dl_clock *mapping,uint64_t now,uint64_t
  preflight_last_result=-ESTALE;
  uint64_t checked,lower,upper;
  if(clock_us(NULL,&checked)||checked<guest||!preflight_pi_time(checked,mapping->lower,&lower)||
-    !preflight_pi_time(checked,mapping->upper,&upper)||lower>INT64_MAX-100000){preflight_revoke();return;}
- uint64_t end=preflight_inputs.valid_until_pi_us;
+    !preflight_pi_time(checked,mapping->upper,&upper)||lower>INT64_MAX-100000)return;
+ /* A new encoder timestamp can reuse the footprint only inside its original horizon. */
+ uint64_t end=MIN(report_input->valid_until_pi_us,preflight_inputs.valid_until_pi_us);
  if(end>mapping->expires_pi)end=mapping->expires_pi;
  if(end>lower+100000)end=lower+100000;
- if(end<=upper){preflight_revoke();return;}
+ if(end<=upper)return;
  /* An unchanged original input E cannot be renewed by another clock read.
   * Keep that exact report until new input exists or its own expiry withdraws. */
  if(same_report&&now<preflight_report.valid_until_pi_us&&end<=preflight_report.valid_until_pi_us){preflight_last_result=0;return;}
  xenova_drive_AutoInputPreflight candidate={0};
- candidate.major=1;candidate.source=preflight_inputs.source;
- candidate.vehicle_sequence=preflight_inputs.vehicle.sequence;candidate.control_generation=generation;
+ candidate.major=1;candidate.source=report_input->source;
+ candidate.vehicle_sequence=report_input->vehicle.sequence;candidate.control_generation=generation;
  candidate.checked_guest_us=checked;candidate.valid_until_pi_us=end;
  candidate.clock_probe_sequence=mapping->probe_sequence;candidate.clock_reply_sha256.size=32;
  memcpy(candidate.clock_reply_sha256.bytes,mapping->reply_sha256,32);
- preflight_last_result=dl_auto_preflight_set(&candidate);
- if(preflight_last_result==-EBUSY&&cached)return;
+ preflight_last_result=dl_auto_preflight_set(&candidate,report_input);
+ if(preflight_last_result==-EBUSY||preflight_last_result==-EAGAIN||preflight_last_result==-ESTALE)return;
  if(preflight_last_result)preflight_report_revoke();
  else{
-  preflight_report=candidate;preflight_report_map_generation=preflight_inputs.map_generation;
+  preflight_report=candidate;preflight_report_map_generation=report_input->map_generation;
   atomic_store(&preflight_report_accepted,true);
  }
 }
@@ -287,6 +300,7 @@ static const char *qualified(const void *unused,struct xm_span input,int64_t age
  ARG_UNUSED(unused);ARG_UNUSED(input);ARG_UNUSED(age);
  if(engine.stopping)return "STATE_PREPARING";
  if(!planner_current())return "CALCULATION_FAILED";
+ if(atomic_load(&tof_active)&&engine.local_owner)return NULL;
  if(engine.path_invalidated)return "PATH_INVALIDATED";
  struct dl_clock clock;uint64_t now;dw_vehicle vehicle;
  if(current_vehicle(&clock,&now,&vehicle))return "POSE_UNAVAILABLE";
@@ -297,6 +311,7 @@ static const char *qualified(const void *unused,struct xm_span input,int64_t age
   uint64_t guest=0;
   applied=!clock_us(NULL,&guest)&&prepared_valid&&prepared.generation==ph.generation&&guest<=prepared_expiry;
   local=locally_active;transition=direction_phase.active&&!local;
+  if(recovery_probe&&!local&&(prepared_recovery_generation!=current_generation||drive_auto_delay_active()))applied=false;
   k_mutex_unlock(&app_metadata);
  }
  struct dw_handle mh;const struct dw_snapshot *map;const char *reason="WORLD_UNAVAILABLE";
@@ -320,7 +335,8 @@ static const char *qualified(const void *unused,struct xm_span input,int64_t age
  }
  (void)de_path_release(&engine,ph);return reason;
 }
-static bool state_usable(const void *context){ARG_UNUSED(context);return !engine.stopping&&atomic_load(&prepared_valid);}
+static bool state_usable(const void *context){ARG_UNUSED(context);return !engine.stopping&&
+ (atomic_load(&prepared_valid)||(atomic_load(&tof_active)&&engine.local_owner));}
 static const char *manual_qualified(const void *unused,struct xm_span input,int64_t age){
  ARG_UNUSED(unused);if(!input.p)return "INPUT_UNAVAILABLE";
  if(age<0||age>manual_config.input_timeout_ms)return "INPUT_STALE";
@@ -354,6 +370,7 @@ static bool stop_matches(const struct xm_drive_command2 *stop,const xenova_drive
   gate->cusp_index==stop->cusp_index&&uuid_same(gate->mission_id.bytes,stop->mission_id)&&gate->mission_revision==stop->mission_revision&&
   gate->grant_revision==stop->grant_revision&&!gate->driver_action_seq&&!gate->driver_state_seq;
 }
+#include "lattice_tof.inc"
 static float advance_direction(const struct dl_clock *clock,uint64_t now,const dw_vehicle *vehicle){
  if(!clock->acknowledged)return NAN;
  xenova_drive_DirectionGateWitness gate;if(dl_direction_get(false,&gate,now))return NAN;
@@ -394,11 +411,15 @@ static float advance_direction(const struct dl_clock *clock,uint64_t now,const d
 static int automatic(void *unused,struct xm_span control,struct xm_span input,int64_t age,uint64_t deadline,struct drive_sample *out){
  ARG_UNUSED(unused);ARG_UNUSED(input);ARG_UNUSED(age);command_begin(out,false,control);out->binary_input=true;
  struct dl_clock clock;uint64_t now;dw_vehicle vehicle;
- if(current_vehicle(&clock,&now,&vehicle)){out->reason="POSE_UNAVAILABLE";return 0;}
+ int pose_result=current_vehicle(&clock,&now,&vehicle);
+ if(pose_result){out->reason=pose_result==-ENODATA?"POSE_UNAVAILABLE":pose_result==-EBUSY?"BUSY":
+  pose_result==-EXDEV?"CONTEXT_CHANGED":"CLOCK_ERROR";return 0;}
  bool required;if(mission_profile(&required)){out->reason="WORLD_UNAVAILABLE";return 0;}
  out->modern_command=required;
  if(!planner_current()){out->reason="CALCULATION_FAILED";return 0;}
  xenova_drive_MissionGrant mission={0};if(required&&(!clock.acknowledged||dl_mission_for_local(&mission,now))){out->reason="MISSION_UNAVAILABLE";return 0;}
+ const xenova_drive_DriveControlFacts *facts=required&&!dl_control_facts(&tracking_facts,now)?&tracking_facts:NULL;
+ if(required&&tof_automatic(&mission,facts,&clock,now,deadline,out))return 0;
  float hold_target=advance_direction(&clock,now,&vehicle);
  if(required&&!k_mutex_lock(&app_metadata,K_NO_WAIT)){
   if(direction_phase.active&&(!uuid_same(mission.mission_id.bytes,direction_phase.original_stop.mission_id)||
@@ -406,7 +427,6 @@ static int automatic(void *unused,struct xm_span control,struct xm_span input,in
   k_mutex_unlock(&app_metadata);
  }
  struct lp_budget budget={deadline,clock_us,tracker_cancelled,NULL,NULL};struct lp_command command;
- const xenova_drive_DriveControlFacts *facts=required&&!dl_control_facts(&tracking_facts,now)?&tracking_facts:NULL;
  enum de_result rc=required?de_track_mission_facts(&engine,&mission,facts,now,.02f,&command,&vehicle,budget):de_track(&engine,now,.02f,&command,&vehicle,budget);
  if(rc){out->reason=rc==DE_PATH?lp_reason(command.result):de_reason(rc);return 0;}
  out->v_mps=command.velocity;out->steer_rad=command.velocity?command.steer:0;out->nearest_m=command.known_distance;
@@ -424,10 +444,13 @@ static int automatic(void *unused,struct xm_span control,struct xm_span input,in
   body->world_sequence=out->observation_sequence;body->phase_revision=0;body->segment_index=command.segment_index;body->cusp_index=command.cusp_index;
   struct de_reference h;const struct lp_path *path;if(de_path_acquire(&engine,&h,&path)){out->reason="PATH_CHANGED";out->v_mps=out->steer_rad=0;return 0;}
   bool same_path=h.generation==out->path_generation;
+  bool local_follow=de_local_follow(&engine,path,&mission);
   body->plan_revision=path->revision;body->phase_revision=path->maneuver_revision;
   (void)de_path_release(&engine,h);
   if(!same_path){out->reason="PATH_CHANGED";out->v_mps=out->steer_rad=0;return 0;}
   if(!command_lease(out,&clock,&vehicle,now,command.valid_until_pi_us)){out->reason="CLOCK_ERROR";out->v_mps=out->steer_rad=0;return 0;}
+  out->checked_local_follow=local_follow&&body->generation==mission.control_generation&&
+    command.velocity>0&&!command.emergency&&!command.gate_required;
   if(command.gate_required){
    if(k_mutex_lock(&app_metadata,K_NO_WAIT)){out->reason="DIRECTION_BUSY";return 0;}
    if(!direction_phase.active){
@@ -532,10 +555,35 @@ static int prepare_current(const dw_state *copy){
  PREP_VALUE(1,pi,now);
  uint64_t guest;PREP_REQUIRE(7,clock_us(NULL,&guest),-EIO);
  PREP_VALUE(2,guest,guest);
- struct lp_budget budget={guest+lp_selected_config.planner_budget_us,clock_us,cancelled,NULL,NULL};
+ /* A replacement AUTO must track successfully inside a drive turn before
+  * becoming Standby. de_prepare uses a temporary tracker and emits no command. */
+ uint32_t probe_generation=0;
+ if(recovery_probe){
+  if(drive_lattice_recovery_deadline_failed()||k_mutex_lock(&app_metadata,K_NO_WAIT))return -EAGAIN;
+  probe_generation=current_generation;k_mutex_unlock(&app_metadata);
+  if(!probe_generation)return -EAGAIN;
+ }
+ uint64_t allowance=recovery_probe?DRIVE_PERIOD_US:lp_selected_config.planner_budget_us;
+ if(guest>UINT64_MAX-allowance)return -ERANGE;
+ struct lp_budget budget={guest+allowance,clock_us,cancelled,NULL,NULL};
  drive_planner_health_begin(&planner_health,budget.deadline_us);
  struct de_reference proof;struct de_witness witness;dw_vehicle vehicle;
  enum de_result rc=de_prepare(&engine,now,&proof,&witness,&vehicle,budget);
+ if(recovery_probe&&(rc==DE_OK||rc==DE_DEADLINE)){
+  uint64_t ended;
+  if(rc==DE_OK){
+   drive_auto_delay_apply();
+   if(clock_us(NULL,&ended)||ended<guest)rc=DE_CLOCK;
+   else if(ended>budget.deadline_us)rc=DE_DEADLINE;
+  }
+  if(rc==DE_DEADLINE&&!recovery_probe_passed&&!k_mutex_lock(&app_metadata,K_NO_WAIT)){
+   if(!locally_active&&!engine.stopping&&probe_generation==current_generation){
+    prepared_valid=false;
+    atomic_store(&recovery_deadline_failed,true);
+   }
+   k_mutex_unlock(&app_metadata);
+  }
+ }
  if(rc){if(rc!=DE_BUSY)planner_completed();PREP_DIAG(8,rc,-EAGAIN,0);return -EAGAIN;}
  PREP_VALUE(4,proof,proof.generation);
  struct xt_bootstrap boot;PREP_REQUIRE(9,xd_context_get(&boot),-EAGAIN);
@@ -566,15 +614,18 @@ static int prepare_current(const dw_state *copy){
  if(!k_mutex_lock(&app_metadata,K_NO_WAIT)){
 #endif
   if(!engine.stopping&&!strcmp(app_instance,boot.auto_instance_id)&&preparation_sequence<UINT64_MAX&&
+     (!recovery_probe||probe_generation==current_generation)&&
      (!required||(!dl_mission_get(&preparation_mission,now)&&lp_mission_matches(path,&preparation_mission)))){
    int64_t bound=((int64_t)witness.valid_until_pi_us-mapping.upper)/1000;
    uint64_t ended=0;
 #if defined(CONFIG_XENOVA_DRIVE_INPUT_DIAGNOSTICS)
    if(bound>0)PREP_VALUE(32,until,(uint64_t)bound*1000);
-   if(bound<=0||(expiry_rc=clock_us(NULL,&ended))||ended>(uint64_t)bound*1000){
+   if(bound<=0||(expiry_rc=clock_us(NULL,&ended))||ended>(uint64_t)bound*1000||
+      (recovery_probe&&ended>budget.deadline_us)){
     expired=true;
 #else
-   if(bound<=0||clock_us(NULL,&ended)||ended>(uint64_t)bound*1000){
+   if(bound<=0||clock_us(NULL,&ended)||ended>(uint64_t)bound*1000||
+      (recovery_probe&&ended>budget.deadline_us)){
 #endif
     result.applied=false;result.has_reason=true;strcpy(result.reason,"PREPARATION_EVIDENCE_EXPIRED");
    }
@@ -585,7 +636,8 @@ static int prepare_current(const dw_state *copy){
     result.has_copy_message_id=true;strcpy(result.copy_message_id,copy_message);result.state_revision=copy_revision;result.rebuilt=false;
    }
    result.application_sequence=++preparation_sequence;result.has_calculation_sequence=true;result.calculation_sequence=result.application_sequence;
-   prepared=proof;prepared_valid=result.applied;
+   prepared=proof;prepared_valid=result.applied;prepared_recovery_generation=probe_generation;
+   if(recovery_probe&&result.applied)recovery_probe_passed=true;
    prepared_mission_present=required;if(required)prepared_mission=path->execution.mission;
    prepared_expiry=bound>0?(uint64_t)bound*1000:0;strcpy(prepared_gateway,mapping.gateway);
    if(result.has_copy_message_id){strcpy(copy_message,result.copy_message_id);copy_revision=result.state_revision;}
@@ -711,7 +763,7 @@ static int planner_step(void){
   int mapping_rc=dl_clock_get(&mapping,&now),guest_rc=0;
   if(!mapping_rc){PREP_VALUE(1,pi,now);guest_rc=clock_us(NULL,&guest);}
   if(mapping_rc||guest_rc){
-   if(mapping_rc!=-EBUSY){preflight_revoke();planner_operation_available=false;}
+   planner_operation_available=false;
    PREP_DIAG(1,mapping_rc?mapping_rc:guest_rc,0,0);return 2;
   }
   PREP_VALUE(2,guest,guest);PREP_DIAG(16,0,0,0);
@@ -721,12 +773,23 @@ static int planner_step(void){
   if(!engine.planning&&!engine.apply_pending){
    mapping_rc=dl_clock_get(&mapping,&now);
    if(mapping_rc||clock_us(NULL,&guest)){
-    if(mapping_rc!=-EBUSY)preflight_revoke();
     return 2;
    }
   }
    if(planner_refresh_mission(now)==-EBUSY)return 1;
+   if(tof_planner(now,guest))return 1;
    behavior_io(&mapping,now,guest);
+  if(recovery_probe&&!drive_lattice_recovery_deadline_failed()&&!engine.local_owner&&
+     !engine.planning&&!engine.apply_pending&&slot<0&&guest>=next_recovery_probe){
+   /* Renew a replacement's proof from current input even without a new path. */
+   bool due=false;
+   if(!k_mutex_lock(&app_metadata,K_NO_WAIT)){
+    due=!prepared_valid||prepared_recovery_generation!=current_generation||
+     guest>=prepared_expiry||prepared_expiry-guest<=DRIVE_PERIOD_US;
+    k_mutex_unlock(&app_metadata);
+   }
+   if(due){next_recovery_probe=guest+DRIVE_PERIOD_US;(void)prepare_current(NULL);}
+  }
   if(engine.planning){
    enum de_result rc=de_plan_slice(&engine,4,now);
 #if defined(CONFIG_XENOVA_DRIVE_INPUT_DIAGNOSTICS)
@@ -856,11 +919,12 @@ void drive_lattice_completed(const struct drive_completion *work){
 int drive_lattice_command(const struct drive_completion *work,struct xm_drive_command3 *out,uint64_t *guest_until){
  if(!work||!out||!guest_until||!work->sample.modern_command)return -EINVAL;
  *out=work->sample.command;*guest_until=work->sample.valid_until_guest_us;
+ if(work->sample.tof_busy)return -EAGAIN;
  struct xm_drive_command2 *c=&out->command;
  c->calculation_sequence=work->sequence;c->completed_guest_us=work->end_us;
  c->v_mps=work->sample.reason?0:work->sample.v_mps;c->steer_rad=work->sample.reason?0:work->sample.steer_rad;
  bool hold=work->sample.hold_steer&&!work->sample.reason;
- bool stop=!hold&&!c->v_mps&&!c->steer_rad;
+ bool stop=!hold&&!c->v_mps&&!c->steer_rad&&(!work->sample.tof_coast||work->sample.reason);
  strcpy(c->command_kind,hold?"HOLD_STEER":stop?"STOP":"DRIVE");
  out->next_direction=work->sample.gate_required?work->sample.requested_direction:0;
  if(!stop&&!hold)out->next_direction=0;
@@ -874,6 +938,7 @@ int drive_lattice_command(const struct drive_completion *work,struct xm_drive_co
   if(!completion_key_current(work,&handle,&path))return -ESTALE;
   (void)de_path_release(&engine,handle);
  }
+ if(!stop&&work->sample.tof_recovery&&!tof_command_current(c))return -ESTALE;
  return 0;
 }
 void drive_lattice_command_attempt(const struct drive_completion *work,const struct xm_drive_command3 *command){
@@ -904,19 +969,28 @@ int drive_lattice_reset_poll(int64_t deadline){
  planner_joined=true;rc=de_restart(&engine);if(rc){planner_joined=false;return -EAGAIN;}
  struct xt_bootstrap boot;if(xd_context_get(&boot)){de_stop(&engine);planner_joined=false;return -EAGAIN;}
  if(k_mutex_lock(&app_metadata,K_NO_WAIT)){de_stop(&engine);planner_joined=false;return -EAGAIN;}
- strcpy(app_instance,boot.auto_instance_id);prepared_valid=false;prepared_mission_present=false;memset(&completion,0,sizeof(completion));memset(&direction_phase,0,sizeof(direction_phase));
+ strcpy(app_instance,boot.auto_instance_id);recovery_probe=true;recovery_probe_passed=false;
+ prepared_recovery_generation=0;next_recovery_probe=0;
+ atomic_store(&recovery_deadline_failed,false);
+ prepared_valid=false;prepared_mission_present=false;memset(&completion,0,sizeof(completion));memset(&direction_phase,0,sizeof(direction_phase));
  memset(&phase_registration,0,sizeof(phase_registration));
+ tof.stage=LT_AUTO_IDLE;atomic_store(&tof_active,false);
  preparation_sequence=snapshot_revision=exported_completion=0;copy_message[0]=0;copy_revision=prepared_expiry=0;prepared_gateway[0]=0;k_mutex_unlock(&app_metadata);
  phase_snapshot_valid=false;
  return planner_start();
 }
+bool drive_lattice_recovery_deadline_failed(void){
+ return atomic_load(&recovery_deadline_failed);
+}
 int drive_lattice_join(int64_t deadline){
+ if(!initialized)return 0;
  preflight_revoke();planner_operation_available=false;
  atomic_set(&stop,1);atomic_set(&planner_stop,1);de_stop(&engine);int rc=0;
  if(planner_started&&!planner_joined){int64_t left=deadline-k_uptime_get();if(k_thread_join(&planner_thread,left>0?K_MSEC(left):K_NO_WAIT))rc=-ETIMEDOUT;else planner_joined=true;}
  int io=dl_join(deadline);return rc?rc:io;
 }
 void drive_lattice_report(void){
+ if(!initialized)return;
  dl_report();
  unsigned path_leases=0,path_writers=0,map_readers=0,map_writers=0;
  for(unsigned k=0;k<DE_PATH_SLOTS;k++){

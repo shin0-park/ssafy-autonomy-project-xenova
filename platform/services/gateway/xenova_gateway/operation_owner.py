@@ -1,11 +1,12 @@
 """단일 actor의 출발·주차 허용 설정과 비권위 입력 준비 진술.
 
-내구 상태는 기존 Authority의 current_operation 한 개다. clock/preflight·완전 State·
-실제 새 계산은 별도로 검산하며 READY나 Enter를 모터 출력 권한으로 바꾸지 않는다.
+내구 상태는 기존 Authority의 current_operation 한 개다. 일반 출발은 현재
+운전권에 속한 첫 주행 명령으로 확인하고, 승계와 기동 중인 회피는 State를 사용한다.
 """
 from copy import deepcopy
 from hashlib import sha256
-from uuid import UUID
+from queue import Queue
+from uuid import UUID,uuid4
 
 from xenova_drive_world import schema,encode,decode,operation_binding_equal
 from xenova_drive_world.codec import STATE_KNOWN_FEATURES
@@ -13,9 +14,11 @@ from xenova_mqtt.drive_binding import app_instance
 from .authority_journal import canonical
 from .operator_contract import OperatorError
 from .machine import Mode
+from .verified import JETSON_KEYBOARD_LOST
 
 
 NIL=bytes(16);U63=2**63-1
+VEHICLE_SESSION=('host_boot','gateway_instance','pi_session','device_session','odom_epoch','calibration')
 PHASES={'STOPPING':1,'WAIT':2,'COUNTDOWN':3,'APPLYING':4,'ACTIVE':5}
 REASONS={None:0,'UNSUPPORTED_PROFILE':1,'STARTUP':2,'STOP_REQUIRED':3,'INPUT_NOT_NEUTRAL':4,
     'SOURCE_UNAVAILABLE':5,'PREFLIGHT_UNAVAILABLE':6,'PREFLIGHT_EXPIRED':7,'SCENE_UNAVAILABLE':8,
@@ -81,6 +84,8 @@ class OperationOwner:
         self.o=operator;self.r=operator.runner;self.reports={};self.selected=False
         self.ready_revision=1;self.semantic=None;self.last_state=None;self.fresh_command=None
         self.trigger=None;self.search_birth=None;self.report_hwm={};self.support_fence=None
+        self.jetson_return=None
+        self._follow_departure=None
 
     @property
     def enabled(self):return bool(getattr(self.r,'operation_support',False))
@@ -105,14 +110,95 @@ class OperationOwner:
         m=self.r.machine;row=self.r.bindings.current(m.active_vm,self.r._clock())
         return None if row is None else (m.active_vm,row['execution_id'],app_instance(row,'autonomous'))
 
+    def _return_call(self, action, issued, args):
+        m=self.r.machine;host=self.r.authority.host
+        return dict(version=2,action=action,request_id=f'g1:{host}:{issued}:{uuid4()}',
+            host_boot_id=host,gateway_instance_id=self.o.instance,expected_generation=m.generation,
+            expected_owner=m.active_vm,deadline_pi_ms=issued+10000,args=args)
+
+    def _return_keyboard_live(self, scope):
+        return bool(scope and scope is self.o.keyboard.scope and scope.get('auto') and 'closing' not in scope
+            and scope.get('frame') and self.o.now<int(scope['frame']['t1_pi_us'])+150000)
+
+    def _return_keyboard_current(self, scope):
+        return bool(self._return_keyboard_live(scope) and scope['all_up']>=2 and scope['frame']['key_mask']==0
+            and int(scope['frame']['t1_pi_us'])>=self.jetson_return['at'])
+
+    def retain_manual_after_jetson(self, keydown_pi_us):
+        recovery=self.jetson_return
+        m=self.r.machine
+        if recovery is None or keydown_pi_us<recovery['at'] or m.active_vm!=recovery['vm']:
+            return False
+        value=self.current()
+        waiting=m.mode is Mode.MANUAL and m.generation==recovery['generation']
+        applying=(m.mode is Mode.AUTO and not m.output_permitted and recovery['request'] is not None
+            and value is not None and value['departure']==recovery['request']
+            and m.generation==recovery['generation']+1)
+        if not (waiting or applying):
+            return False
+        self.jetson_return=None
+        call=self._return_call('mode.manual',keydown_pi_us//1000,{})
+        try:
+            self.o._accept(call,Queue(maxsize=1))
+        except OperatorError:
+            # Even when a MANUAL apply cannot be recorded, Enter vetoes AUTO.
+            self.o._stop('mode.manual')
+        return True
+
+    def _try_jetson_return(self, value):
+        recovery=self.jetson_return
+        if recovery is None or recovery['request'] is not None:
+            return
+        m=self.r.machine
+        if ((m.active_vm,m.generation)!=(recovery['vm'],recovery['generation'])
+                or m.mode is not Mode.MANUAL or m.failure or not m.transport_ok
+                or self.r.authority.value.get('manual_hold',False)):
+            self.jetson_return=None
+            return
+        scope=self.o.keyboard.scope
+        if value['phase']!='WAIT' or not self._return_keyboard_current(scope) or not self.o.stationary():
+            return
+        source=self.o.sources
+        if source.kind=='NEUTRAL_ONLY' and not source.valid:
+            source.neutral_candidate()
+        if m.phase!='APPLIED':
+            return
+        ready,_,_,peer=self.refresh_ready()
+        if not ready or peer!=recovery['peer'] or self.o.routes.exit_required():
+            return
+        args=dict(mode='AUTO',expected_operation_revision=str(value['revision']),
+            expected_permission_revision=str(value['permission_revision']),
+            ready_revision=str(self.ready_revision),trigger_sha256=None)
+        call=self._return_call('drive.depart',self.o.now//1000,args)
+        try:
+            self.o._accept(call,Queue(maxsize=1))
+        except OperatorError as exc:
+            if exc.code!='BUSY_NOT_ACCEPTED':
+                self.jetson_return=None
+            return
+        recovery.update(request=call['request_id'],scope=scope)
+
     def supported(self,peer):
         features=self.o.episodes.peers.get(peer,0)
         return bool(self.enabled and self.o.episodes.supported(peer) and features&32 and not features&~STATE_KNOWN_FEATURES)
 
+    def retain_peers(self,peers):
+        for peer in tuple(self.report_hwm):
+            if peer not in peers:
+                self.report_hwm.pop(peer)
+                self.reports.pop(peer,None)
+
+    def withdraw_report(self,peer):
+        self.reports.pop(peer,None)
+
     def observe_probe(self,peer,probe):
-        """인증된 원 Probe/P4 뒤 호출한다. 누락/실패는 report를 철회하고 clock은 계속한다."""
-        old=self.reports.get(peer);self.reports.pop(peer,None)
+        """Keep an accepted report through clock-only probes on upgraded peers."""
+        old=self.reports.get(peer)
+        explicit=probe.HasField('auto_input_preflight_withdrawn')
+        if not explicit or probe.auto_input_preflight_withdrawn:
+            self.withdraw_report(peer)
         if not self.supported(peer):
+            self.withdraw_report(peer)
             if self.selected and peer==self.active_peer():
                 self.last_state=self.fresh_command=None;self.search_birth=None
                 value=self.current()
@@ -140,8 +226,7 @@ class OperationOwner:
         if (body.control_generation!=m.generation or lease.digest!=body.clock_reply_sha256
                 or body.checked_guest_us<lease.p4 or body.valid_until_pi_us>end
                 or not now<body.valid_until_pi_us or current is None or vehicle.quality!=3
-                or any(getattr(vehicle,k)!=current.get(k) for k in
-                    ('host_boot','pi_session','device_session','odom_epoch','calibration'))
+                or any(getattr(vehicle,k)!=current.get(k) for k in VEHICLE_SESSION if k!='gateway_instance')
                 or vehicle.host_boot!=self.r.authority.host or vehicle.gateway_instance!=self.o.instance
                 or source.odom_epoch!=vehicle.odom_epoch or not source.world_sequence or not source.observation_sequence
                 or any(getattr(source,k)!=getattr(trust,k) for k in
@@ -155,7 +240,8 @@ class OperationOwner:
                 and (raw!=prior[1] or old is None)):return False
         if peer not in self.reports and len(self.reports)>=4:self.reports.pop(next(iter(self.reports)))
         copied=schema.AutoInputPreflight();copied.CopyFrom(body)
-        self.reports[peer]=dict(body=copied,raw=raw,generation=m.generation)
+        self.reports[peer]=dict(body=copied,raw=raw,generation=m.generation,
+            vehicle_session=tuple(getattr(vehicle,key) for key in VEHICLE_SESSION))
         if peer not in self.report_hwm and len(self.report_hwm)>=4:self.report_hwm.pop(next(iter(self.report_hwm)))
         self.report_hwm[peer]=(body.checked_guest_us,raw)
         return True
@@ -185,8 +271,12 @@ class OperationOwner:
         report=self.reports.get(peer)
         if not self.supported(peer) or report is None:return False,'PREFLIGHT_UNAVAILABLE',now,None
         body=report['body']
-        if report['generation']!=m.generation or now>=body.valid_until_pi_us:return False,'PREFLIGHT_EXPIRED',now,peer
         trust=self.r.drive_link.trust;current=self.r.vehicle_sample()
+        if (report['generation']!=m.generation or now>=body.valid_until_pi_us
+                or current is not None and report['vehicle_session']!=tuple(
+                    self.o.instance if key=='gateway_instance' else current.get(key) for key in VEHICLE_SESSION)):
+            self.withdraw_report(peer)
+            return False,'PREFLIGHT_EXPIRED',now,peer
         if (trust is None or now>=trust.expires_pi_us or current is None or body.source.odom_epoch!=current.get('odom_epoch')
                 or any(getattr(body.source,k)!=getattr(trust,k) for k in
                     ('vehicle','mapper_boot','mapper_instance','map_epoch','frame_epoch','clock_epoch','configuration','calibration'))
@@ -326,6 +416,8 @@ class OperationOwner:
         return {**changes,'current_operation':value}
 
     def _finish(self,row,result,changes=None,*,failed=False):
+        if self.jetson_return is not None and self.jetson_return['request']==row['key']:
+            self.jetson_return=None
         row=self.o._terminal(row,result,failed=failed)
         return row,{**self.o._ledger(row),**(changes or {})}
 
@@ -364,8 +456,14 @@ class OperationOwner:
                 resumed['grant_revision']=advance(max(resumed['grant_revision'],mission['grant_revision']))
                 changes['current_mission']=resumed
             return self._finish(row,'APPLIED',changes)
+        if effect['fence']!=self.o.fence_revision and self.o.hold_reason==JETSON_KEYBOARD_LOST:
+            return self._cancel_departure(row,JETSON_KEYBOARD_LOST)
         if self.o.now>=call['deadline_pi_ms']*1000:return self._cancel_departure(row,'DEADLINE_EXCEEDED')
         if value['departure']!=row['key'] or effect['fence']!=self.o.fence_revision:return self._cancel_departure(row,'CONTEXT_CHANGED')
+        recovery=self.jetson_return
+        if (recovery is not None and recovery['request']==row['key']
+                and (self.active_peer()!=recovery['peer'] or not self._return_keyboard_current(recovery['scope']))):
+            return self._cancel_departure(row,'INPUT_NOT_NEUTRAL')
         trigger=self.trigger
         if call['args']['trigger_sha256'] is not None and (trigger is None or trigger['key']!=row['key'] or not trigger['current']()):
             return self._cancel_departure(row,'INPUT_NOT_NEUTRAL')
@@ -378,7 +476,7 @@ class OperationOwner:
                 return self._finish(row,'APPLIED',{'current_operation':value})
             return None
         if effect['stage']=='COMMITTING':return None
-        ok,reason,_,_=self.inputs(call['args']['mode'])
+        ok,reason,_,peer=self.inputs(call['args']['mode'])
         if not ok:return self._cancel_departure(row,reason or 'NOT_READY')
         if m.generation!=effect['generation']:return self._cancel_departure(row,'CONTEXT_CHANGED')
         if value['phase']=='COUNTDOWN' and self.o.now<value['countdown_until']:return None
@@ -403,7 +501,7 @@ class OperationOwner:
             m._authorized=current
             self.r._emit(m._adopt_control(mode,m.active_vm,'operator_drive.depart',self.r._clock()))
             self.o.pending[row['key']]=applying;effect.update(stage='APPLYING',committed=fields['generation'])
-            # New control is still PENDING; actual fullState/apply/fresh calc gate remains below.
+            self._follow_departure=(fields['generation'],peer,value['revision']) if current and mode is Mode.AUTO else None
             self.o.hold=not current;self.o.hold_reason=None if current else 'CONTEXT_CHANGED'
             if mode is Mode.MANUAL:self.o.sources.enable_pulse()
             self.o.missions.publish()
@@ -414,11 +512,21 @@ class OperationOwner:
         if not self.enabled:return
         value=self.current()
         if value is None:return
+        recovery=self.jetson_return
+        if recovery is not None:
+            if recovery['scope'] is not None and not self._return_keyboard_live(recovery['scope']):
+                self.o._stop(JETSON_KEYBOARD_LOST)
+            elif recovery['scope'] is None and self._return_keyboard_live(self.o.keyboard.scope):
+                recovery['scope']=self.o.keyboard.scope
         self.refresh_ready()
         if self.trigger is not None:
             row=self.o._known(self.trigger['key'])
             if row is None or row['terminal']:self.trigger=None
         if self.o.job is not None or self.o.worker.busy or self.o.unknown is not None:return
+        m=self.r.machine
+        if (self.o.hold_reason==JETSON_KEYBOARD_LOST and m.mode is not Mode.SAFE_STOP
+                and not self.r.authority.error and m.durable_write_available()):
+            self.r._emit(m._change(Mode.SAFE_STOP,m.active_vm,JETSON_KEYBOARD_LOST,self.r._clock()))
         if value['phase']=='STOPPING' and self.o.stationary():
             stopped=deepcopy(value);stopped.update(phase='WAIT',departure=None,desired_mode='NONE',countdown_until=0,
                 revision=advance(value['revision']))
@@ -426,12 +534,19 @@ class OperationOwner:
             if mission is not None and mission['admitted']:changes['current_mission']=self.o.missions.fence()
             self.o._proposal('operation-wait',changes,'operation_wait',self.o.now+10000000,lambda ok,unknown:None)
             return
-        if value['phase']=='ACTIVE' and value['desired_mode']=='AUTO' and self.r.machine.mode is not Mode.AUTO:
-            self.o._stop('AUTO_INPUT_UNAVAILABLE')
+        if value['phase']=='ACTIVE' and value['desired_mode']=='AUTO' and m.mode is not Mode.AUTO:
+            if not self.o.hold:
+                self.o._stop('AUTO_INPUT_UNAVAILABLE')
+                fallback=m.jetson_fallback
+                if fallback is not None and fallback[:2]==(m.active_vm,m.generation) and value['parking_attempt'] is None:
+                    scope=self.o.keyboard.scope
+                    self.jetson_return=dict(vm=m.active_vm,generation=m.generation,at=fallback[2],
+                        peer=self.active_peer(),request=None,scope=scope if self._return_keyboard_live(scope) else None)
         if value['phase']=='ACTIVE' and self.o.hold:
             stopped=deepcopy(value);stopped.update(phase='STOPPING',countdown_until=0,desired_mode='NONE',result=self.o.hold_reason or 'CANCELLED')
             self.o._proposal('operation-stop',{'current_operation':stopped},'operation_stop',self.o.now+10000000,lambda ok,unknown:None)
             return
+        self._try_jetson_return(value)
         if self.search_birth is not None:
             state,birth,meter=self.search_birth;self.search_birth=None
             if (value['phase']!='ACTIVE' or not value['parking_enabled'] or value['parking_attempt'] is not None
@@ -481,8 +596,23 @@ class OperationOwner:
             and state['vm']==self.r.machine.active_vm and state['generation']==self.r.machine.generation
             and state['binding']==binding_record(self.binding()))
 
+    def direct_follow(self,source):
+        """Current operator departure may use a forward result before a State arrives."""
+        if not self.enabled or self._follow_departure is None or self.o.hold or 'command' not in source:return False
+        value=self.current();m=self.r.machine
+        peer=(source.get('vm_id'),source.get('execution_id'),source.get('agent_instance_id'))
+        command=source['command'];mission=self.o.missions.current();episodes=self.o.episodes
+        return bool(value is not None and value['phase'] in ('APPLYING','ACTIVE') and value['desired_mode']=='AUTO'
+            and not value['parking_enabled'] and value['revision']!=self.support_fence
+            and self._follow_departure==(m.generation,peer,value['revision']) and peer==self.active_peer()
+            and self.supported(peer) and command['command_kind']=='DRIVE' and command['v_mps']>0
+            and int(command['plan_revision'])>0 and int(command['phase_revision'])>0
+            and mission is not None and mission['kind']==1 and episodes.registry is not None and not episodes.failed
+            and episodes.mission_key==(mission['id'],mission['revision']) and episodes.registry['snapshot'].core.state==1)
+
     def command_allowed(self,source):
         if not self.enabled:return True
+        if self.direct_follow(source):return True
         value=self.current();command=source.get('command',source)
         if value is None or value['phase'] not in ('APPLYING','ACTIVE') or value['desired_mode']!='AUTO' or self.last_state is None:return False
         state=self.last_state[0];m=self.r.machine
@@ -493,9 +623,10 @@ class OperationOwner:
     def observe_command(self,source):
         if not self.enabled or not self.command_allowed(source):return
         self.fresh_command=(self.r.machine.generation,int(source['command']['calculation_sequence']))
-        value=self.current();state=self.last_state[0];command=source['command']
-        if (value['parking_enabled'] and value['parking_attempt'] is None and state['kind']==1
-                and self.search_birth is None and value['phase']=='ACTIVE'):
+        value=self.current()
+        if (value['parking_enabled'] and value['parking_attempt'] is None and self.last_state is not None
+                and self.last_state[0]['kind']==1 and self.search_birth is None and value['phase']=='ACTIVE'):
+            state=self.last_state[0];command=source['command']
             meter=self.o.episodes._meter(int(command['vehicle_sequence']),historical=True)
             if meter is not None:
                 self.search_birth=(state,dict(state=state['id'],sha=state['sha'],

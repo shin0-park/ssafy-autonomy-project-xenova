@@ -131,6 +131,10 @@ class MatchedStop:
             raise SceneAuthorityError('original feedback3/vehicle window bytes required')
 
     def check(self, source, host, gateway, generation, pi_session, device_session, policy, now_us):
+        return self.checked_window(source,host,gateway,generation,pi_session,device_session,policy,now_us)[-1]
+
+    def checked_window(self, source, host, gateway, generation, pi_session, device_session, policy, now_us):
+        """Validate the original STOP and return its decoded odometry window."""
         command=COMMAND3.unpack(self.command_payload); report=FEEDBACK3.unpack(self.feedback_payload)
         pi,device,sequence,clock,clock_seq,issued,expires,cutoff,gen,counter,kind,stop_seq,v,steer,reason,reserved=command
         (rp,rd,rseq,rgen,rcounter,rkind,status,report_seq,sample,at,flags,velocity,
@@ -142,11 +146,15 @@ class MatchedStop:
                 or not flags&1 and velocity or not flags&2 and steering
                 or (rclock,rclock_seq,rcutoff,rstop_seq)!=(clock,clock_seq,cutoff,stop_seq)):
             raise SceneAuthorityError('matched current STOP APPLIED and supported stationary required')
-        return check_stationary_window(self.vehicle_window,source,host,gateway,pi_session,device_session,policy,now_us,sample,at)
+        return _checked_stationary_window(self.vehicle_window,source,host,gateway,pi_session,device_session,policy,now_us,sample,at)
 
 
 def check_stationary_window(vehicle_window,source,host,gateway,pi_session,device_session,policy,now_us,sample,at):
     """원 측정 window의 각 wheel/yaw를 검산한다. command ACK/STOP 증거를 발급하지 않는다."""
+    return _checked_stationary_window(vehicle_window,source,host,gateway,pi_session,device_session,policy,now_us,sample,at)[-1]
+
+
+def _checked_stationary_window(vehicle_window,source,host,gateway,pi_session,device_session,policy,now_us,sample,at):
     if not 2<=len(vehicle_window)<=256:raise SceneAuthorityError('bounded stationary measurement window')
     values=tuple(decode(raw,schema.VehicleSample) for raw in vehicle_window)
     first,last=values[0],values[-1]
@@ -176,7 +184,7 @@ def check_stationary_window(vehicle_window,source,host,gateway,pi_session,device
             or now_us-(last.pi_sample_us-last.clock_error_us)>policy.max_age_us
             or last.pi_sample_us-last.clock_error_us-first.pi_sample_us-first.clock_error_us<policy.window_us):
         raise SceneAuthorityError('fresh matched sensor window required')
-    return last
+    return values
 
 
 

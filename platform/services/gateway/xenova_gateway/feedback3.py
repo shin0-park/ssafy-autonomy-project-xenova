@@ -71,6 +71,7 @@ class Feedback3SerialSink(FeedbackSerialSink):
         self._vehicle_wire_cache=OrderedDict()
         self.hold_row=None;self.hold_start=None
         self.proximity=None;self.proximity_rejected=0
+        self._proximity_source=None
         self.tof_inbox=TofInbox();self._tof_selection=None;self._tof_context_snapshot=None
         super().__init__(*args,**kwargs)
         self.protocol_version=3;self.odometry.clock_profile3=True
@@ -89,6 +90,9 @@ class Feedback3SerialSink(FeedbackSerialSink):
             clock_ready=self.ready and self._sensor_available() and self._lease(int(self.clock()*1e6)) is not None if hasattr(self,'clock') else False)
         value.update(self.proximity_view)
         if hasattr(self,'odometry'):
+            sample=value.get('vehicle_sample')
+            if sample is not None and self._proximity_source==(sample['device_session'],sample['source_sample']):
+                value['proximity_flags']=self.proximity
             value['absolute_meter']=self.odometry.absolute.snapshot
             self._matched_stop_snapshot=self._make_matched_stop()
             pin=self.stop_pin
@@ -320,9 +324,18 @@ class Feedback3SerialSink(FeedbackSerialSink):
             row['first_applied_pi_lower_us']=evidence['applied_pi_lower_us']
             row['first_applied_pi_upper_us']=evidence['applied_pi_upper_us']
         if seq==self.latest_command:self.last_report=evidence
-        if status==2:
-            try:self.events.put_nowait(evidence)
-            except __import__('queue').Full:self._fail('DEVICE_EVIDENCE_OVERFLOW')
+        if status==2:self._queue_applied(row,evidence)
+
+    def _queue_applied(self,row,evidence):
+        """Queue an ordinary STOP acknowledgement only when its observed state changes."""
+        ordinary_stop=row['kind']==2 and not row['witness'].get('command',{}).get('next_direction')
+        stationary=evidence['physical_stop']
+        if ordinary_stop and 'queued_stop_state' in row and row['queued_stop_state'] is stationary:return
+        try:self.events.put_nowait(evidence)
+        except __import__('queue').Full:
+            self._fail('DEVICE_EVIDENCE_OVERFLOW')
+            return
+        if ordinary_stop:row['queued_stop_state']=stationary
 
     def _sample(self,sample,stamp,left,right,quality,steer,error,lease,now):
         if now>=lease['expires'] or sample>=2**63 or stamp>=2**63:raise FeedbackError('sensor3 lease/counter')
@@ -333,9 +346,11 @@ class Feedback3SerialSink(FeedbackSerialSink):
         blocked=None
         if self.capabilities&PROXIMITY_CAPABILITY:
             blocked=quality&(PROXIMITY_FRONT|PROXIMITY_REAR);quality&=~blocked
-        self.odometry.observe_mapped(self.pi_session,self.device_session,stamp,sample,left,right,quality,steer,error,lo,hi)
-        # odometry 가 받아들인 표본만 막힘 상태를 바꾼다. 순번이 뒤로 간 표본도 odometry 가 거절한다.
-        if blocked is not None:self.proximity=blocked
+        accepted=self.odometry.observe_mapped(self.pi_session,self.device_session,stamp,sample,left,right,quality,steer,error,lo,hi)
+        if blocked is not None:
+            self.proximity=blocked
+            # The first sample can seed odometry without publishing a Vehicle.
+            self._proximity_source=None if accepted is None else (self.device_session,sample)
 
     @property
     def matched_stop(self):
