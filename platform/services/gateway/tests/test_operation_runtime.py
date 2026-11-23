@@ -216,6 +216,31 @@ def capability(w,features):
     assert w.r.drive_link.receive(A,schema.DriveLink(major=2,probe=body),w.w.t)
 
 
+def test_preflight_survives_clock_only_probe_and_withdraws_without_a_clock_receipt(operating):
+    w=operating
+    report,_=preflight(w)
+    owner=w.o.operations
+    assert owner.reports[w.peer]['raw']==encode(report)
+
+    def send(sequence,withdrawn,receipt=None):
+        probe=schema.ClockProbe(vm=w.peer[0],execution=w.peer[1],app_instance=w.peer[2],
+            sequence=sequence,guest_send_us=guest_now(w),supported_state_features=63,
+            auto_input_preflight_withdrawn=withdrawn)
+        if receipt is not None:probe.receipt.CopyFrom(receipt)
+        return w.r.drive_link.receive(A,schema.DriveLink(major=2,probe=probe),w.w.t)
+
+    sequence=w.clock_sequence
+    assert send(sequence+1,False)
+    assert owner.reports[w.peer]['raw']==encode(report)
+    assert owner.reports[w.peer]['body'].valid_until_pi_us==report.valid_until_pi_us
+    assert not send(sequence,True)
+    assert w.peer in owner.reports
+
+    missing=schema.GuestClockReceipt(probe_sequence=1,reply_sha256=b'z'*32,guest_receive_us=1)
+    assert not send(sequence+2,True,missing)
+    assert w.peer not in owner.reports
+
+
 def settle(w,call):
     reply=w.send(call);w.pump(lambda:w.o._known(call['request_id'])['terminal'])
     return reply,w.o._known(call['request_id'])
@@ -335,8 +360,7 @@ def test_countdown_uses_fresh_inputs_and_cancels_without_new_control_or_mission(
     preflight(w);assert w.o.operations.current()['departure'] is None and w.o.hold
 
 
-def begin_auto_state(w):
-    from b08_fixture import state,accept
+def begin_auto(w):
     preflight(w);call=operation_call(w,'drive.depart');generation=w.w.m.generation
     assert w.send(call)['ok'] and w.o.missions.current() is None
     end=time.monotonic()+5;ordinal=0
@@ -347,19 +371,58 @@ def begin_auto_state(w):
         ordinal+=1;w.operation_loop_ordinal=ordinal;w.o.tick();time.sleep(.001)
     assert w.o.operations.current()['phase']=='APPLYING' and w.o.missions.grant().admitted
     assert w.o.operations.last_state is None and not w.o._known(call['request_id'])['terminal']
+    return call
+
+
+def begin_auto_state(w):
+    from b08_fixture import state,accept
+    call=begin_auto(w)
     w.tick();w.r.drive_link.tick();body=state(w)
     body.mission.operation_binding.CopyFrom(w.o.missions.grant().operation_binding);body.state_features|=32
     assert accept(w,body)
     return call,body
 
 
-def test_auto_departure_does_not_require_future_grant_but_does_require_full_state_and_new_calculation(operating):
+def test_state_backed_output_requires_calculation_after_saved_state(operating):
     w=operating;call,body=begin_auto_state(w)
     command=dict(plan_revision=body.path_revision,phase_revision=body.maneuver_revision,calculation_sequence=body.calculation_sequence)
     assert not w.o.operations.command_allowed(command)
     command['calculation_sequence']+=1;assert w.o.operations.command_allowed(command)
     # 후보 검산은 actual command ingress/계산 완료가 아니다. 원 요청은 아직 완료되지 않는다.
     assert not w.o._known(call['request_id'])['terminal'] and w.o.operations.fresh_command is None
+
+
+def test_first_follow_command_leaves_hold_without_state_or_lifecycle_ready(operating):
+    from uuid import UUID,uuid4
+    from xenova_gateway.frame import DriveFrame
+    w=operating;call=begin_auto(w);m=w.w.m
+    w.tick();w.r.drive_link.tick();confirm_operation_clock(w)
+    w.sink._vehicle_maximum_age_us=w.sink.odometry.config.maximum_sample_age_us
+    grant=w.o.missions.grant();vehicle=w.sink.vehicle;owner,execution,instance=w.peer
+    body=dict(profile='drive-command-3',generation=m.generation,producer_role='AUTO',command_kind='DRIVE',
+        stop_reason=0,v_mps=.02,steer_rad=0.,mission_id=str(UUID(bytes=grant.mission_id)),
+        mission_revision=str(grant.mission_revision),grant_revision=str(grant.grant_revision),
+        calculation_sequence='1',vehicle_sequence=str(vehicle.sequence),world_sequence='1',
+        plan_revision='1',phase_revision='1',segment_index=0,cusp_index=0,completed_guest_us=str(guest_now(w)),
+        valid_until_pi_us=str(w.o.now+50000),driver_session=str(UUID(int=0)),driver_action_seq='0',driver_state_seq='0',
+        clock_probe_sequence=str(w.clock_sequence),next_direction=0)
+    binding=w.r.bindings.current(owner,w.w.t);assert binding is not None
+    reference=dict(vm_id=owner,execution_id=execution,agent_instance_id=instance,app_id='autonomous',
+        boot_id=binding['boot_id'],message_id=str(uuid4()),received_monotonic=w.w.t)
+    assert m.accept_session(owner,reference['boot_id'],instance,w.w.t,app='autonomous')
+    assert not m._ready(owner,'autonomous',w.w.t) and w.o.operations.last_state is None
+    assert w.o.operations.direct_follow({**reference,'command':body})
+    assert w.o.admit_command(owner,'autonomous',body,{**reference,'execution_id':str(uuid4())}) is None
+    admitted=w.o.admit_command(owner,'autonomous',body,reference)
+    assert admitted and admitted['local_follow'] and w.o.output_allowed(admitted)
+    assert m.on_command('autonomous',owner,body,w.w.t,admitted)
+    w.r._emit(m.step(w.w.t))
+    assert m.output_permitted and any(isinstance(frame,DriveFrame) for _,frame,_ in w.sink.frames)
+    assert w.o.operations.last_state is None
+    assert not m._qualified(owner,'autonomous',w.w.t,held=True)
+    assert not m._local_follow_ready(owner,'autonomous',admitted['valid_until_pi_us']/1e6)
+    w.pump(lambda:w.o._known(call['request_id'])['terminal'])
+    assert w.o._known(call['request_id'])['result']=='APPLIED'
 
 
 @pytest.mark.parametrize('features',[31,0])

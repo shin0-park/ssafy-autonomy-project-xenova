@@ -1018,6 +1018,13 @@ static bool episode_transition_blocks_path(const struct drive_engine *e,const st
   !path->has_episode||path->episode.core.state!=2||path->episode.core.phase!=DB_CHANGE_OUT||
   !path->task.active||path->task.changing||path->task.selected_lane_id!=path->episode.core.target_lane_id;
 }
+bool de_local_follow(const struct drive_engine *e,const struct lp_path *path,const xenova_drive_MissionGrant *mission){
+ /* An ordinary forward track owns no maneuver that needs a State acknowledgement. */
+ return e->local_owner&&mission&&mission->kind==1&&mission->has_operation_binding&&
+  !mission->operation_binding.parking_enabled&&!path->direction&&!path->task.changing&&
+  (!path->has_episode||path->episode.core.state==1);
+}
+
 static enum de_result track(struct drive_engine *e,struct lp_tracker *tracker,uint64_t now,float dt,struct lp_command *command,
  dw_vehicle *vehicle,struct lp_budget budget,struct de_reference *completed,struct de_witness *witness,
  const xenova_drive_MissionGrant *mission,bool enforce_mission_profile,const xenova_drive_DriveControlFacts *current_facts){
@@ -1086,7 +1093,8 @@ static enum de_result track(struct drive_engine *e,struct lp_tracker *tracker,ui
    }
    if(live&&startup&&(tracked==LP_STOP||tracked==LP_COLLISION||tracked==LP_INPUT))
     atomic_store(&e->startup_hold_generation,ph.generation);
-   if(path->has_episode&&path->episode.core.state==1&&!path->episode.core.phase&&e->episode_status.commit_state<2){command->velocity=0;command->steer=0;command->emergency=true;}
+   if(path->has_episode&&path->episode.core.state==1&&!path->episode.core.phase&&e->episode_status.commit_state<2&&
+      !(live&&de_local_follow(e,path,mission))){command->velocity=0;command->steer=0;command->emergency=true;}
    if(live&&e->behavior_enabled&&path->execution.mission.kind==2&&path->execution.mission.phase!=DP_SEARCH){
     unsigned phase=path->execution.mission.phase;
     bool drive=phase==DP_APPROACH||phase==DP_ENTERING;
