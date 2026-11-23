@@ -230,7 +230,7 @@ CLI는 같은 호출의 최초 조회에서 intent revision·lifecycle/generatio
 
 근거 부족 시 원 receipt/잠금·현재 실행 참조와 공개 checks만 보존해 플랫폼 담당자에게 전달한다.
 운영 기록을 직접 수정하는 해제 도구는 제공하지 않는다. Coordinator의 applied receipt 재사용과
-lease 재획득은 [Worker 인수 요청](../../../../docs/requests/2026-10-27-recovery-health-ctrl.md#d03-worker)이다.
+lease 재획득은 [Worker 인수 요청](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/2026-10-27-recovery-health-ctrl.md#d03-worker)이다.
 
 ## Worker·전송·종료
 

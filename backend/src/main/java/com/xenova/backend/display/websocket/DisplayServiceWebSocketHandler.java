@@ -40,7 +40,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 //  server  → {"type":"route.set","display_id","revision","request_id","view","vm_id","app_id","screen_path"}
 //            for every display right after hello, then after every PUT.
 //  server  → {"type":"error","code","message"}   code UNAUTHORIZED / VALIDATION_ERROR / DISPLAY_NOT_FOUND
-// An older revision in route.applied / route.failed is dropped silently. Contract: docs/contracts/display-route-v1.md.
+// An older revision in route.applied / route.failed is dropped silently. Contract: docs/contracts/display-pipeline-v1.md#legacy-spring-layout.
 // One service at a time: a newly authenticated socket replaces the old one, which is closed with 4409.
 @Component
 public class DisplayServiceWebSocketHandler extends TextWebSocketHandler {

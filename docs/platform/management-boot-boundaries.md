@@ -125,7 +125,7 @@ unit 실행의 성공을 현재 것으로 사용하지 않는다. `/run/xenova/b
 기존 VM·부팅 unit·getty는 독립적으로 실행된다.
 
 
-배포 파일·의존성·설정 공급·내부 reader/writer 교체와 Gateway의 비활성 unit은 [배포 준비](deployment-readiness.md)를 따른다.
+배포 파일·의존성·설정 공급·내부 reader/writer 교체와 Gateway의 비활성 unit은 [배포 준비](deployment-operations.md)를 따른다.
 
 ## 플랫폼 서비스와 준비 의존성
 
@@ -233,7 +233,7 @@ first-boot는 로컬 등록을 확정하고 기존 autostart에 인계한다. �
 과거 progress·통지 결과는 보존하며 새 자동 통지 기회로 재해석하지 않는다.
 
 일반 VM create의 선택적 통지는 원 journal의 기회 소비와 잠금 반환 뒤 기존 helper로 수행한다.
-Spring 송신·토큰은 FastAPI가 소유한다. [설정·교체·기동 경계](deployment-readiness.md#registration-api)를 따른다.
+Spring 송신·토큰은 FastAPI가 소유한다. [설정·교체·기동 경계](deployment-operations.md#registration-api)를 따른다.
 broker는 첫 로컬 등록 뒤 기존 bridge/mount 조건으로 기동한다.
 
 최초 설치는 seed·카탈로그·identity plan으로 UUID/MAC와 자산을 확정한다. 중단 후에는
@@ -354,4 +354,10 @@ xenova-vm cpu-layout --json
 
 실제 power-cycle·host 종료의 실패 경로와 제품 전체 자동 시작 수락은 별도다.
 로컬 unit 시험과 특정 보드 결과의 근거는
-[검증 이력](../verification/platform-management-boundaries-history.md)에 구분해 보존한다.
+[검증 이력](../verification/platform.md#management)에 구분해 보존한다.
+
+## Network Starter의 종료 판정
+
+Network Starter의 협조 종료는 앱 quiesce, TX drain, backend와 소유 자원 정리를 거친다. 도메인 제거 중 신원 조회가 실패하면 성공한 새 목록 두 번에서 부재를 확인한다. reboot의 원 기한이 지나도 기존 실행 제거는 제한된 읽기로 확인할 수 있으며, 만료한 요청으로 새 실행을 시작하지 않는다.
+
+펌웨어와 프로필의 전환·원복은 [firmware-transition](cli-manager-spec.md#cmd-firmware-transition), Store 공유와 hook의 반환 의미는 [Zephyr 런타임 계약](../../platform/guests/zephyr/xen-runtime/README.md)을 따른다. [2026-10-22 실보드 시험](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/platform/docs/resource-boot-zephyr.md#2026-10-22-실보드-확인과-후속-빌드)의 부분 적용 범위와 새 이미지 수락을 구분한다.

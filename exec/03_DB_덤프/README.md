@@ -27,9 +27,9 @@ Flyway를 거치지 않고 직접 적용했기 때문에 `flyway_schema_history`
 
 테이블: `users`, `vms`, `refresh_tokens`, `revoked_access_tokens`, `agent_heartbeats`, `agent_inventories`, `agent_command_results`, `performance_trials`, `recovery_sync_states`, `reported_agent_statuses`, `reported_vm_states`, `vehicle_control_states`, `vm_events`, `vm_metric_samples`, `vm_process_snapshots`, `vm_recovery_health`, `vm_telemetry_heartbeats`
 
-## 3. 운영 데이터 덤프 — TODO
+## 3. 운영 데이터 덤프
 
-- TODO(확인 필요): **운영 데이터가 들어 있는 최신 덤프는 만들지 않았다.** 운영 DB는 EC2 컨테이너 안에 있고 레포에는 없다. 아래 명령은 EC2에서 담당자가 직접 실행한다(비밀번호는 `/opt/xenova/.env`의 `MYSQL_ROOT_PASSWORD`).
+운영 데이터 백업이 필요하면 EC2에서 아래 명령을 실행한다. MySQL 컨테이너는 `/opt/xenova/.env`로 설정한 `MYSQL_ROOT_PASSWORD`를 사용한다.
 
 ```bash
 cd /opt/xenova
@@ -39,4 +39,4 @@ docker compose exec -T mysql sh -c \
 ```
 
 - `users.password_hash`(bcrypt), `refresh_tokens` 등 인증 정보가 들어가므로, 제출용이면 해당 테이블을 빼거나 비우는 것을 검토한다.
-- TODO(확인 필요): 보드 실행 로그 SQLite가 제출 대상인지. 대상이면 보드에서 `sqlite3 /var/lib/xenova-runtime-logs/logs.sqlite3 .dump > runtime_logs_dump.sql`을 실행한다.
+- 보드 실행 로그를 내보내려면 보드에서 `sqlite3 /var/lib/xenova-runtime-logs/logs.sqlite3 .dump > runtime_logs_dump.sql`을 실행한다.

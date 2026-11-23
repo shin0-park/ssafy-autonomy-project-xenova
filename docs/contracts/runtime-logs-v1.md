@@ -100,4 +100,4 @@ observed_at은 소스가 보고한 발생 시각이고 received_at/id는 수신 
 
 브라우저는 로그를 HTML이 아닌 텍스트로 표시한다. 원래 앱의 여러 줄 오류/stack trace는 보존한다. 실제 VM 콘솔에 입력하는 기능이나 VM 제어 명령은 로그 API에 없다.
 
-배포 단위·환경 변수·SSH로 실행한 앱을 서비스 로그로 내보내는 방법은 `platform/services/dom0-manager/deploy/runtime-logs/README.md`를 참고한다.
+배포 단위·환경 변수·앱 출력의 journal 연결은 [실행 로그 수집 배포](../platform/deployment-operations.md#runtime-log-deployment)를 참고한다.

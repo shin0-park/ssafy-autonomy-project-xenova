@@ -230,9 +230,8 @@ create/reboot나 강제 종료를 제출할 수는 없다. 관측 실패는 정�
 key 없는 기존 stop은 VM mutex·SerializedManager 경로를 유지한다. Spring의 원 key 보존과
 조건부 후속 이행, 3~5번의 일반 조회/생성·수습 소비까지 종단 연결됐다는 뜻은 아니다.
 하위는 독립 요청 객체의 stop 수락, 원 key의 read-only 작업 조회와 호출별 잔여 예산을
-제공한다. FastAPI·Spring·VM 관리 화면의 연결 위치와 수락 조건은
-[관리 요청 연동 요청서](management-integration-request.md)에 정리돼 있다. 요청서는
-담당자가 구현할 범위이며 현재 설치된 HTTP 기능을 뜻하지 않는다.
+제공한다. FastAPI·Spring·VM 관리 화면의 연동 기준과 검증 범위는
+[VM 관리 API 연동](management-api-integration.md)에 정리돼 있다.
 
 Recovery Worker는 현재 Watcher 판단을 기존 Recovery Engine에 연결해, 원 attempt를
 저장한 뒤 Manager의 recover_once를 실행한다. 기본 attempt 실행 예산은 110초다.
@@ -266,7 +265,7 @@ status는 출력 형식과 무관하게 list이며 옛 자산/시각 종합 점�
 로컬 FakeXen/실제 systemd 격리, 실보드 개별 제어, 제품 HTTP·host 전원 부팅은 서로 다른
 검증 범위다. 실제 host 종료의 모든 실패 경로와 상위 종단 수락은 남아 있다.
 특정 후보 비교·측정 조건·원자료·과거 실패는
-[검증 이력](../verification/platform-management-boundaries-history.md)에 보존한다.
+[검증 이력](../verification/platform.md#management)에 보존한다.
 
 ## 현재 적용 상태
 
@@ -305,11 +304,11 @@ FD 잔존은 새 실행과 storage drain을 막으며 대상 보호/슬롯을 �
 정상 불변 root의 fsck는 1회다. 수락 전 최초 fsck 실패는 여전히 원 operation 미생성이다.
 소유·root revision·원 기록·host/gate가 달라지면 재검사/명시 거절하며 gate 닫기·재열기는
 옛 검사를 다시 허가하지 않는다. 게시 직전 admission 안에서 gate·metadata·검사한 root를
-대조한다. 실제 보호/비용과 양 OS barrier는 [5.5 후속 근거](../verification/recovery-scenario-closure-20261030.md#stage55-followup)를 따른다.
+대조한다. 실제 보호/비용과 양 OS barrier는 [5.5 후속 근거](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#stage55-followup)를 따른다.
 그 이후 firmware/usage/DHCP의 실제 독립 stop과 CPU 교차·추가 비용은
-[좁은 교차 보완](../verification/recovery-scenario-closure-20261030.md#stage55-cross-boundaries)에 연결한다.
+[좁은 교차 보완](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#stage55-cross-boundaries)에 연결한다.
 
 5번까지 반영한 `4a585d4`의 기능별 권위 원본·호출·소유/잠금·비용·실패 종결은
-[기본 관리 기준선](../verification/platform-management-baseline.md)에서 대조한다.
+[기본 관리 기준선](../verification/platform.md#management)에서 대조한다.
 Linux 원 기한·명시 private 수습·내구 예약 반환은 하위 로컬/부분 패키징 범위다.
 운영 생성 시간 정책의 공급과 같은 후보 설치, HTTP·Spring·화면 및 실제 보드 수락은 별도다.

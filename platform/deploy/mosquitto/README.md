@@ -178,5 +178,5 @@ bash scripts/check.sh
 로컬 예시 UUID 두 개는 개발용 생성물에만 포함됩니다. WebSocket 9001은 개발 경로입니다.
 실제 인증·구독·독립 수신은 서비스 active나 SUBACK/PUBACK만으로 대체하지 않습니다.
 로컬 검증과 기존 보드 시험의 범위는
-[초기 부분 적용](../../../docs/verification/mqtt-tailscale-partial-20261028.md) 및
-[계정 통합 검증](../../../docs/verification/mqtt-account-integration-20261029.md)에 구분합니다.
+[초기 부분 적용](../../../docs/verification/telemetry.md#telemetry) 및
+[계정 통합 검증](../../../docs/verification/telemetry.md#telemetry)에 구분합니다.
