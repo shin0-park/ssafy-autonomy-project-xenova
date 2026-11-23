@@ -15,3 +15,7 @@ DB 기본 정책은 `EXISTING_ONLY`다. 최초 DB가 없으면 운영자가 명�
 이전 같은 boot의 SSH catalogue는 원 session cgroup이 여전히 살아 있으면 차단된다. 관리된 새 S가 살아 있는 원 directory/basefile FD를 먼저 pin하고 `legacy-scope-handover.json`에 원 ref와 기한을 기록한 경우에만, 해당 SSH의 정상 종료를 원 기한 안에서 관측할 수 있다. 진단 파일은 허가가 아니다. 원 basefile의 실제 ENODEV와 mount·incarnation 결박, 이름·owner의 전후 관측이 필요하다. path 부재나 directory nlink만으로 성공을 판정하지 않는다. [Linux4.9 cgroup 소스](https://raw.githubusercontent.com/torvalds/linux/v4.9/kernel/cgroup.c), [kernfs file 소스](https://raw.githubusercontent.com/torvalds/linux/v4.9/fs/kernfs/file.c), [kernfs inode 소스](https://raw.githubusercontent.com/torvalds/linux/v4.9/fs/kernfs/inode.c)
 
 설치 예시는 배포 형식이며 실제 설치·재시작 검증 결과는 `Jetson-drive-docs/making-reports`에 기록한다.
+
+## 관리 웹 카메라 영상 켜기 (선택, S15P31E110-306)
+
+읽기 전용 카메라 HTTP(`GET /camera/snapshot.jpg`, `GET /camera/stream.mjpg`)는 기본 OFF다. 관리 웹 Vision 화면에서 보려면 Jetson을 Tailscale에 넣은 뒤 `xenova-vehicle.service.d/20-camera-http.conf.example`을 Tailscale IPv4로 바꿔 root 소유 drop-in으로 설치한다. 웹 서버는 `JETSON_VIDEO_URL=http://<Jetson Tailscale IPv4>:8080`으로 이 주소의 snapshot만 200ms에 한 번 가져와 로그인한 사용자에게 나눈다(시청자 수와 관계없이 Jetson client 1개). HTTP는 인증이 없으므로 Tailscale 주소 외에는 열지 않는다. 상주 graph/format manifest의 JPEG 사용 고정과 실제 영상·대역폭은 장치에서 확인한다([영상 계약](../../docs/runtime-video.md)).

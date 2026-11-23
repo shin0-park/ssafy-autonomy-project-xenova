@@ -1,7 +1,7 @@
 """단일 actor의 출발·주차 허용 설정과 비권위 입력 준비 진술.
 
-내구 상태는 기존 Authority의 current_operation 한 개다. clock/preflight·완전 State·
-실제 새 계산은 별도로 검산하며 READY나 Enter를 모터 출력 권한으로 바꾸지 않는다.
+내구 상태는 기존 Authority의 current_operation 한 개다. 일반 출발은 현재
+운전권에 속한 첫 주행 명령으로 확인하고, 승계와 기동 중인 회피는 State를 사용한다.
 """
 from copy import deepcopy
 from hashlib import sha256
@@ -18,6 +18,7 @@ from .verified import JETSON_KEYBOARD_LOST
 
 
 NIL=bytes(16);U63=2**63-1
+VEHICLE_SESSION=('host_boot','gateway_instance','pi_session','device_session','odom_epoch','calibration')
 PHASES={'STOPPING':1,'WAIT':2,'COUNTDOWN':3,'APPLYING':4,'ACTIVE':5}
 REASONS={None:0,'UNSUPPORTED_PROFILE':1,'STARTUP':2,'STOP_REQUIRED':3,'INPUT_NOT_NEUTRAL':4,
     'SOURCE_UNAVAILABLE':5,'PREFLIGHT_UNAVAILABLE':6,'PREFLIGHT_EXPIRED':7,'SCENE_UNAVAILABLE':8,
@@ -84,6 +85,7 @@ class OperationOwner:
         self.ready_revision=1;self.semantic=None;self.last_state=None;self.fresh_command=None
         self.trigger=None;self.search_birth=None;self.report_hwm={};self.support_fence=None
         self.jetson_return=None
+        self._follow_departure=None
 
     @property
     def enabled(self):return bool(getattr(self.r,'operation_support',False))
@@ -180,10 +182,23 @@ class OperationOwner:
         features=self.o.episodes.peers.get(peer,0)
         return bool(self.enabled and self.o.episodes.supported(peer) and features&32 and not features&~STATE_KNOWN_FEATURES)
 
+    def retain_peers(self,peers):
+        for peer in tuple(self.report_hwm):
+            if peer not in peers:
+                self.report_hwm.pop(peer)
+                self.reports.pop(peer,None)
+
+    def withdraw_report(self,peer):
+        self.reports.pop(peer,None)
+
     def observe_probe(self,peer,probe):
-        """인증된 원 Probe/P4 뒤 호출한다. 누락/실패는 report를 철회하고 clock은 계속한다."""
-        old=self.reports.get(peer);self.reports.pop(peer,None)
+        """Keep an accepted report through clock-only probes on upgraded peers."""
+        old=self.reports.get(peer)
+        explicit=probe.HasField('auto_input_preflight_withdrawn')
+        if not explicit or probe.auto_input_preflight_withdrawn:
+            self.withdraw_report(peer)
         if not self.supported(peer):
+            self.withdraw_report(peer)
             if self.selected and peer==self.active_peer():
                 self.last_state=self.fresh_command=None;self.search_birth=None
                 value=self.current()
@@ -211,8 +226,7 @@ class OperationOwner:
         if (body.control_generation!=m.generation or lease.digest!=body.clock_reply_sha256
                 or body.checked_guest_us<lease.p4 or body.valid_until_pi_us>end
                 or not now<body.valid_until_pi_us or current is None or vehicle.quality!=3
-                or any(getattr(vehicle,k)!=current.get(k) for k in
-                    ('host_boot','pi_session','device_session','odom_epoch','calibration'))
+                or any(getattr(vehicle,k)!=current.get(k) for k in VEHICLE_SESSION if k!='gateway_instance')
                 or vehicle.host_boot!=self.r.authority.host or vehicle.gateway_instance!=self.o.instance
                 or source.odom_epoch!=vehicle.odom_epoch or not source.world_sequence or not source.observation_sequence
                 or any(getattr(source,k)!=getattr(trust,k) for k in
@@ -226,7 +240,8 @@ class OperationOwner:
                 and (raw!=prior[1] or old is None)):return False
         if peer not in self.reports and len(self.reports)>=4:self.reports.pop(next(iter(self.reports)))
         copied=schema.AutoInputPreflight();copied.CopyFrom(body)
-        self.reports[peer]=dict(body=copied,raw=raw,generation=m.generation)
+        self.reports[peer]=dict(body=copied,raw=raw,generation=m.generation,
+            vehicle_session=tuple(getattr(vehicle,key) for key in VEHICLE_SESSION))
         if peer not in self.report_hwm and len(self.report_hwm)>=4:self.report_hwm.pop(next(iter(self.report_hwm)))
         self.report_hwm[peer]=(body.checked_guest_us,raw)
         return True
@@ -256,8 +271,12 @@ class OperationOwner:
         report=self.reports.get(peer)
         if not self.supported(peer) or report is None:return False,'PREFLIGHT_UNAVAILABLE',now,None
         body=report['body']
-        if report['generation']!=m.generation or now>=body.valid_until_pi_us:return False,'PREFLIGHT_EXPIRED',now,peer
         trust=self.r.drive_link.trust;current=self.r.vehicle_sample()
+        if (report['generation']!=m.generation or now>=body.valid_until_pi_us
+                or current is not None and report['vehicle_session']!=tuple(
+                    self.o.instance if key=='gateway_instance' else current.get(key) for key in VEHICLE_SESSION)):
+            self.withdraw_report(peer)
+            return False,'PREFLIGHT_EXPIRED',now,peer
         if (trust is None or now>=trust.expires_pi_us or current is None or body.source.odom_epoch!=current.get('odom_epoch')
                 or any(getattr(body.source,k)!=getattr(trust,k) for k in
                     ('vehicle','mapper_boot','mapper_instance','map_epoch','frame_epoch','clock_epoch','configuration','calibration'))
@@ -457,7 +476,7 @@ class OperationOwner:
                 return self._finish(row,'APPLIED',{'current_operation':value})
             return None
         if effect['stage']=='COMMITTING':return None
-        ok,reason,_,_=self.inputs(call['args']['mode'])
+        ok,reason,_,peer=self.inputs(call['args']['mode'])
         if not ok:return self._cancel_departure(row,reason or 'NOT_READY')
         if m.generation!=effect['generation']:return self._cancel_departure(row,'CONTEXT_CHANGED')
         if value['phase']=='COUNTDOWN' and self.o.now<value['countdown_until']:return None
@@ -482,7 +501,7 @@ class OperationOwner:
             m._authorized=current
             self.r._emit(m._adopt_control(mode,m.active_vm,'operator_drive.depart',self.r._clock()))
             self.o.pending[row['key']]=applying;effect.update(stage='APPLYING',committed=fields['generation'])
-            # New control is still PENDING; actual fullState/apply/fresh calc gate remains below.
+            self._follow_departure=(fields['generation'],peer,value['revision']) if current and mode is Mode.AUTO else None
             self.o.hold=not current;self.o.hold_reason=None if current else 'CONTEXT_CHANGED'
             if mode is Mode.MANUAL:self.o.sources.enable_pulse()
             self.o.missions.publish()
@@ -577,8 +596,23 @@ class OperationOwner:
             and state['vm']==self.r.machine.active_vm and state['generation']==self.r.machine.generation
             and state['binding']==binding_record(self.binding()))
 
+    def direct_follow(self,source):
+        """Current operator departure may use a forward result before a State arrives."""
+        if not self.enabled or self._follow_departure is None or self.o.hold or 'command' not in source:return False
+        value=self.current();m=self.r.machine
+        peer=(source.get('vm_id'),source.get('execution_id'),source.get('agent_instance_id'))
+        command=source['command'];mission=self.o.missions.current();episodes=self.o.episodes
+        return bool(value is not None and value['phase'] in ('APPLYING','ACTIVE') and value['desired_mode']=='AUTO'
+            and not value['parking_enabled'] and value['revision']!=self.support_fence
+            and self._follow_departure==(m.generation,peer,value['revision']) and peer==self.active_peer()
+            and self.supported(peer) and command['command_kind']=='DRIVE' and command['v_mps']>0
+            and int(command['plan_revision'])>0 and int(command['phase_revision'])>0
+            and mission is not None and mission['kind']==1 and episodes.registry is not None and not episodes.failed
+            and episodes.mission_key==(mission['id'],mission['revision']) and episodes.registry['snapshot'].core.state==1)
+
     def command_allowed(self,source):
         if not self.enabled:return True
+        if self.direct_follow(source):return True
         value=self.current();command=source.get('command',source)
         if value is None or value['phase'] not in ('APPLYING','ACTIVE') or value['desired_mode']!='AUTO' or self.last_state is None:return False
         state=self.last_state[0];m=self.r.machine
@@ -589,9 +623,10 @@ class OperationOwner:
     def observe_command(self,source):
         if not self.enabled or not self.command_allowed(source):return
         self.fresh_command=(self.r.machine.generation,int(source['command']['calculation_sequence']))
-        value=self.current();state=self.last_state[0];command=source['command']
-        if (value['parking_enabled'] and value['parking_attempt'] is None and state['kind']==1
-                and self.search_birth is None and value['phase']=='ACTIVE'):
+        value=self.current()
+        if (value['parking_enabled'] and value['parking_attempt'] is None and self.last_state is not None
+                and self.last_state[0]['kind']==1 and self.search_birth is None and value['phase']=='ACTIVE'):
+            state=self.last_state[0];command=source['command']
             meter=self.o.episodes._meter(int(command['vehicle_sequence']),historical=True)
             if meter is not None:
                 self.search_birth=(state,dict(state=state['id'],sha=state['sha'],

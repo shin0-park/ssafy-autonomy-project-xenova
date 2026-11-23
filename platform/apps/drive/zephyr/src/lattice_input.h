@@ -31,8 +31,8 @@ int dl_episode_status(xenova_drive_EpisodeStatus *,uint64_t now_pi_us);
 int dl_episode_event_prepare(void);
 int dl_episode_event_clock(uint64_t began_guest_us,uint64_t phase_guest_us,struct dl_clock *);
 int dl_control_facts(xenova_drive_DriveControlFacts *,uint64_t now_pi_us);
-/* Current input proof only. Original confirmed P4/source/E; never mission/DRIVE readiness. */
-int dl_auto_preflight_set(const xenova_drive_AutoInputPreflight *);
+/* Publish the planner's checked input under its original clock and expiry. */
+int dl_auto_preflight_set(const xenova_drive_AutoInputPreflight *,const struct de_input_check *);
 void dl_auto_preflight_clear(void);
 /* Current Pi statement, not an output grant. Absence is ENODATA, not WAIT/NONE. */
 int dl_operation_status(xenova_drive_OperationStatus *,uint64_t now_pi_us);

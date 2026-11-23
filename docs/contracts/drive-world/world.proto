@@ -160,6 +160,9 @@ message ClockProbe {
   // Non-authoritative current input check. Absence/expiry never blocks clock bootstrap.
   optional AutoInputPreflight auto_input_preflight = 8;
   optional bool supports_proximity_facts = 9;
+  // Present on upgraded autonomous peers: false preserves the original expiry,
+  // true withdraws the current report and cannot accompany a new report.
+  optional bool auto_input_preflight_withdrawn = 10;
 }
 // Receipt of one exact original stamped Reply; arrival does not renew its lease.
 message GuestClockReceipt {
