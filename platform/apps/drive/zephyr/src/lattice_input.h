@@ -17,7 +17,9 @@ int dl_direction_get(bool manual,xenova_drive_DirectionGateWitness *,uint64_t no
 int dl_mission_get(xenova_drive_MissionGrant *,uint64_t now_pi_us);
 int dl_mission_for_local(xenova_drive_MissionGrant *,uint64_t now_pi_us);
 int dl_budget_submit(const xenova_drive_MissionBudgetRequest *,const uint8_t canonical_request_sha256[32]);
-int dl_budget_take(xenova_drive_MissionBudgetRequest *,xenova_drive_MissionBudgetReply *);
+/* Dequeue the reply and read its current grant under one lock. A zeroed grant
+ * means no grant is current. BUSY leaves the original reply pending. */
+int dl_budget_take(xenova_drive_MissionBudgetReply *,xenova_drive_MissionGrant *,uint64_t now_pi_us);
 /* One immutable original request/result. These ports never grant phase output. */
 int dl_episode_submit(const xenova_drive_EpisodeRequest *,const uint8_t request_sha256[32]);
 int dl_episode_take(xenova_drive_EpisodeRequest *,xenova_drive_EpisodeReceipt *);
@@ -29,8 +31,8 @@ int dl_episode_status(xenova_drive_EpisodeStatus *,uint64_t now_pi_us);
 int dl_episode_event_prepare(void);
 int dl_episode_event_clock(uint64_t began_guest_us,uint64_t phase_guest_us,struct dl_clock *);
 int dl_control_facts(xenova_drive_DriveControlFacts *,uint64_t now_pi_us);
-/* Current input proof only. Original confirmed P4/source/E; never mission/DRIVE readiness. */
-int dl_auto_preflight_set(const xenova_drive_AutoInputPreflight *);
+/* Publish the planner's checked input under its original clock and expiry. */
+int dl_auto_preflight_set(const xenova_drive_AutoInputPreflight *,const struct de_input_check *);
 void dl_auto_preflight_clear(void);
 /* Current Pi statement, not an output grant. Absence is ENODATA, not WAIT/NONE. */
 int dl_operation_status(xenova_drive_OperationStatus *,uint64_t now_pi_us);

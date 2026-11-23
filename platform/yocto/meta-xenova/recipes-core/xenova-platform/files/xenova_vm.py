@@ -253,9 +253,11 @@ class Platform:
         from xenova_execution import Execution
         return Execution(self)
 
-    def request_control(self, action, record, *, force=False, idempotency_key=None, deadline=None):
+    def request_control(self, action, record, *, force=False, idempotency_key=None, deadline=None,
+                        create_spec_sha256=None, replay_only=False):
         """Caller holds operation_lock and has verified the mounted registry."""
-        return self.execution().control(action, record, force=force, key=idempotency_key, deadline=deadline)
+        return self.execution().control(action, record, force=force, key=idempotency_key, deadline=deadline,
+                                        create_spec_sha256=create_spec_sha256, replay_only=replay_only)
 
 
     @traced('platform.registry')
@@ -582,6 +584,9 @@ class Platform:
         if expected is not None and expected.get("xen_unique_id") is not None:
             if self.execution().unique(row, deadline) != expected["xen_unique_id"]:
                 raise DomainIdentityError("domain incarnation changed before operation")
+        if expected is not None and expected.get("required_xen_state") is not None:
+            if row["xen_state"] != expected["required_xen_state"]:
+                raise DomainIdentityError("domain is no longer in the required Xen state")
         return row
 
     def require_cooperative(self, record, row, action, deadline):
@@ -605,7 +610,7 @@ class Platform:
             if ready.strip()!='1':
                 refuse('RECOVERY_MODE_UNSUPPORTED','cooperative handler is not ready in this execution')
 
-    def wait_reboot_removed(self,record,old,deadline):
+    def wait_reboot_removed(self,record,old,deadline,*,cleanup_deadline=None):
         """Two trusted snapshots plus incarnation checks; (null) is never absence."""
         previous=old['domid']
         def pair():
@@ -636,10 +641,14 @@ class Platform:
                 raise
             if any(value!=old['xen_unique_id'] for value in incarnations):
                 raise DomainIdentityError('old reboot incarnation was replaced')
+            current = snapshots[-1].get(previous)
+            if cleanup_deadline is not None and self.clock() < cleanup_deadline and current:
+                if current['xen_state'] == 'shutdown' and current['xen_state_flags'][4] == 'r':
+                    self._remove_shutdown_boot_domain(record, old, cleanup_deadline)
             self.sleep(min(0.1,max(0,deadline-self.clock())))
         raise PlatformError('cooperative reboot removal deadline exceeded; no force')
 
-    def control(self, record, action, expected, *, deadline=None, _launch=None):
+    def control(self, record, action, expected, *, deadline=None, _launch=None, _result=None):
         row = self.resolve_domain(record, expected=expected, deadline=deadline)
         if action=='reboot' and self.process_isolation and guest_kind(record)=='linux':
             from xenova_guest_process import command
@@ -656,8 +665,21 @@ class Platform:
                         refuse('INTENT_MISMATCH','reboot superseded by stop intent')
                 self.timed_command(['xl', action, str(row['domid'])], deadline)
         else:
+            if _result is not None:
+                _result['physical_submitted'] = True
+                _result['stage'] = 'shutdown_submit'
             self.timed_command(['xl',action,str(row['domid'])],deadline)
         return row
+
+    def _remove_shutdown_boot_domain(self, record, row, deadline):
+        # Xen boot domains have no xl create monitor to dispose them after a
+        # cooperative shutdown. Remove only the same acknowledged incarnation.
+        from xenova_dom0less import owns_execution
+        if not owns_execution(self, record, row, deadline):
+            return
+        current = self.resolve_domain(record, expected=row, deadline=deadline)
+        if current['xen_state'] == 'shutdown':
+            self.control(record, 'destroy', row, deadline=deadline)
 
     def _settle_created_domain(self, record, row, deadline):
         """생성 직후의 빈 xl 상태만 기존 기한 안에서 재관측한다.
@@ -693,10 +715,32 @@ class Platform:
         domains = self.domains(deadline=deadline)
         existing = self.matching(record, domains)
         if existing:
-            state = started_state(record, existing[0])
-            if _accept:
-                _accept()
-            observation = execution.observe(record, deadline)
+            current = existing[0]
+            if current['xen_state'] == 'unknown':
+                current = self._settle_created_domain(record, current, deadline)
+            started_state(record, current)
+            owner = _accept() if _accept else _owner
+            from xenova_dom0less import adopt
+            expected = adopt(self, record, current, deadline, owner=owner, result=_result)
+            if _result is not None:
+                _result['stage'] = 'start_confirmation'
+            # Xen can report no flags during a scheduling transition after PV attachment.
+            # Check the bound incarnation even on the first sample after adoption.
+            while True:
+                observation = execution.observe(record, deadline)
+                if expected is not None and any(
+                        observation[key] != expected[key] for key in ('domid', 'xen_unique_id', 'execution_id')):
+                    raise DomainIdentityError('domain incarnation changed during start confirmation')
+                if observation['xen_state'] != 'unknown':
+                    break
+                remaining = deadline - self.clock()
+                if remaining <= 0:
+                    break
+                if expected is None:
+                    expected = observation
+                self.sleep(min(0.1, remaining))
+                if self.clock() >= deadline:
+                    break
             state = started_state(record, observation)
             self.cpu().require(record, deadline, expected=cpu_context, present=True,
                                expected_identity=observation)
@@ -711,60 +755,67 @@ class Platform:
                 path = item.get('pdev_path')
                 if disk is not None and path and Path(path).exists() and os.path.samefile(path, disk):
                     raise PlatformError(f'{disk} is already attached to domain {d["domid"]}')
+        execution.settle_expired_launch(record, deadline)
         execution.require_launch_available(record)
         owner = _accept() if _accept else _owner
+        if _result is not None:
+            _result['stage'] = 'start_prepare'
         execution.gate()
         ensure_runtime(self.runtime)
         captured = {}
         self.cpu().require(record, deadline, expected=cpu_context, capture=captured)
         launch = execution.prepare_launch(record, owner, deadline=deadline, expected_cpu=cpu_context,
                                           cpu_evidence=captured.get('evidence'))
-        config = self.runtime / (record['id'] + '.cfg')
-        atomic_write(config, text)
-        # 준비/쓰기 뒤 새 도메인·디스크 점유를 다시 확인한다. 이 검사는
-        # CPU 근거 재사용과 별개이며 외부 xl을 전역 잠금으로 막는다는 뜻이 아니다.
-        latest = self.domains(deadline=deadline)
-        if self.matching(record, latest):
-            raise DomainIdentityError('domain appeared before explicit launch')
-        for domain in latest:
-            for item in domain.get('config', {}).get('disks', []):
-                path = item.get('pdev_path')
-                if disk is not None and path and Path(path).exists() and os.path.samefile(path, disk):
-                    raise PlatformError(f'{disk} became attached before launch')
-        try:
-            execution.guard_launch(record, launch, deadline)
-        except PlatformError:
-            # 아직 helper/명령을 만들지 않은 이 경계만 안전한 미제출 종결 근거다.
-            # 확인·저장 실패면 원 거절과 미확정 실행을 유지하며 성공으로 바꾸지 않는다.
-            try:
-                execution.abort_unsubmitted_launch(record, launch, deadline)
-            except (PlatformError, OSError, ValueError):
-                pass
-            raise
-        command_deadline=min(deadline,self.clock()+45)
-        remaining = command_deadline-self.clock()
-        if remaining <= 0:
-            from xenova_execution import refuse
-            refuse('DEADLINE_EXCEEDED', 'guest operation deadline exceeded')
-        def submit(argv):
-            left=command_deadline-self.clock()
-            if left<=0:
+        submitted = False
+
+        def submit(argv, command_deadline):
+            nonlocal submitted
+            left = command_deadline-self.clock()
+            if left <= 0:
                 from xenova_execution import refuse
-                refuse('DEADLINE_EXCEEDED','create submission deadline expired')
-            # create의 기존 45초 상한을 유지한다. 조회용 timed_command의 15초와 구별한다.
-            return self.command(argv,timeout=left)
-        with span('external.command', command_kind='xl.create', timeout_seconds=remaining):
+                refuse('DEADLINE_EXCEEDED', 'create submission deadline expired')
+            submitted = True
             if _result is not None:
                 _result['physical_submitted'] = True
-            if self.process_isolation:
-                from xenova_guest_process import command
-                argv=command(self,record,deadline,launch=launch)
-                submit(argv)
-            else:
-                from xenova_execution import short_lock
-                with short_lock(self.runtime,'admission'):
-                    execution.guard_launch(record,launch,deadline)
-                    submit(['xl','create',str(config)])
+                _result['stage'] = 'start_submit'
+            return self.command(argv, timeout=left)
+
+        try:
+            config = self.runtime / (record['id'] + '.cfg')
+            atomic_write(config, text)
+            # 준비/쓰기 뒤 새 도메인·디스크 점유를 다시 확인한다.
+            latest = self.domains(deadline=deadline)
+            if self.matching(record, latest):
+                raise DomainIdentityError('domain appeared before explicit launch')
+            for domain in latest:
+                for item in domain.get('config', {}).get('disks', []):
+                    path = item.get('pdev_path')
+                    if disk is not None and path and Path(path).exists() and os.path.samefile(path, disk):
+                        raise PlatformError(f'{disk} became attached before launch')
+            execution.guard_launch(record, launch, deadline)
+            # Recovery already has a bounded attempt deadline. Cutting
+            # xl off earlier can leave Xen paused before device setup finishes.
+            recovery_launch = owner and owner.get('kind') == 'recovery'
+            command_deadline = deadline if recovery_launch else min(deadline, self.clock()+45)
+            with span('external.command', command_kind='xl.create',
+                      timeout_seconds=max(0, command_deadline-self.clock())):
+                if self.process_isolation:
+                    from xenova_guest_process import command
+                    submit(command(self, record, deadline, launch=launch), command_deadline)
+                else:
+                    from xenova_execution import short_lock
+                    with short_lock(self.runtime, 'admission'):
+                        execution.guard_launch(record, launch, deadline)
+                        submit(['xl', 'create', str(config)], command_deadline)
+        except (PlatformError, OSError, ValueError):
+            if not submitted:
+                try:
+                    execution.abort_unsubmitted_launch(record, launch, deadline)
+                except (PlatformError, OSError, ValueError):
+                    pass
+            raise
+        if _result is not None:
+            _result['stage'] = 'start_confirmation'
         created = self.matching(record, self.domains(deadline=deadline))
         if not created:
             raise PlatformError(f"{record['id']}: xl create returned without a live domain")
@@ -887,7 +938,7 @@ class Platform:
         return rows
 
     def stop_many(self, records, timeout=90, *, force=False, board=False, deadline=None,
-                  _accept=None, _expected_runs=None, _observed=None, _result=None):
+                  _accept=None, _expected_runs=None, _observed=None, _result=None, _required_state=None):
         """사전 안전 검사와 요청 후 신원 관측을 분리한다. 자동 강제 종료는 없다."""
         from xenova_preparation import guard_asset
         for record in records:
@@ -907,6 +958,9 @@ class Platform:
         if deadline is None:
             deadline = self.clock() + timeout
         try:
+            if board:
+                from xenova_dom0less import discard_unadopted
+                discard_unadopted(self, deadline)
             domains = self.domains(deadline=deadline)
             expected = {(d['domid'], d['config']['c_info']['uuid'], d['config']['c_info']['name'])
                         for d in domains if d['domid'] != 0}
@@ -932,6 +986,8 @@ class Platform:
                     self.require_cooperative(record,row,'shutdown',deadline)
                 if _expected_runs and record['uuid'] in _expected_runs:
                     row = {**row, 'xen_unique_id': _expected_runs[record['uuid']]}
+                    if _required_state is not None:
+                        row['required_xen_state'] = _required_state
                     self.resolve_domain(record, expected=row, deadline=deadline)
                 planned.append((record, row, strategy))
             if board:
@@ -954,14 +1010,20 @@ class Platform:
                                         'stage': 'identity-recheck'}
             save()
             try:
-                if _result is not None:
-                    _result['physical_submitted'] = True
-                self.control(record, 'destroy' if strategy == 'forced' else 'shutdown', row, deadline=deadline)
+                if strategy == 'graceful':
+                    from xenova_dom0less import owns_execution
+                    unique = owns_execution(self, record, row, deadline)
+                    if unique:
+                        row = {**row, 'xen_unique_id': unique}
+                self.control(record, 'destroy' if strategy == 'forced' else 'shutdown', row, deadline=deadline,
+                             _result=_result)
             except (PlatformError, OSError, ValueError, KeyError, TypeError) as exc:
                 if isinstance(exc, DomainIdentityError):
                     identity_error = exc
                 result['instances'][key].update(result='failed', error=str(exc))
             else:
+                if _result is not None:
+                    _result['stage'] = 'shutdown_confirmation'
                 result['instances'][key]['stage'] = 'request-accepted'
                 result['forced' if strategy == 'forced' else 'graceful_shutdown_requested'].append(key)
                 pending.append((record, row, strategy))
@@ -1000,6 +1062,12 @@ class Platform:
                     result['instances'][key].update(result=strategy, stage='domain-removed', xen_state='stopped')
                 else:
                     current = after.get(domid) or before[domid]
+                    if strategy == 'graceful' and row.get('xen_unique_id') and current['xen_state'] == 'shutdown':
+                        try:
+                            self._remove_shutdown_boot_domain(record, row, deadline)
+                        except PlatformError as exc:
+                            result['instances'][key].update(result='failed', error=str(exc))
+                            continue
                     result['instances'][key]['xen_state'] = current['xen_state']
                     remaining.append((record, row, strategy))
             pending = remaining
@@ -1048,7 +1116,11 @@ class Platform:
             ensure_quiet(self)
             # 내부 CLI는 marker로 새 기동을 막는다. 외부 xl과 원자적인 배제는 아니다.
             self.confirm_board_empty(self._shutdown_deadline)
-            self.command(['systemctl', 'stop', 'xenova-vms.service', 'xenova-vm-shutdown.service', 'xenova-dhcp.service'], timeout=110)
+            # A timer can pull srv-xenova.mount back in through its service.
+            self.command(['systemctl', 'stop', 'xenova-telemetry-clock.timer', 'xenova-telemetry-evidence.timer'])
+            self.command(['systemctl', 'stop', 'xenova-vms.service', 'xenova-vm-shutdown.service',
+                          'xenova-dhcp.service', 'xenova-telemetry-clock.service',
+                          'xenova-telemetry-evidence.service'], timeout=110)
             self.confirm_board_empty(self._shutdown_deadline)
             self.command(['systemctl', 'stop', 'srv-xenova.mount'], timeout=30)
             self.command(['systemctl', action])
@@ -1123,6 +1195,14 @@ class Platform:
             raise PlatformError('Zephyr graceful reboot unsupported; use reboot --force')
         self.execution().require_launch_available(record)
         cpu_context = self.cpu().context(record)
+        from xenova_dom0less import owns_execution
+        if guest_kind(record) == 'linux' and not force and owns_execution(self, record, rows[0], deadline):
+            owner = _accept() if _accept else None
+            self.stop_many([record], timeout=timeout, deadline=deadline,
+                           _observed={record['uuid']:_observed} if _observed else None, _result=_result)
+            self.start(record, _owner=owner, deadline=deadline, _result=_result)
+            print(json.dumps({'action': 'reboot', 'id': record['id'], 'forced': False, 'app_readiness': 'unknown'}))
+            return
         if guest_kind(record) == 'zephyr' or force:
             owner = _accept() if _accept else None
             self.stop_many([record], timeout=timeout, force=True, deadline=deadline,
@@ -1302,6 +1382,13 @@ def legacy_command(action, options, *, platform=None):
     args = Namespace(**{'force':False,'execute':False,'id':None,'bundle':None,'sha256':None,
                         **options,'action':action})
     p = platform if platform is not None else Platform()
+    if args.action == 'boot-domains':
+        from xenova_dom0less import enabled, prepare
+        if enabled():
+            deadline = p.clock()+45
+            with operation_lock(p.runtime, deadline=deadline, clock=p.clock, sleep=p.sleep):
+                prepare(p, p.records(validate_assets=False), deadline)
+        return
     if args.action in ('host-init', 'host-quiesce'):
         value = p.execution().initialize_host() if args.action == 'host-init' else p.execution().quiesce('systemd-shutdown')
         if args.action=='host-quiesce':
@@ -1326,7 +1413,7 @@ def legacy_command(action, options, *, platform=None):
         dhcp_ready(int(args.id))
         return
     if args.action == 'check-xen':
-        # xenova-xen-ready.service의 30초 상한 안에서 모든 xl 조회가 예산을 공유한다.
+        # 부팅 도메인 등록 이후의 모든 xl 조회가 이 기한을 공유한다.
         p.check_xen(deadline=p.clock()+25)
         return
     if args.action == 'firmware-replace':

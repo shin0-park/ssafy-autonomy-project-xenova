@@ -124,7 +124,8 @@ class DriveLinkProvider:
     def _send_copy(self,vm):
         m=self.runner.machine;binding=m.bindings.current(vm,m.clock())
         self._prune()
-        if not binding or app_instance(binding,'autonomous') is None or vm==m.active_vm:return
+        if (not binding or app_instance(binding,'autonomous') is None or
+            (vm==m.active_vm and m.active_app=='autonomous')):return
         held=self.inflight.get(vm)
         if held is None and self.copies:
             identity=next(reversed(self.copies))
@@ -320,10 +321,16 @@ class DriveLinkProvider:
                         peers.extend((registered_vm,current_row['execution_id'],app_instance(current_row,a)) for a in ('autonomous','manual')
                             if app_instance(current_row,a) is not None)
                 modern.clocks.register_peers(peers)
+                modern.operations.retain_peers(peers)
                 modern.episodes.declare(peer,body.supported_state_features if body.HasField('supported_state_features') else 0)
                 try:receipt,replay=modern.clocks.accept_probe(body,peer,m.generation,int(now*1e6))
-                except ValueError:return self.reject('LINK_CLOCK_RECEIPT')
-                if role=='autonomous':modern.operations.observe_probe(peer,body)
+                except ValueError:
+                    # A current authenticated withdrawal does not need a new clock lease.
+                    if (role=='autonomous' and body.auto_input_preflight_withdrawn
+                            and modern.clocks.probes.get(peer)==(body.sequence,body.SerializeToString(deterministic=True))):
+                        modern.operations.withdraw_report(peer)
+                    return self.reject('LINK_CLOCK_RECEIPT')
+                if role=='autonomous' and replay is None:modern.operations.observe_probe(peer,body)
                 if receipt is not None:reply.clock.accepted_receipt.CopyFrom(receipt)
                 if modern.clocks.policy is not None:
                     reply.clock.guest_clock_valid_until_pi_us=int(received*1e6)+modern.clocks.policy.lease_us
@@ -331,7 +338,8 @@ class DriveLinkProvider:
             device_view=self.runner.device_view()
             current=device_view.get('vehicle_sample')
             if not current:return self.reject('LINK_VEHICLE_UNAVAILABLE')
-            reply.clock.vehicle.CopyFrom(schema.VehicleSample(major=1,**{**current,'gateway_instance':self.instance}))
+            vehicle, _ = self._record_vehicle(current)
+            reply.clock.vehicle.CopyFrom(vehicle)
             if self.trust is not None and role=='autonomous':
                 if current['calibration']!=self.trust.calibration:return self.reject('LINK_CALIBRATION')
                 reply.clock.trust.odom_epoch=current['odom_epoch']
@@ -339,8 +347,11 @@ class DriveLinkProvider:
             if mission is not None and role=='autonomous':reply.clock.current_mission.CopyFrom(mission)
             if modern is not None:
                 witness=modern.direction_witness(vm,role,view=device_view)
-                if witness is not None:reply.clock.direction_gate.CopyFrom(witness)
-                facts=self.runner.control_facts(view=device_view) if modern.episodes.supported(peer) else None
+                if witness is not None and (body.supports_proximity_facts or witness.segment_index<3):
+                    reply.clock.direction_gate.CopyFrom(witness)
+                facts=None
+                if modern.episodes.supported(peer):
+                    facts=self.runner.control_facts(view=device_view,proximity_supported=True) if body.supports_proximity_facts else self.runner.control_facts(view=device_view)
                 if facts is not None:reply.clock.control_facts.CopyFrom(facts)
                 if role=='autonomous':
                     status=modern.episodes.status(peer)
@@ -486,6 +497,21 @@ class DriveLinkProvider:
             elif not isinstance(result,BudgetEnvelope):raise RuntimeError('invalid bounded mission port result')
         self.accepted+=1;return True
 
+    def _record_vehicle(self, sample):
+        """Keep the original sample available for reports from either wire path."""
+        body = schema.VehicleSample(major=1, **{**sample, 'gateway_instance': self.instance})
+        origin = tuple(sample.get(key) for key in ('host_boot', 'device_session', 'odom_epoch', 'pi_session'))
+        if origin != self.vehicle_origin:
+            self.vehicle_history.clear()
+            self.vehicle_origin = origin
+        raw = self.vehicle_history.get(body.sequence)
+        if raw is None:
+            raw = encode(body)
+            self.vehicle_history[body.sequence] = raw
+            while len(self.vehicle_history) > 16:
+                self.vehicle_history.popitem(last=False)
+        return body, raw
+
     def tick(self):
         modern=getattr(self.runner,'operator',None)
         if modern is not None:
@@ -503,12 +529,7 @@ class DriveLinkProvider:
         sample=self._read_vehicle_sample()
         identity=None if sample is None else tuple(sample.get(k) for k in ('host_boot','device_session','odom_epoch','pi_session','sequence'))
         if sample and identity!=self.last_vehicle:
-            body=schema.VehicleSample(major=1,**{**sample,'gateway_instance':self.instance})
-            raw=encode(body)
-            origin=tuple(sample.get(k) for k in ('host_boot','device_session','odom_epoch','pi_session'))
-            if origin!=self.vehicle_origin:self.vehicle_history.clear();self.vehicle_origin=origin
-            self.vehicle_history[body.sequence]=raw
-            while len(self.vehicle_history)>16:self.vehicle_history.popitem(last=False)
+            _, raw = self._record_vehicle(sample)
             self.io.offer(VEHICLE_TOPIC,raw,'vehicle');self.last_vehicle=identity
             uplink=getattr(self.runner,'mapper_uplink',None)
             if uplink is not None:uplink.offer_vehicle(raw)

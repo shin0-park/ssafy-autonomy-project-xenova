@@ -14,7 +14,7 @@ struct db_limits {
 };
 /* Normalized original Pi evidence; the transport validates identity/expiry. */
 struct db_facts {
- bool valid,meter_valid,stop_applied,stationary,steering_settled;
+ bool valid,meter_valid,stop_applied,stationary,steering_settled,front_blocked;
  uint64_t expires_pi_us,vehicle_sequence,meter_revision,meter_ticks;double metres_per_tick;
  uint64_t sampled_pi_us,clock_error_us;
  uint64_t stop_calculation,stop_serial,control_generation,plan_revision,phase_revision;
@@ -40,6 +40,9 @@ bool db_limits_valid(const struct db_limits *);
 double db_travel_upper(const struct db_facts *,uint64_t,uint64_t,float);
 /* Ambiguous correspondence never supplies a station or progress proof. */
 bool db_station_bounds(const struct tr_basis *,dw_pose,float,const struct lp_config *,float *,float *);
+/* Use the registered prefix and lift the interval near the existing station. */
+bool db_station_bounds_near(const struct tr_basis *,unsigned,dw_pose,float,const struct lp_config *,
+ float anchor,bool before,float *,float *);
 bool db_station_point(const struct tr_basis *,dw_point,float,float *);
 /* Bind blocker bounds to the same immutable station basis used for progress. */
 bool db_blocker_locate(const struct tr_basis *,struct db_blocker *,float);
