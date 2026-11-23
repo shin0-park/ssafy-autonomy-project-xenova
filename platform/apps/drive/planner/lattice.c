@@ -16,6 +16,7 @@ static enum lp_result guard(const struct lp_budget *b,struct lp_metrics *m) {
  uint64_t now;
  m->cancel_checks++;
  if(b->cancelled&&b->cancelled(b->context))return LP_CANCELLED;
+ if(b->deadline_us==UINT64_MAX&&!b->clock)return LP_SEARCHING;
  m->clock_checks++;
  if(!b->clock||b->clock(b->context,&now))return LP_CLOCK;
  return now>=b->deadline_us?LP_DEADLINE:LP_SEARCHING;

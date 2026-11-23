@@ -104,6 +104,7 @@ services:
       DOM0_MANAGER_BASE_URL: ${DOM0_MANAGER_BASE_URL:-http://host.docker.internal:8081}
       DOM0_MANAGER_SERVICE_TOKEN: ${DOM0_MANAGER_SERVICE_TOKEN:-}
       XENOVA_DISPLAY_SERVICE_TOKEN: ${XENOVA_DISPLAY_SERVICE_TOKEN:-}
+      JETSON_VIDEO_URL: ${JETSON_VIDEO_URL:-}
     extra_hosts:
       - host.docker.internal:host-gateway
     expose:

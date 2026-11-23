@@ -10,6 +10,7 @@ B09 공통 구현 후보다. canonical 원본은 [world.proto](world.proto)다. 
 |MissionGrant32|operation_binding|현재 Pi grant 결박|
 |ClockReply14|operation_status|현재 진술. 출력 권위/device APPLIED 아님|
 |ClockProbe8|auto_input_preflight|현재 입력 검사. mission/path/apply/DRIVE와 독립|
+|ClockProbe10|auto_input_preflight_withdrawn|`false`가 명시되면 보고 없는 시계 메시지가 기존 보고를 유지한다. `true`는 기존 보고를 철회한다.|
 |MapperClockProbe14|operation_gate|명시 Jetson STANDBY를 제한하는 Pi 사실|
 |MapperClockReply20|supported_mapper_features|bit1 해석 지원, absence는 legacy|
 
@@ -26,7 +27,11 @@ known State mask는63(base7/Task8/Episode16/Operation32)이다. bit32는 실제 
 
 auto_ready는 Enter 전 현재 입력/geometry 준비다. 정상 MANUAL all-up/neutral·실STOP 뒤에는 추가 WAIT 명령 없이 새 Enter를 받을 수 있다. 미정지/미준비 요청은 즉시 거절하며 WAIT_READY 예약을 남기지 않는다. 미래 operation/grant/fullState를 preflight 조건으로 만들지 않는다. 수락 뒤에는 새 grant·actual fullState/apply·fresh calculation과 현재 권위/E를 따로 검산한다. ready revision은 source/Scene/owner/permission/phase·필요 predicate의 의미 문맥 상실에서 전진하고 정상 Vehicle/World seq마다 전진하지 않는다.
 
-READY status는 같은 원 Probe에 preflight가 있고 그 원 E가 Pi send 뒤일 때만 가능하다. status E도 그 report E를 넘지 않는다. preflight 없음/만료 때 actor는 READY를 철회하되 numeric clock/Probe bootstrap은 계속한다.
+Gateway는 신규 Zephyr의 시계 Probe에 보고가 없어도 마지막으로 수락한 보고를 원래 만료 시각까지 유지한다. 명시적 철회, 실행·앱·차량 세션 변경 시 해당 보고를 지운다. 필드 10을 보내지 않는 기존 Zephyr에는 보고 생략을 철회로 처리하는 기존 규칙을 적용한다. `true`와 새 보고를 함께 보내면 형식 오류다. 보고와 철회는 AUTO 앱의 현재 실행에서만 받는다.
+
+Zephyr의 차체 사전 검사 작업량은 지도 크기와 충돌 검사 상한으로 제한한다. 시계가 갱신되는 중이거나 새 보고가 발행 기한을 넘겼으면 다음 회차에서 다시 검사한다. 기존 보고의 만료 시각은 갱신하지 않는다. 검사에서 차량 입력 오류, 충돌 또는 실행 문맥 변경이 확인되면 철회한다.
+
+ClockReply의 READY status는 같은 원 Probe에 preflight가 있고 그 원 E가 Pi send 뒤일 때만 가능하다. status E도 그 report E를 넘지 않는다. 시계 Probe 교환은 보고가 없어도 계속한다.
 
 status는 원 numeric clock E 안이며 parent Gateway와 service epoch가 일치한다. 입력 owner는 Probe를 실제 보낸 generation을 따로 기억해 제어 전환 전 Probe의 늦은 운영 status를 현재 것으로 채택하지 않는다. 숫자 clock 자체는 기존 source 수명을 유지한다. admitted current grant의 binding은 exact 일치해야 한다. fenced/terminal grant는 원 provenance을 보존하므로 현재 WAIT/설정에 맞춰 다시 쓰지 않는다. 새 status가 옛 출력 허가를 부활시키지 않는다. Pi gate의 부재/expired/허용 facts 없음은 STANDBY 허용이 아니다. 실제 matched STOP·stationary/적법한 MANUAL·현재 source/clock 검사는 owner 책임이며 gate가 운동 허가가 되지 않는다.
 
@@ -60,8 +65,8 @@ plan/selected-goal/core hash의 geometry 범위는 바꾸지 않았다. operatio
 |OperationStatus|139|256|
 |AutoInputPreflight|652|768|
 |PiOperationGate|78|96|
-|ClockProbe|855|기존 전체 Link32768 안|
-|ClockReply|4639|32768|
+|ClockProbe|859|기존 전체 Link32768 안|
+|ClockReply|5392|32768|
 |MissionExecution|352|State metadata에 포함|
 |MissionGrant|629|1024|
 |MissionBudgetReply|702|1536|
@@ -71,7 +76,7 @@ plan/selected-goal/core hash의 geometry 범위는 바꾸지 않았다. operatio
 |DriveLink|18298|32768|
 |State metadata 합계|2159|4096|
 
-기존 ClockProbe200B는 생성 최대였고 별도 정책 cap이 아니었다. 상한을 늘려 통과시키지 않았다. preflight가 원 Probe echo에 들어가 ClockReply는3779→4639B다. Pi clock owner의 peer4×원Reply32개 raw 최대 증가는128×860=110080B이며 Python object overhead/대상 ABI 측정이 아니다. 기존 input4/clock-completion8/fullcopy4·map3/odom128 개수는 유지한다. 새 C 저장은 report1/status1·원 report 비교768B×2·atomic/HWM 한 개다. 대형 Reply/fullState를 자동 지역변수로 복제하지 않는다. 실제 host sizeof·정적 명령/소스 SHA는 `build/a1-common-static`에 기록한다.
+이 표는 현재 생성된 코덱의 크기다. 철회 필드는 Probe와 이를 돌려주는 Reply에 각각 최대 2B를 추가한다. Pi clock owner는 peer 4개에서 원 Reply를 각각 최대 32개 보관한다. 기존 input4/clock-completion8/fullcopy4·map3/odom128 개수는 유지한다. 대형 Reply/fullState를 자동 지역변수로 복제하지 않는다.
 
 ## 회귀와 남은 연결
 
