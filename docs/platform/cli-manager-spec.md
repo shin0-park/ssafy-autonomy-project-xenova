@@ -182,6 +182,7 @@ HTTP/WebSocket의 기존 DTO·상태 코드는 별도 계약이다. CLI 추가�
 | [`xenova-verify-artifacts`](#cmd-verify-artifacts) | 생성 cfg·Xen/QEMU 설치 내용 검사 |
 | [`xenova-telemetry-support evidence-list`](#cmd-telemetry-evidence) | Zephyr 과거 실행의 보존 진단 자료 조회 |
 | [`update_guest_ssh.py`](#cmd-update-guest-ssh) | 정지 Linux rootfs의 SSH service 정책 갱신 |
+| [`xenova-vm boot-domains`](#cmd-boot-domains) | 부팅 서비스의 dom0less 게스트 준비 |
 | [`xenova-vm cpu-host-prepare`](#cmd-cpu-host-prepare) | 설치/부팅 내부용 dom0 CPU 준비·원복 |
 | [`xenova-vm host-init`](#cmd-host-init) | 이번 부팅의 host barrier 초기화 |
 | [`xenova-vm host-quiesce`](#cmd-host-quiesce) | 전역 시작·복구 gate 닫기 |
@@ -417,6 +418,7 @@ Linux IPv4 생략은 기존 자동 예약이다. UUID가 생성 요청 키를 �
 | `--template-version VERSION` | 정확한 게시 버전 |
 | `--vcpus N / --memory-mib M` | 각각 선택, 생략만 카탈로그 기본값 사용. 명시값은 템플릿 범위의 정수 |
 | `--auto-ip` / `--ipv4 ADDRESS` | 상호 배타. 생략도 자동 할당 |
+| `--budget-ms MS` | 선택 호출 예산. 정수 1..86460000ms. Linux 생성은 [생성 정책](#creation-deadline)의 `call_ms` 상한을 함께 적용 |
 | `--execute / --json` | 계획 확인 후 실행 |
 
 **사용 조건**
@@ -3229,6 +3231,23 @@ stderr `[xenova-guest-ssh] ERROR: …`, 종료 1. host root·충돌 SSH 설정�
 
 이 절은 전체 VM의 시작/복구와 보드 전원에 영향을 줄 수 있다. 단일 시험 VM의 제어에는 2절을 사용한다. `host-resume`·`cpu-host-prepare`는 Manager 명령이며, 이 절의 나머지 운영 명령에는 `--json`을 붙이지 않는다.
 
+<a id="cmd-boot-domains"></a>
+### `xenova-vm boot-domains` — 부팅 내부 dom0less 게스트 준비
+
+`xenova-vm boot-domains`
+
+`xenova-xen-ready.service`가 최초 등록 이후 `check-xen`에 앞서 호출하는 내부 명령이다.
+커널 명령줄에 `xenova.dom0less=1`이 있으면 호스트 작업 잠금을 잡고 등록된 dom0less 게스트를 준비한다.
+잠금 대기와 준비에 45초의 공통 기한을 적용한다. 설정이 없으면 게스트 준비를 건너뛴다.
+
+대상 인자와 `--json`은 지원하지 않는다. 성공 시 명령 결과를 출력하지 않는다.
+명령이 실패하면 Xen 준비 서비스가 실패해 VM 자동 시작이 차단된다. 실행 결과는
+`journalctl -u xenova-xen-ready.service -b`에서 확인한다. 서비스 간 실행 순서는 [부팅 경계](management-boot-boundaries.md)를 참고한다.
+
+**Manager 매핑:** 서비스 내부 CLI 전용.
+
+[명령어 색인으로](#command-index)
+
 <a id="cmd-cpu-host-prepare"></a>
 ### `xenova-vm cpu-host-prepare` — 설치·부팅 내부 CPU 준비
 
@@ -4267,12 +4286,18 @@ probe의 직접 Manager 호출은 기존대로 timeout_ms를 요구하며 CLI �
 stop 수락의 검색 예산과 원 stop의 물리 실행 deadline은 구별하며 검색 예산으로 원 기한을
 축소·연장하지 않는다. 개별 filesystem syscall을 선점하는 hard realtime 보장은 아니다.
 
-`budget_ms`는 `start/stop/reboot/destroy/get/list/intents/probe/execution-context/templates/operation/control-operation/recovery-operation/recovery-reconcile/operation-reconcile`의 선택 호출 인자다.
-정수 1..105000ms만 허용하며 bool은 거절한다. 상위 대기 후 남은 기간을 전달하는 용도이며
-원 spec/hash에 포함하지 않는다. 물리 실행 기한은 기존 90초와 전달 예산 중 짧은 값이다.
-기존 원 작업 재전달은 저장된 원 기한을 연장하지 않는다. 제한된 결과 재확인도 이번 호출의
-잔여 예산 안에서만 수행하며 새 create/reboot 권한을 만들지 않는다. 생략하면 기존 CLI와
-Worker 동작을 유지한다. 105000ms는 입력 상한이며 HTTP 대기시간 설정이 아니다.
+`budget_ms`는 다음 Manager action에 지정할 수 있는 선택 호출 인자다. 밀리초 단위 정수만 허용하며 Python의 `bool`은 거절한다.
+
+| 입력 범위(밀리초) | Manager action |
+| --- | --- |
+| `1..105000` | `start`, `stop`, `reboot`, `destroy`, `get`, `list`, `intents`, `registrations`, `recovery-intents`, `probe`, `execution-context`, `templates`, `operation`, `control-operation`, `recovery-operation`, `recovery-reconcile`, `operation-reconcile`, `provision`, `provisioning` |
+| `1..86460000` | `create`. Linux 생성에는 [생성 정책](#creation-deadline)의 `call_ms` 상한도 적용한다. |
+
+`recovery-intents`는 Python Manager에서 호출한다. 해당 CLI 명령이 있는 action은 `--budget-ms`를 사용한다.
+상위 대기 후 남은 호출 예산을 전달하며 원 spec/hash에 포함하지 않는다. `start/stop/reboot/destroy`의
+실행 기한은 기본 90초와 전달 예산 중 짧은 값이다. 기존 원 작업 재전달은 저장된 원 기한을
+연장하지 않는다. 제한된 결과 재확인도 이번 호출의 잔여 예산 안에서 수행하며 새 create/reboot
+권한을 만들지 않는다. 생략하면 기존 CLI와 Worker 동작을 유지한다. 입력 상한과 HTTP 대기시간은 별도로 적용한다.
 
 `Manager.fork()`는 동일 저장소·실행 잠금을 사용하는 독립 Python 요청 객체를 반환한다.
 실행 중인 원 객체의 이번 호출 `response_deadline`도 새 요청에 복사하지 않는다.
