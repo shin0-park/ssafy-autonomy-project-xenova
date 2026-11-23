@@ -1,0 +1,15 @@
+# S15P31E110-306: 관리 웹 Vision 화면용 읽기 전용 카메라 HTTP(기본 OFF)를 켠다.
+# 설치: REPLACE_JETSON_TAILSCALE_IPV4 를 `tailscale ip -4` 값으로 바꿔
+#   /etc/systemd/system/xenova-vehicle.service.d/20-camera-http.conf 로 root 소유(0644)로 둔다.
+#   (runtime 은 unit fragment·drop-in 이 root 소유인지 검사한다.)
+# 그 다음 `systemctl daemon-reload && systemctl restart xenova-vehicle`.
+# 영상은 Tailscale 주소에만 열린다. 인증이 없으므로 0.0.0.0·공인 IP로 열지 않는다.
+# 웹 서버(EC2)의 JETSON_VIDEO_URL 은 http://<같은 IPv4>:8080 으로 맞춘다.
+[Unit]
+# Tailscale 주소가 생긴 뒤에 bind 한다.
+Wants=tailscaled.service
+After=tailscaled.service network-online.target
+
+[Service]
+ExecStart=
+ExecStart=/opt/xenova-vehicle/venv/bin/python -m xenova_vehicle runtime --profile /opt/xenova-vehicle/profiles/resident.json --state-dir /var/lib/xenova-vehicle/state --database /var/lib/xenova-vehicle/map.sqlite3 --output-root /var/lib/xenova-vehicle/diagnostics --service-scope systemd --http-host REPLACE_JETSON_TAILSCALE_IPV4 --http-port 8080
