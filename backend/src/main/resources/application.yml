@@ -134,3 +134,11 @@ xenova:
   vm-registration:
     # Platform registration sender authentication; separate from user JWT and dom0-manager credentials.
     service-token: ${VM_REGISTRATION_SERVICE_TOKEN:}
+  # Jetson read-only camera (GET /camera/snapshot.jpg), e.g. http://<Jetson Tailscale IPv4>:8080.
+  # Empty = not configured: GET /api/v1/vision/snapshot answers 503 VISION_NOT_CONFIGURED.
+  vision:
+    base-url: ${JETSON_VIDEO_URL:}
+    connect-timeout: ${JETSON_VIDEO_CONNECT_TIMEOUT:1s}
+    request-timeout: ${JETSON_VIDEO_REQUEST_TIMEOUT:1s}
+    # One upstream request per interval is shared by all viewers (Jetson limit: 5 Hz = 200 ms).
+    min-interval: ${JETSON_VIDEO_MIN_INTERVAL:200ms}

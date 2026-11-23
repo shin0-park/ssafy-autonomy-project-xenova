@@ -1,0 +1,321 @@
+{
+  "schema": 1,
+  "guest_kind": "zephyr",
+  "version": "1.0.52",
+  "source": {
+    "zephyr_version": "4.4.0",
+    "app": "xenova-drive",
+    "source_revision": "sha256:7b4f9edec19c5147835708588881432546b9a0b98f4d5c8afbf5f098f4dda05a",
+    "build_id": "sha256:72d778c8e931b47e3787c59486c92b518d5d749ea9f903c9616b2cee2e3d97a9",
+    "app_files": {
+      "CMakeLists.txt": {
+        "sha256": "d1731b9f591e40975044b31bf61fba8164e61d5eaba80d2dc0e627632d8457fb",
+        "bytes": 3137
+      },
+      "Kconfig": {
+        "sha256": "f1ee2d8444a6f397d91c52fc259e4338ee66c0ab92fea4e7852657fcb742ee4f",
+        "bytes": 648
+      },
+      "boards/native_sim_native_64.conf": {
+        "sha256": "8565acf4c4005cda5082923c84d0f7f4d45c42924a6ee5140583b67ac53640f9",
+        "bytes": 457
+      },
+      "boards/xenvm.conf": {
+        "sha256": "b3431781188568726311975447a17b5a2f34272713a19f6ad1fd9f1f7485c72f",
+        "bytes": 476
+      },
+      "boards/xenvm.overlay": {
+        "sha256": "d6bea9d071f32fadb8b3bcc1850efedc1c1b0f966a5d8787c1d21d456700c3eb",
+        "bytes": 308
+      },
+      "prj.conf": {
+        "sha256": "103b22dc384a138077f67ae3f283d638ad2e600b7cf948d25376818c9600621e",
+        "bytes": 1734
+      },
+      "profiles/experiment.conf": {
+        "sha256": "a3560be8e6014a5726b8f68e2148f15ce9f4cc6d5e54f3a07a11a8c5b46eff88",
+        "bytes": 147
+      },
+      "profiles/lattice-native.conf": {
+        "sha256": "c5bb994e41478501a082abd0af5090e87382c79b5b13b5ca08d145b450dcd5c2",
+        "bytes": 549
+      },
+      "profiles/operations.conf": {
+        "sha256": "0c34269b914068fe7fcbdcd0d8e7e01b18c554ec2f0759e0a7ccb2d1f70694b7",
+        "bytes": 213
+      },
+      "profiles/warm-experiment.conf": {
+        "sha256": "a8197098623858869a66db7af54d5a56bfea98b5413f843e5cff937cc12a2287",
+        "bytes": 166
+      },
+      "profiles/warm-lattice-development.conf": {
+        "sha256": "1cb50c1f5b9c5e3a64fe66dcc505f86b27ccddc4d3b66a637e2131feaed88105",
+        "bytes": 775
+      },
+      "profiles/warm-lattice-lab.conf": {
+        "sha256": "eb09b5a4d18db67f624802b7f0cc57cb10231e66c5163abf725d8b7df6ea4431",
+        "bytes": 1634
+      },
+      "profiles/warm-operations.conf": {
+        "sha256": "d042e4d7224d0426771a1c7f846a10c91b019cb7e263e46fdf7aaa497dca0101",
+        "bytes": 173
+      },
+      "src/adapter.c": {
+        "sha256": "7595c87e28351c88ca3a14271bf204ea11ba8401f1e68edddd9a5ec188c3e454",
+        "bytes": 6058
+      },
+      "src/adapter.h": {
+        "sha256": "87bf4c58127d4c441adcea2b51f1a45a87478f4e46dfecb7edb7eb4d7b85ae8a",
+        "bytes": 4336
+      },
+      "src/controller.c": {
+        "sha256": "6ccc76f56898f1e32665169602f3aa9ffee48c44c5e9ca0e520a8e4f9cbc7d42",
+        "bytes": 7842
+      },
+      "src/controller.h": {
+        "sha256": "5c517c357a9034aa4e1f927c92ce5f8994890c7f7671ee791c8a3abee0040017",
+        "bytes": 3629
+      },
+      "src/lattice_app.c": {
+        "sha256": "070ac7d3229c89f829590c416e1f4fffa29c6c85918e7f28577bcd49c62e8f48",
+        "bytes": 80856
+      },
+      "src/lattice_app.h": {
+        "sha256": "797f55ae2920e3ccfe0cb9f34278dcc86e71cf2e05b64409a8482f543c1d558a",
+        "bytes": 1428
+      },
+      "src/lattice_input.c": {
+        "sha256": "07ab11d1db1c9cbbe926495ec1fa4da8cd590ab7c7b78091f268a0f3c9545e6f",
+        "bytes": 87727
+      },
+      "src/lattice_input.c.orig": {
+        "sha256": "e276c1adbb88d0a3364ed01b64c4130876c7eb32cb9a0cbc172d88418b7c01af",
+        "bytes": 87253
+      },
+      "src/lattice_input.h": {
+        "sha256": "71e170f13b920623db4b8e3f1c2102a6d4eb5a9e4ba8a4124533f0e094c9867f",
+        "bytes": 3284
+      },
+      "src/lattice_memory.c": {
+        "sha256": "3bb80e1f59c9ce3c70498a2032b8493566db5084cae1d483fbca9184d95b6fdc",
+        "bytes": 1305
+      },
+      "src/lattice_memory.h": {
+        "sha256": "305477ae9147a0295c7e7b242636bfccc353d21ce5ff819a55718eff4eac319f",
+        "bytes": 272
+      },
+      "src/lattice_route_input.h": {
+        "sha256": "9893a249314604c0712b3480fae1ca7abf56c4e17d5a395178f0779ab51329ad",
+        "bytes": 2122
+      },
+      "src/lattice_route_input.inc": {
+        "sha256": "fd9ffed09341e667b591aba3b9384c311171fe86cf1e4532e0a7e5d072690b51",
+        "bytes": 22878
+      },
+      "src/lattice_tof.inc": {
+        "sha256": "eee2fd9cc8f87bdc18a8967223e4a89a04a95708e2fa383029d2afba7c1a75f6",
+        "bytes": 10488
+      },
+      "src/lifecycle.h": {
+        "sha256": "777dd23733bd2b45a071bf169d93fd41cf1d3e009544b0bbb4ea6784f3e84e7d",
+        "bytes": 2119
+      },
+      "src/main.c": {
+        "sha256": "cb254c5de8ed46c4990a013585ea12314db40feb49d2ef3244df3bac165d4f7f",
+        "bytes": 20519
+      },
+      "src/manual_session.h": {
+        "sha256": "00f7770e262b1cb6fb4ae3d51ab4a5ff1a8551ff72154d7cf491b42d28f3d9a0",
+        "bytes": 1942
+      },
+      "src/planner_health.h": {
+        "sha256": "54a51e44ee56031f941bb56f032d2fd14e4ba46f6674d4659ffa85166232ddc2",
+        "bytes": 1845
+      },
+      "src/preflight_cadence.h": {
+        "sha256": "e613c8d19e15133e48c5d17fb83de81f5ce926fbf32a6eb516e926522ab43810",
+        "bytes": 875
+      },
+      "src/preparation.h": {
+        "sha256": "44dcfa9b66597727b6e1d51bf56fa75c8d786cc20b3da1e79a0a6933a5c6057d",
+        "bytes": 4230
+      },
+      "src/state_transfer.h": {
+        "sha256": "7ee413cf4b0cac90c077142f89144ae5aa49985d23f050b8521ba15e71284b4f",
+        "bytes": 2629
+      },
+      "src/workers.c": {
+        "sha256": "f62240ddd949e6959b194d79687941a0ebc7a2a1505ae32e66d2f7391d668f3b",
+        "bytes": 18806
+      },
+      "src/workers.h": {
+        "sha256": "e57f69ad03d079f1b25d7077bc96138fe1c0b1cea582d6eb2e6916e5ef4f7539",
+        "bytes": 4758
+      }
+    },
+    "app_source_sha256": "be92a7cd090b0340e4f365d80478c702bcadbfe61f633ad1db14ffc747423670",
+    "build_receipt_sha256": "5a56f2dd93150e8b183053bff33b9ed485c5a57aeb44ea6b080d64ab35662ba6",
+    "zephyr_commit": "684c9e8f32e4373a21098559f748f06915f950c9",
+    "sdk_version": "1.0.0",
+    "drive_profile": "warm-lattice-lab"
+  },
+  "hardware_profile": {
+    "id": "xenvm-arm64-gicv2-net-16m-v1",
+    "vcpus": 1,
+    "memory_mib": 16,
+    "ram": [
+      0,
+      1073741824,
+      0,
+      16777216
+    ],
+    "gic": {
+      "version": "v2",
+      "interrupt_cells": 4,
+      "reg": [
+        0,
+        50335744,
+        0,
+        4096,
+        0,
+        50339840,
+        0,
+        8192
+      ]
+    },
+    "grant_table": {
+      "reg": [
+        0,
+        939524096,
+        0,
+        16777216
+      ]
+    },
+    "event_channel": {
+      "irq": 31,
+      "cells": [
+        1,
+        15,
+        2,
+        160
+      ],
+      "trigger": "level",
+      "encoding": "Zephyr IRQ_TYPE_LEVEL=BIT(1)"
+    },
+    "timer": {
+      "irqs": [
+        29,
+        30,
+        27
+      ],
+      "cells": [
+        1,
+        13,
+        2,
+        160,
+        1,
+        14,
+        2,
+        160,
+        1,
+        11,
+        2,
+        160
+      ],
+      "trigger": "level",
+      "encoding": "Zephyr IRQ_TYPE_LEVEL=BIT(1)",
+      "frequency": "runtime-register"
+    },
+    "xen_source_comparison": {
+      "interrupt_cells": 3,
+      "ppi_cpumask": 15,
+      "timer_flags": 3848,
+      "event_channel_flags": 3848,
+      "encoding": "standard DT: (cpumask << 8) | level-low(8)",
+      "event_trigger_difference": "Zephyr level IRQ; board validation required"
+    },
+    "validation": "static-firmware-checked",
+    "runtime_hardware_verified": false
+  },
+  "capabilities": {
+    "persistent_registration": true,
+    "independent_firmware": true,
+    "pv_console": true,
+    "autostart": true,
+    "graceful_shutdown": true,
+    "ssh": false,
+    "dhcp": true,
+    "guest_writable_persistent_storage": false,
+    "app_readiness": false,
+    "ethernet": true,
+    "ipv4": true,
+    "icmpv4": true,
+    "cooperative_reboot": true
+  },
+  "provisioning_profile": {
+    "schema_version": "1.0",
+    "source": "verified-drive-source",
+    "channels": [
+      "telemetry",
+      "drive"
+    ],
+    "signals": {
+      "agent_heartbeat": null,
+      "app_heartbeat": true,
+      "telemetry_v2": true,
+      "app_progress": true
+    },
+    "apps": {
+      "autonomous": {
+        "model": "stateful",
+        "standby_progress": "idle"
+      },
+      "manual": {
+        "model": "stateless",
+        "standby_progress": "idle"
+      }
+    }
+  },
+  "files": {
+    "zephyr.bin": {
+      "sha256": "eea08398db43ce53a072f21a65be043c5520715a6bd31f91fcec32c196c44eeb",
+      "bytes": 748680
+    },
+    "zephyr.elf": {
+      "sha256": "1c1f5826fd524eb0859a81d296112486140a3d1c996b1ebe3fc0a3ab73a5ff29",
+      "bytes": 9520728
+    },
+    "zephyr.dts": {
+      "sha256": "211682194072021950ca67fe69945bee96cd01de72d84f3c75b18b4070c9fd71",
+      "bytes": 4524
+    },
+    "zephyr.version.h": {
+      "sha256": "30ce00baab0bb3bce6d1618e8566db5354b9a4515b558fd4023047fb5b69d969",
+      "bytes": 849
+    },
+    "zephyr.config": {
+      "sha256": "1dbb74e7ee41b8153b907465b696c3810bccc0569c5e60717b142f8a01cd3257",
+      "bytes": 51137
+    },
+    "LICENSE": {
+      "sha256": "58bc8189a1d2c2e5fd8ee809629bd1aacb5cf2bc887e8d9ec4a48d66b4c902a0",
+      "bytes": 12323
+    },
+    "xen.cfg.in": {
+      "sha256": "9d4351e4d1f0a96e6fca7e8ea8ee7a8003e0a5e9758b4880eb2c59985aa06afb",
+      "bytes": 295
+    },
+    "zephyr.map": {
+      "sha256": "cfb154e6a4f81240d1d8428cb95df90bf3669b2b571dc54a8aba78a97c51ee1b",
+      "bytes": 1286988
+    },
+    "XEN-ABI-LICENSE": {
+      "sha256": "8553a89c13d93c8e2875cdda5fbdefcdc48c5f79e93ed4c27b8afd06cbd69191",
+      "bytes": 1376
+    }
+  },
+  "id": "xenova-zephyr-drive-lattice-lab-1.0.0",
+  "kind": "zephyr-xen-firmware",
+  "template_id": "zephyr-drive-lattice-lab-arm64",
+  "template_version": "1.0.52"
+}
