@@ -3,8 +3,8 @@ import math
 import struct
 from uuid import UUID
 
-from xenova_drive_world import schema,decode
-from .scene_authority import FEEDBACK3,check_stationary_window
+from xenova_drive_world import schema
+from .scene_authority import FEEDBACK3
 
 
 NIL=bytes(16)
@@ -83,19 +83,18 @@ def build_control_facts(runner, *, view=None, proximity_supported=False):
         else:return value
     if now<facts.valid_until_pi_us:value.stop.CopyFrom(facts)
     # 원 pin의 APPLIED와 현재 실측 window. 속도0/arrival/cusp READY를 사용하지 않는다.
-    matched=runner.matched_stop(view=view)
-    if matched is not None and matched.command_payload==pin['command']:
+    checked=runner.matched_stop_window(view=view)
+    if checked is not None and checked[0].command_payload==pin['command']:
         device=getattr(runner._sink,'device',None);policy=getattr(device,'stationary_policy',None)
         if policy is not None:
-            rows=[decode(raw,schema.VehicleSample) for raw in matched.vehicle_window]
-            rows=[row for row in rows if row.pi_sample_us-row.clock_error_us>=facts.applied_pi_upper_us]
+            # Use a suffix of the already-validated window that starts after STOP APPLIED.
+            rows=checked[1]
+            first_index=next((i for i,row in enumerate(rows)
+                if row.pi_sample_us-row.clock_error_us>=facts.applied_pi_upper_us),len(rows))
+            rows=rows[first_index:]
             if len(rows)<2:return value
-            try:
-                check_stationary_window(tuple(row.SerializeToString(deterministic=True) for row in rows),
-                    dict(vehicle=sample['vehicle'],calibration=sample['calibration'],odom_epoch=sample['odom_epoch']),
-                    runner.authority.host,runner.drive_link.instance,sample['pi_session'],sample['device_session'],
-                    policy,now,rows[-1].source_sample,rows[-1].source_us)
-            except ValueError:return value
+            first,last=rows[0],rows[-1]
+            if last.pi_sample_us-last.clock_error_us-first.pi_sample_us-first.clock_error_us<policy.window_us:return value
             left=right=yaw=0.
             for before,after in zip(rows,rows[1:]):
                 dt=(after.pi_sample_us-before.pi_sample_us-after.clock_error_us-before.clock_error_us)/1000000
@@ -103,7 +102,7 @@ def build_control_facts(runner, *, view=None, proximity_supported=False):
                 right=max(right,(abs(after.right_ticks-before.right_ticks)+1)*policy.metres_per_tick/dt+policy.unobserved_wheel_mps)
                 yaw=max(yaw,(abs(math.remainder(after.odom_pose.yaw-before.odom_pose.yaw,2*math.pi))+
                     after.heading_error_rad+before.heading_error_rad)/dt+policy.unobserved_yaw_rps)
-            first,last=rows[0],rows[-1];facts.state=3
+            facts.state=3
             facts.stationary_first_sequence=first.sequence;facts.stationary_last_sequence=last.sequence
             facts.stationary_started_pi_us=first.pi_sample_us+first.clock_error_us
             facts.stationary_observed_pi_us=last.pi_sample_us-last.clock_error_us
