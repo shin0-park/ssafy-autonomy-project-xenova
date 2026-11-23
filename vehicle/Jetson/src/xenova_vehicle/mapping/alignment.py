@@ -12,6 +12,10 @@ from .registration import transform_point, wrap_yaw
 from .wheel_motion import relative_wheel_bounds, wheel_path_length_bound
 
 
+REGISTRATION_MAX_AGE_US = 1_000_000
+SURVEY_REGISTRATION_MAX_AGE_US = 25_000_000
+
+
 @dataclass(frozen=True)
 class MapOdomAlignment:
     pose: tuple[float, float, float]
@@ -38,7 +42,7 @@ class MapOdomAlignment:
         if any(value is None for value in metadata):raise ValueError('alignment observation/revision/validity/drift must be supplied together')
         _interval(self.observed_j_interval)
         if (type(self.registration_revision) is not int or not 1<=self.registration_revision<2**63
-                or type(self.valid_for_us) is not int or not 1<=self.valid_for_us<=1_000_000
+                or type(self.valid_for_us) is not int or not 1<=self.valid_for_us<=SURVEY_REGISTRATION_MAX_AGE_US
                 or self.observed_j_interval[0]+self.valid_for_us>=2**64
                 or any(type(value) not in (int,float) or not math.isfinite(value) or value<0
                        for value in (self.position_drift_mps,self.yaw_drift_rps))):
@@ -126,9 +130,21 @@ class MapOdomAlignment:
 
     @classmethod
     def project_startup(cls, initial, odom, *, position_drift_mps, yaw_drift_rps):
-        """Propagate from the first odometry capture before a visual match exists."""
+        """Bound a new map from its first continuous encoder event."""
         if initial.sample.context != odom.sample.context or odom.captured_us[1] < initial.captured_us[1]:
             raise ValueError('startup projection requires the original odometry context and time order')
+        wheel = initial.wheel_capture
+        if wheel is not None and wheel.anchor_sample is not None:
+            anchor = wheel.anchor_sample
+            instant = (anchor.at_us, anchor.at_us)
+            origin = PoseEstimate(anchor, instant, instant,
+                                  replace(wheel, position_pad_m=0., yaw_pad_rad=0.))
+            bounds = relative_wheel_bounds(origin, odom)
+            if bounds is not None:
+                # The encoder event defines this map's gauge. Visual-match drift
+                # starts with a visual match; wheel calibration bounds this leg.
+                position, yaw = bounds
+                return replace(odom, sample=replace(odom.sample, position_error_m=position, yaw_error_rad=yaw))
         return cls.from_match(initial, initial)._project(odom, odom.captured_us[1] - initial.captured_us[0],
             drift_rates=(position_drift_mps, yaw_drift_rps))
 

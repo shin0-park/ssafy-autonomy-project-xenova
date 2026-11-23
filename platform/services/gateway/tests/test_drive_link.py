@@ -14,6 +14,7 @@ from test_state_transport import broker,until
 from test_verified import A,B
 from test_odometry import config,observe
 from xenova_gateway.odometry import VehicleOdometry
+from xenova_gateway.machine import Mode
 
 
 def trust(w):
@@ -42,6 +43,19 @@ def snapshot(w,t):
     s.segments.add(first_index=0,last_index=1,signed_direction=1)
     s.direction_gate.CopyFrom(schema.DirectionGateRef(gate_revision=0,stop_command_sequence=0,state=0,requested_direction=0))
     return link
+
+
+def test_state_copy_can_reach_auto_in_vm_owning_manual(tmp_path):
+    w=StateWorld(tmp_path/'authority');t=trust(w)
+    io=DriveLinkIO('127.0.0.1',1,None,None,(A,B),clock=lambda:w.t)
+    provider=DriveLinkProvider(w.runner,io,t,str(uuid4()))
+    offered=snapshot(w,t)
+    assert w.m.active_vm==A and w.m.active_app=='autonomous'
+    assert provider.receive(A,offered,w.t,io.prepare_snapshot(offered))
+    assert (inbound(A),'state') not in io.pending
+    w.m._change(Mode.MANUAL,A,'manual_requested',w.t)
+    provider._send_copy(A)
+    assert (inbound(A),'state') in io.pending
 
 
 def lane_mission(w,t,provider):
@@ -243,6 +257,8 @@ def test_pi_vehicle_clock_is_independent_of_absent_or_expired_mapper_clock(tmp_p
         assert provider.receive(B,request,w.t)
         response=decode(io.pending[inbound(B),'clock'],schema.DriveLink).clock
         assert response.vehicle.pi_sample_us==sample['pi_sample_us']
+        assert provider.last_vehicle is None  # The regular Vehicle topic has not run yet.
+        assert decode(provider.vehicle_history[response.vehicle.sequence],schema.VehicleSample)==response.vehicle
         assert response.vehicle.estimated_steering_rad==0 and not response.vehicle.HasField('measured_steering_rad')
         assert response.HasField('trust')==(source_trust is not None)
         if source_trust is not None:assert response.trust.expires_pi_us==1

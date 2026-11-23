@@ -385,6 +385,10 @@ class VerifiedGatewayRunner(GatewayRunner):
             if not self.machine.output_permitted or action.generation!=self.machine.generation or not source:return
             if source.get('command',{}).get('command_kind')=='STOP':
                 self._submit(ForwardStop(action.generation,source),wait_for_stop=False);return
+            flags=device.get('proximity_flags')
+            if flags is not None and ((action.v_mps>0 and flags&8) or (action.v_mps<0 and flags&16)):
+                self._deferred_drive=None
+                return  # The device already holds the inhibited direction.
             if self.operator is not None and not self.operator.output_allowed(source):
                 self._deferred_drive=None;self._submit(ForwardStop(action.generation),wait_for_stop=False);return
             if source.get('valid_until_pi_us') is not None and int(now*1e6)>=source['valid_until_pi_us']:
@@ -575,6 +579,11 @@ class VerifiedGatewayRunner(GatewayRunner):
 
     def matched_stop(self, *, view=None):
         """feedback3 원 ingress만 stationary 증거가 된다. feedback2/write ACK는 변환하지 않는다."""
+        checked = self.matched_stop_window(view=view)
+        return None if checked is None else checked[0]
+
+    def matched_stop_window(self, *, view=None):
+        """Share the original STOP and its validated observations within their original lifetime."""
         device=getattr(self._sink,'device',None)
         policy=getattr(device,'stationary_policy',None)
         selected=view is not None
@@ -583,22 +592,33 @@ class VerifiedGatewayRunner(GatewayRunner):
         value=(None if selected else getattr(device,'matched_stop',None)) if source is None else source.get('matched')
         sample=view.get('vehicle_sample')
         if value is None or policy is None or sample is None or self.machine is None:return None
+        source_context = {key: sample[key] for key in ('vehicle', 'calibration', 'odom_epoch')}
+        gateway = self.drive_link.instance if self.drive_link else self._client.identity.agent_instance_id
+        context = (source_context, self.authority.host, gateway, self.machine.generation,
+                   view['pi_session'], view['device_session'], policy)
+        now = int(self._clock() * 1e6)
+        cached = getattr(self, '_matched_stop_cache', None)
+        # The original STOP and immutable window need one check per source.
+        # Each caller still checks that window's original measurement lifetime.
+        if cached is not None and cached[0] == value and cached[1] == context:
+            return (value,cached[4]) if cached[2] <= now <= cached[3] else None
         try:
-            value.check(dict(vehicle=sample['vehicle'],calibration=sample['calibration'],odom_epoch=sample['odom_epoch']),
-                self.authority.host,self.drive_link.instance if self.drive_link else self._client.identity.agent_instance_id,
-                self.machine.generation,view['pi_session'],view['device_session'],policy,int(self._clock()*1e6))
+            observations = value.checked_window(*context, now)
         except ValueError as error:
             # 최초 거부만 INFO로 남겨 반복 표본의 로그 비용을 제한한다.
             reason=str(error)
             if getattr(self,'_matched_stop_error',None) is None:log.info('STOP proof unavailable: %s',reason)
             self._matched_stop_error=reason
             return None
-        return value
+        last = observations[-1]
+        self._matched_stop_cache = (value, context, last.pi_sample_us + last.clock_error_us,
+                                    last.pi_sample_us - last.clock_error_us + policy.max_age_us, observations)
+        return value, observations
 
-    def control_facts(self, *, view=None):
+    def control_facts(self, *, view=None, proximity_supported=False):
         """원 serial owner의 불변 meter/STOP 사실. current clock나 권위를 발급하지 않는다."""
         from .control_facts import build_control_facts
-        return build_control_facts(self, view=view)
+        return build_control_facts(self,view=view,proximity_supported=proximity_supported)
 
     def current_scene_gate(self):
         from .scene_authority import SceneGate

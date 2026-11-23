@@ -50,6 +50,7 @@ class OperatorService:
     def _stop(self,reason):
         self.hold=True;self.hold_reason=reason
         self.fence_revision+=1
+        self.operations.jetson_return=None
         m=self.runner.machine;m.output_permitted=False;m._authorized=False;m._countdown=None
         m._resume_requested.clear();self.runner._deferred_drive=None
         if self.sources is not None:self.sources.fence(reason)
@@ -557,9 +558,8 @@ class OperatorService:
             return source
         if command['profile']!='drive-command-3' or not self.command_allowed(command):return None
         peer=(vm,reference['execution_id'],reference['agent_instance_id'])
-        if app=='autonomous' and ((not self.routes.independent_exit() and not self.episodes.command_allowed(peer,command))
-                or not self.routes.command_allowed(peer,command)
-                or not self.missions.motion_allowed(command)):return None
+        local_follow=app=='autonomous' and self.operations.direct_follow(source)
+        if app=='autonomous' and not self._auto_motion_allowed(peer,command,local_follow):return None
         interval=self.clocks.interval(peer,int(command['clock_probe_sequence']),int(command['completed_guest_us']),now,m.generation)
         if interval is None:return None
         lower,upper,clock_end=interval
@@ -605,8 +605,13 @@ class OperatorService:
             if episode_end is not None:phase.append(episode_end)
             if phase:source['phase_expires_pi_us']=min(phase)
             if not self.operations.command_allowed(source):return None
+            if local_follow:source['local_follow']=True
             self.operations.observe_command(source)
         return source
+
+    def _auto_motion_allowed(self,peer,command,local_follow):
+        return ((local_follow or self.routes.independent_exit() or self.episodes.command_allowed(peer,command))
+            and self.routes.command_allowed(peer,command) and self.missions.motion_allowed(command))
 
     def command_allowed(self,payload):
         if self.hold:return False
@@ -626,8 +631,7 @@ class OperatorService:
         if not self.command_allowed(command):return False
         if command.get('producer_role')!='AUTO':return True
         peer=(source.get('vm_id'),source.get('execution_id'),source.get('agent_instance_id'))
-        return ((self.routes.independent_exit() or self.episodes.command_allowed(peer,command))
-            and self.routes.command_allowed(peer,command) and self.missions.motion_allowed(command)
+        return (self._auto_motion_allowed(peer,command,self.operations.direct_follow(source))
             and self.operations.command_allowed(source))
 
     def _mission_tick(self):

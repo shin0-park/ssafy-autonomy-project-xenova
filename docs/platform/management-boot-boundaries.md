@@ -145,8 +145,23 @@ unit 실행의 성공을 현재 것으로 사용하지 않는다. `/run/xenova/b
 unit의 `After/Before`는 순서를 지정하고 `Requires/Wants`는 함께 시작할 의존성을
 지정한다. ordering만으로 준비 성공을 보장하지 않는다. vms는 저장소·first-boot·Xen ready·
 종료 guard를 Requires+After로 요구하고, CPU 준비는 Wants+After로 연결한다.
+종료 guard는 먼저 등록과 Xen toolstack이 준비되기를 요구하고 Xen ready와의 순서를
+유지한다. 이 순서에서 `boot-domains`의 실패는 VM 자동 시작을 차단하며, 종료 guard는
+활성화할 수 있다.
 CPU 정책이 활성화되면 모든 수동/자동 start·reboot·recover_once가 현재 host 준비와
 실제 배치를 다시 검사하므로, 준비 서비스의 active 표시만으로 시작을 허가하지 않는다.
+
+선택적 UTC 기준 제공과 콘솔 증거 수집은 각각
+`xenova-telemetry-clock.service`·`xenova-telemetry-evidence.service`가 수행한다.
+두 unit은 데이터 마운트 외에 `Requisite=xenova-first-boot.service`와
+`After=xenova-first-boot.service`를 함께 사용한다. 최초 등록이 진행 중이면 그
+작업 뒤에 실행되고, 등록이 실패했거나 활성 상태가 아니면 수집 명령을 실행하지 않는다.
+first-boot는 성공 후 활성 상태를 유지하는 oneshot이다. 이 의존성은 first-boot를
+수집기에서 새로 시작하거나 중단된 등록을 대신 복구하지 않는다.
+타이머의 `OnBootSec=10`은 실행 시도 시각이며 등록 성공의 근거가 아니다.
+VM autostart는 이 두 수집기의 완료를 기다리지 않는다.
+`storage_check()`의 실제 설치·마운트 검증도 그대로 적용된다.
+
 
 CPU 준비 서비스에는 VM으로 중지 전파를 일으키는 PartOf/BindsTo나 ExecStop이 없다.
 재시작이 실행 중 VM을 종료하거나 affinity를 초기화하지 않는다. 네트워크가 필요 없는
@@ -206,17 +221,20 @@ factory seed·초기화/grow 정책은 이 통합으로 바꾸지 않는다.
 
 ## 최초 등록과 매 부팅 준비
 
-일반 생성과 factory의 자격/등록-only 통지는 [공급 계약](../contracts/vm-provisioning-v1.md)을 따른다.
+일반 생성과 factory의 자격 공급·등록 명세는 [공급 계약](../contracts/vm-provisioning-v1.md)을 따른다.
 factory의 UUID 계획 뒤 대상 lease를 유지하고 해시/guest I/O 동안 공통 관리 잠금을 반환한다.
-local 등록 완료 뒤 선택 로컬 FastAPI 후속을 시작하며 HTTP 응답을 부팅/다른 VM 제어의 선행조건으로 두지 않는다.
-현재 first-boot는 complete 기회 소비 후 common/대상 FD를 반환하고 helper로 일시 통지 job을 비동기 예약한다.
-job은 API의 `Type=notify` READY 뒤 실행한다. 기존 autostart→host admission→API 순서는 유지하므로,
-부팅/autostart가 통지를 기다리는 역방향 의존은 없다. API의 listen 성공 뒤부터 기존 15초 송신 예산을 사용한다.
-API 실패/중단·재시작·다음 boot에서 job을 재생성하지 않는다. dependency restart의 재진입도 같은 boot의
-배타 실행 표식으로 차단한다. 표식/대기 job은 영속 재시도 큐가 아니며 원 progress의 내구 소비는 그대로다.
-Spring 송신·토큰은 FastAPI가 소유한다.
-[설정·교체·기동 경계](deployment-readiness.md#registration-api)를 따른다.
-완료 boot/replay는 자동 통지 기회를 보충하지 않는다. broker는 첫 등록 뒤 기존 bridge/mount 조건으로 기동한다.
+first-boot는 로컬 등록을 확정하고 기존 autostart에 인계한다. 자동 외부 통지나 일시 통지 job을
+예약하지 않으며 네트워크·Tailscale·Spring 응답을 최초 설치의 완료 조건으로 두지 않는다.
+기존 autostart → host admission → API 순서는 유지한다.
+
+설치 후 운영자가 기본 네트워크와 필요한 Tailnet 접속·Spring 자격을 설정한 뒤,
+기존 등록 조회와 인증된 수동 notify API로 서버 등록을 요청한다. 로컬 설치 완료와
+서버의 `confirmed`는 별개다. API 기동·재시작이나 완료 boot가 factory 등록을 자동 보충하지 않는다.
+과거 progress·통지 결과는 보존하며 새 자동 통지 기회로 재해석하지 않는다.
+
+일반 VM create의 선택적 통지는 원 journal의 기회 소비와 잠금 반환 뒤 기존 helper로 수행한다.
+Spring 송신·토큰은 FastAPI가 소유한다. [설정·교체·기동 경계](deployment-readiness.md#registration-api)를 따른다.
+broker는 첫 로컬 등록 뒤 기존 bridge/mount 조건으로 기동한다.
 
 최초 설치는 seed·카탈로그·identity plan으로 UUID/MAC와 자산을 확정한다. 중단 후에는
 같은 plan을 재개한다. 서비스 재시도나 최신 코드 설치를 이유로 신원을 다시 발급하거나
@@ -293,11 +311,15 @@ gate가 닫혔다 재열려도 검사 당시 barrier 사본과 달라진 실행�
 
 | 상황 | 종료 계약 |
 |---|---|
+| 조기 Xen 도메인 인계 실패 | 독립 guard가 종료를 시도한다. 현재 이미지의 로더 UUID 또는 이번 부팅 기록에 일치하고 실행 기록과 PV 장치가 없는 조기 도메인만 정리한다. 실제 인계가 시작된 VM은 기존 종료 정책으로 처리한다. |
 | 시작 실패한 vms batch | 실패 oneshot에는 ExecStop이 실행되지 않음. 성공 실행 scope는 batch cleanup과 분리되고 독립 guard는 host 종료용으로 남음 |
 | 정상 `systemctl stop/restart xenova-vms.service` | 제품 ExecStop의 shutdown-all이 실행됨. VM을 보존하는 단순 batch 중단 명령이 아님 |
 | 개별 `xenova-vm stop` | 그 VM과 소유 실행 프로세스만 정리. 자산·UUID·CPU 예약 유지 |
 | host 종료 | 전체 시작/복구 gate 차단 후 기존 guest별 graceful/refuse/force-allowed 정책과 종료 순서 적용 |
 
+조기 기동 도메인을 정리하기 직전에 Xen 실행 신원을 재확인한다. XenStore 장치 조회가
+실패하거나 대상 신원을 확정할 수 없으면 정리를 거절하고 이유를 `last-stop.json`에 남긴다.
+정리가 확인되면 기존 실행 진단 디렉터리에 `factory-boot-domain-discarded` 사건을 남긴다.
 실패·기한 초과를 자동 force로 바꾸지 않는다. host 종료 guard 자체의 실패/timeout 뒤
 systemd 종료는 계속될 수 있어 남은 backend가 정리될 수 있다. 이 경우까지 guest 보존을
 보장하지 않는다. 단순 시험 batch의 stop 결과를 제품 서비스나 host 종료에 확대하지 않는다.
