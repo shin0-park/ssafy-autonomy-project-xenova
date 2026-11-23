@@ -82,6 +82,8 @@ static enum dw_result lane_validate(const xenova_drive_LaneModel *model){
  size_t n=model->divider_count;
  if(model->lanes_count!=2||n<2||n>32||model->crossing.size!=n-1||model->divider_state.size!=n)return DW_ARRAY;
  if(!positive63(model->revision)||!nonnegative(model->divider_position_bound_m)||!nonnegative(model->divider_heading_bound_rad))return DW_NUMERIC;
+ bool directional=model->has_divider_normal_position_bound_m;
+ if(directional&&!nonnegative(model->divider_normal_position_bound_m))return DW_NUMERIC;
  for(size_t i=0;i<n;i++)if(model->divider_state.bytes[i]>1||(i+1<n&&model->crossing.bytes[i]>1))return DW_ARRAY;
  if(!simple(model->divider,n,false))return DW_GEOMETRY;
  if(!model->lanes[0].lane_id||!model->lanes[1].lane_id||model->lanes[0].lane_id==model->lanes[1].lane_id||
@@ -91,6 +93,8 @@ static enum dw_result lane_validate(const xenova_drive_LaneModel *model){
   const xenova_drive_LaneGeometry *lane=&model->lanes[k];
   if(lane->travel_direction!=1||lane->centerline_count!=n||lane->point_state.size!=n)return DW_ARRAY;
   if(!positive63(lane->revision)||!nonnegative(lane->position_bound_m)||!nonnegative(lane->heading_bound_rad))return DW_NUMERIC;
+  if(lane->has_outer_normal_position_bound_m!=directional||lane->has_outer_chord_delta_bound_m!=directional)return DW_ARRAY;
+  if(directional&&(!nonnegative(lane->outer_normal_position_bound_m)||!nonnegative(lane->outer_chord_delta_bound_m)))return DW_NUMERIC;
   dw_point outer[32],polygon[64];
   for(size_t i=0;i<n;i++){
    if(lane->point_state.bytes[i]>1||!finite_point(lane->centerline[i]))return DW_ARRAY;
@@ -105,8 +109,8 @@ static enum dw_result lane_validate(const xenova_drive_LaneModel *model){
     dw_point p=lane->centerline[i],previous=lane->centerline[i-1];
     dw_point d=model->divider[i],last=model->divider[i-1];
     if((p.x-previous.x)*(d.x-last.x)+(p.y-previous.y)*(d.y-last.y)<=0)return DW_GEOMETRY;
-    float error=2*lane->position_bound_m+model->divider_position_bound_m;
-    if(hypotf(outer[i].x-outer[i-1].x,outer[i].y-outer[i-1].y)<=2*error)return DW_GEOMETRY;
+    float limit=directional?lane->outer_chord_delta_bound_m:2*(2*lane->position_bound_m+model->divider_position_bound_m);
+    if(hypotf(outer[i].x-outer[i-1].x,outer[i].y-outer[i-1].y)<=limit)return DW_GEOMETRY;
    }
   }
   if(!simple(lane->centerline,n,false)||!simple(polygon,2*n,true))return DW_GEOMETRY;
@@ -151,11 +155,23 @@ static enum dw_result world_extra(const dw_world *w,size_t count){
     w->has_parking_set!=!!(w->required_features&DW_PARKING_MODEL)||w->has_drivable_permission!=current||
     w->parking_slots_count>8||(!(w->required_features&DW_PARKING_MODEL)&&w->parking_slots_count))return DW_ARRAY;
  if(!current){
+  if(w->has_boundary_cell_free4_le)return DW_VERSION;
   for(size_t i=0;i<count;i++)if(w->cell_flags.bytes[i]&2)return DW_VERSION;
   return w->has_scene?DW_VERSION:DW_OK;
  }
  if(w->drivable_permission.size!=(count+7)/8||
     ((count%8)&&(w->drivable_permission.bytes[count/8]>>(count%8))))return DW_ARRAY;
+ if(w->has_boundary_cell_free4_le){
+  const xenova_drive_WorldSnapshot_boundary_cell_free4_le_t *cells=&w->boundary_cell_free4_le;
+  if(!cells->size||cells->size>DW_BOUNDARY_FREE4_BYTES||cells->size%4)return DW_ARRAY;
+  unsigned previous=0;
+  for(unsigned i=0;i<cells->size;i+=4){
+   unsigned cell=dw_grid_le16(cells->bytes+i),mask=dw_grid_le16(cells->bytes+i+2);
+   if(cell>=count||(i&&cell<=previous)||!mask||mask==UINT16_MAX||
+      w->occupancy.bytes[cell]<70||w->occupancy.bytes[cell]>100)return DW_ARRAY;
+   previous=cell;
+  }
+ }
  enum dw_result rc=lane_validate(&w->lane_model);if(rc)return rc;
  const xenova_drive_MapLocalization *loc=&w->localization;
  if(!positive63(loc->registration_revision)||!positive63(loc->observed_mapper_us)||
@@ -263,7 +279,7 @@ static size_t message_cap(const pb_msgdesc_t *desc){
  if(desc==xenova_drive_EpisodeReceipt_fields)return 1536;
  if(desc==xenova_drive_GuestClockReceipt_fields)return 64;
  if(desc==xenova_drive_DirectionGateWitness_fields)return 512;
- if(desc==xenova_drive_LaneModel_fields)return 1408;
+ if(desc==xenova_drive_LaneModel_fields)return 1424;
  if(desc==xenova_drive_ParkingSlot_fields)return 256;
  if(desc==xenova_drive_MapLocalization_fields||desc==xenova_drive_SceneAdmissionRef_fields)return 96;
  if(desc==xenova_drive_ParkingSetMeta_fields)return 64;
@@ -660,10 +676,13 @@ enum dw_result dw_link_decode(const uint8_t *p,size_t n,xenova_drive_DriveLink *
   }
   if(r->has_direction_gate){
    const xenova_drive_DirectionGateWitness *g=&r->direction_gate;
+   bool recovery=p->supports_proximity_facts&&g->producer_role==1&&g->segment_index==g->cusp_index&&
+    ((g->segment_index==16&&g->gate.requested_direction==-1)||(g->segment_index==17&&g->gate.requested_direction==1));
    if(!g->control_generation||!positive63(g->vehicle_sequence)||!positive63(g->valid_until_pi_us)||
       !positive63(g->gate.gate_revision)||g->gate.state>4||g->gate.requested_direction< -1||g->gate.requested_direction>1||
       (g->gate.state&&!positive63(g->gate.stop_command_sequence))||g->mission_id.size!=16||g->driver_session.size!=16||
-      g->segment_index>=3||g->cusp_index>=512||!source_uuid_text(g->pi_session)||!source_uuid_text(g->device_session))return DW_ARRAY;
+      (!recovery&&(g->segment_index>=3||g->cusp_index>=512))||
+      !source_uuid_text(g->pi_session)||!source_uuid_text(g->device_session))return DW_ARRAY;
    if(g->producer_role==1){
     if(!positive63(g->calculation_sequence)||!positive63(g->plan_revision)||!positive63(g->phase_revision)||
        !positive63(g->mission_revision)||!positive63(g->grant_revision)||!g->gate.requested_direction||
@@ -683,6 +702,7 @@ enum dw_result dw_link_decode(const uint8_t *p,size_t n,xenova_drive_DriveLink *
   if(r->has_episode_status){enum dw_result status=dw_episode_status_validate(&r->episode_status);if(status)return status;}
   {enum dw_result route=dw_route_clock_validate(r);if(route)return route;}
   if(r->has_control_facts){
+   if(r->control_facts.has_proximity&&!p->supports_proximity_facts)return DW_VERSION;
    enum dw_result facts=dw_control_facts_validate(&r->control_facts,&r->vehicle);if(facts)return facts;
    if(r->control_facts.meter.valid&&(!r->vehicle.has_gateway_instance||
       strcmp(r->vehicle.gateway_instance,r->gateway_instance)||strcmp(r->vehicle.host_boot,r->host_boot)))return DW_SOURCE;

@@ -55,6 +55,17 @@ def operation_clock():
     return value
 
 
+def test_clock_only_and_explicit_withdrawal_have_distinct_wire_meaning(operations_probe):
+    value=preflight_probe()
+    value.probe.auto_input_preflight_withdrawn=True
+    with pytest.raises(ValueError):validate(value)
+    assert operations_probe(value)=='REJECT'
+    value.probe.ClearField('auto_input_preflight')
+    for withdrawn in (False,True):
+        value.probe.auto_input_preflight_withdrawn=withdrawn
+        assert encode(value) and operations_probe(value)=='OK'
+
+
 def pi_gate():
     return schema.PiOperationGate(gateway_instance=b'g'*16,control_generation=(1<<32)-1,operation_revision=U63,
         mode=2,wait_confirmed=True,manual_local_admitted=True,vehicle_sequence=U63,

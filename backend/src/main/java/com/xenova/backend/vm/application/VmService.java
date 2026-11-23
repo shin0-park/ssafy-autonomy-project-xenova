@@ -8,6 +8,8 @@ import com.xenova.backend.template.application.TemplateCatalog;
 import com.xenova.backend.template.domain.GuestKind;
 import com.xenova.backend.template.domain.VmTemplate;
 import com.xenova.backend.vm.domain.CreateVmCommand;
+import com.xenova.backend.vm.domain.CpuLayout;
+import com.xenova.backend.vm.domain.CpuPolicyUpdate;
 import com.xenova.backend.vm.domain.Vm;
 import com.xenova.backend.vm.domain.VmControlPort;
 import com.xenova.backend.vm.domain.VmControlOperation;
@@ -15,6 +17,7 @@ import com.xenova.backend.vm.domain.VmLifecycle;
 import com.xenova.backend.vm.domain.VmRecord;
 import com.xenova.backend.vm.domain.VmRecordRepository;
 import com.xenova.backend.vm.domain.VmResourceUpdate;
+import com.xenova.backend.vm.domain.VmResourceView;
 import com.xenova.backend.vm.domain.VmResources;
 import com.xenova.backend.vm.domain.VmRole;
 import com.xenova.backend.vm.domain.VmRuntime;
@@ -22,10 +25,12 @@ import com.xenova.backend.vm.domain.VmState;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -41,6 +46,7 @@ public class VmService {
     private static final Set<String> REJECTED_BY_DOM0 =
             Set.of("INVALID_ARGUMENT", "INSUFFICIENT_RESOURCES", "VM_CONTROL_NOT_SUPPORTED", "VM_NAME_CONFLICT");
     private static final String DOMAIN_EXISTS = "VM_ALREADY_EXISTS";
+    private static final String INVALID_VM_STATE = "INVALID_VM_STATE";
 
     private final VmControlPort vmControlPort;
     private final VmRecordRepository vmRecordRepository;
@@ -50,6 +56,8 @@ public class VmService {
     private final VmRuntimeCache runtimeCache;
     private final AgentInventoryCleaner inventoryCleaner;
     private final Clock clock;
+    // VMs with a state-changing request in flight in this instance (exclusively)
+    private final Set<String> inFlight = ConcurrentHashMap.newKeySet();
 
     public VmService(
             VmControlPort vmControlPort,
@@ -203,7 +211,16 @@ public class VmService {
     public VmControlOperation reboot(String vmId, String requestKey) {
         String validatedKey = validateRequestKey(requestKey);
         findRecord(vmId);
-        return vmControlPort.requestReboot(vmId, validatedKey);
+        try {
+            return exclusively(vmId, () -> vmControlPort.requestReboot(vmId, validatedKey));
+        } catch (ApiException exception) {
+            // Reboot needs a running domain: a stopped VM is started instead, a crashed one is stopped first.
+            if (INVALID_VM_STATE.equals(exception.getCode())) {
+                throw new ApiException(HttpStatus.CONFLICT, INVALID_VM_STATE,
+                        "실행 중인 VM만 재부팅할 수 있습니다. 꺼진 VM은 시작하고, 비정상 상태면 정지한 뒤 시작하세요.");
+            }
+            throw exception;
+        }
     }
 
     public VmControlOperation controlOperation(String vmId, String requestKey) {
@@ -241,6 +258,206 @@ public class VmService {
         });
     }
 
+    public VmResourceView resources(String vmId) {
+        VmRecord record = findRecord(vmId);
+        CpuLayout layout = requireConfiguredCpuLayout(vmControlPort.cpuLayout());
+        CpuLayout.VmCpuLayout vmLayout = findVmLayout(layout, vmId);
+        return resourceView(record, layout, requireUniformAffinity(vmLayout), exclusivePcpus(layout), null);
+    }
+
+    public VmResourceView updateVcpuPinning(
+            String vmId, List<CpuLayout.VcpuAffinity> mappings, String requestKey) {
+        String validatedKey = validateRequestKey(requestKey);
+        VmRecord record = findRecord(vmId);
+        List<Integer> requestedMask = validatePinningMappings(record, mappings);
+        CpuLayout layout = requireConfiguredCpuLayout(vmControlPort.cpuLayout());
+        CpuLayout.VmCpuLayout target = findVmLayout(layout, vmId);
+        if (target.allocation() == null) {
+            throw new ApiException(HttpStatus.CONFLICT, "CPU_POLICY_NOT_CONFIGURED", "VM의 CPU 배치 정책이 없습니다.");
+        }
+        if (layout.host() == null || layout.host().onlinePcpus() == null
+                || !layout.host().onlinePcpus().containsAll(requestedMask)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "RESOURCE_UNSUPPORTED", "온라인 상태인 pCPU만 선택할 수 있습니다.");
+        }
+        List<Integer> shared = layout.host().desiredDom0Pcpus();
+        if (shared == null || shared.isEmpty()) {
+            throw new ApiException(HttpStatus.CONFLICT, "CPU_POLICY_NOT_CONFIGURED", "공유 CPU 정책이 설정되지 않았습니다.");
+        }
+        if ("shared".equals(target.allocation()) && !shared.containsAll(requestedMask)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "RESOURCE_UNSUPPORTED", "공유 VM은 공유 pCPU 집합 안에서만 배치할 수 있습니다.");
+        }
+        if ("exclusive".equals(target.allocation())) {
+            Set<Integer> unavailable = new java.util.HashSet<>(shared);
+            if (layout.reservations() != null) {
+                layout.reservations().stream()
+                        .filter(reservation -> !vmId.equals(reservation.vmId()))
+                        .filter(reservation -> reservation.pcpus() != null)
+                        .forEach(reservation -> unavailable.addAll(reservation.pcpus()));
+            }
+            List<Integer> conflicts = requestedMask.stream().filter(unavailable::contains).toList();
+            if (!conflicts.isEmpty()) {
+                throw new ApiException(
+                        HttpStatus.CONFLICT,
+                        "CPU_PLACEMENT_CONFLICT",
+                        "선택한 pCPU " + conflicts + "는 dom0 공유 영역이거나 다른 VM이 전용으로 사용 중입니다.");
+            }
+        }
+
+        List<CpuPolicyUpdate.CpuPlacement> placements = new ArrayList<>();
+        for (CpuLayout.VmCpuLayout item : layout.vms()) {
+            if (item.allocation() == null) {
+                continue;
+            }
+            List<Integer> mask = item.vmId().equals(vmId) ? requestedMask : uniformMask(item);
+            placements.add(new CpuPolicyUpdate.CpuPlacement(item.vmId(), item.allocation(), mask));
+        }
+        placements.sort(Comparator.comparing(CpuPolicyUpdate.CpuPlacement::vmId));
+        CpuPolicyUpdate update = exclusively(vmId, () -> vmControlPort.updateCpuPolicy(
+                new CpuPolicyUpdate.Request(layout.policyRevision(), sortedUnique(shared), placements), validatedKey));
+        validateCpuPolicyResponse(update, vmId, target.allocation(), requestedMask, layout.policyRevision());
+
+        List<CpuLayout.VcpuAffinity> applied = new ArrayList<>();
+        for (int vcpu = 0; vcpu < record.getVcpus(); vcpu++) {
+            applied.add(new CpuLayout.VcpuAffinity(vcpu, requestedMask));
+        }
+        List<Integer> exclusive = update.policy().placements().stream()
+                .filter(placement -> "exclusive".equals(placement.mode()))
+                .flatMap(placement -> placement.pcpus().stream())
+                .distinct().sorted().toList();
+        return resourceView(record, layout, applied, exclusive, update.hostPreparationRequired());
+    }
+
+    private CpuLayout requireConfiguredCpuLayout(CpuLayout layout) {
+        if (layout == null || !layout.configured() || layout.policyRevision() == null
+                || layout.host() == null || layout.host().desiredDom0Pcpus() == null || layout.vms() == null) {
+            throw new ApiException(HttpStatus.CONFLICT, "CPU_POLICY_NOT_CONFIGURED", "CPU 배치 정책이 설정되지 않았습니다.");
+        }
+        return layout;
+    }
+
+    private CpuLayout.VmCpuLayout findVmLayout(CpuLayout layout, String vmId) {
+        return layout.vms().stream()
+                .filter(item -> vmId.equals(item.vmId()))
+                .findFirst()
+                .orElseThrow(() -> new ApiException(
+                        HttpStatus.BAD_GATEWAY, "VM_CONTROL_BAD_RESPONSE", "VM의 CPU 배치 정보를 찾을 수 없습니다."));
+    }
+
+    private List<Integer> validatePinningMappings(VmRecord record, List<CpuLayout.VcpuAffinity> mappings) {
+        if (mappings == null || mappings.size() != record.getVcpus()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT", "모든 vCPU의 매핑을 하나씩 보내야 합니다.");
+        }
+        List<CpuLayout.VcpuAffinity> sorted = mappings.stream()
+                .sorted(Comparator.comparingInt(CpuLayout.VcpuAffinity::vcpu)).toList();
+        List<Integer> common = null;
+        for (int index = 0; index < sorted.size(); index++) {
+            CpuLayout.VcpuAffinity mapping = sorted.get(index);
+            if (mapping.vcpu() != index || mapping.pcpus() == null || mapping.pcpus().isEmpty()) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT", "vCPU 번호와 pCPU 매핑이 올바르지 않습니다.");
+            }
+            List<Integer> mask = sortedUnique(mapping.pcpus());
+            if (mask.size() != mapping.pcpus().size() || mask.stream().anyMatch(cpu -> cpu < 0 || cpu > 3)) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENT", "pCPU는 중복 없이 0~3 범위로 지정해야 합니다.");
+            }
+            if (common == null) {
+                common = mask;
+            } else if (!common.equals(mask)) {
+                throw new ApiException(
+                        HttpStatus.BAD_REQUEST,
+                        "RESOURCE_UNSUPPORTED",
+                        "현재 플랫폼은 한 VM의 모든 vCPU에 동일한 pCPU 집합만 적용할 수 있습니다.");
+            }
+        }
+        return common;
+    }
+
+    private List<CpuLayout.VcpuAffinity> requireUniformAffinity(CpuLayout.VmCpuLayout layout) {
+        if (layout.desiredHardAffinity() == null || layout.desiredHardAffinity().size() != layout.vcpus()) {
+            throw malformedCpuLayout();
+        }
+        List<CpuLayout.VcpuAffinity> sorted = layout.desiredHardAffinity().stream()
+                .sorted(Comparator.comparingInt(CpuLayout.VcpuAffinity::vcpu)).toList();
+        List<Integer> mask = null;
+        for (int index = 0; index < sorted.size(); index++) {
+            CpuLayout.VcpuAffinity item = sorted.get(index);
+            List<Integer> current = item.pcpus() == null ? List.of() : sortedUnique(item.pcpus());
+            if (item.vcpu() != index || current.isEmpty() || (mask != null && !mask.equals(current))) {
+                throw malformedCpuLayout();
+            }
+            mask = current;
+        }
+        List<Integer> finalMask = mask;
+        return sorted.stream().map(item -> new CpuLayout.VcpuAffinity(item.vcpu(), finalMask)).toList();
+    }
+
+    private List<Integer> uniformMask(CpuLayout.VmCpuLayout layout) {
+        List<CpuLayout.VcpuAffinity> affinities = requireUniformAffinity(layout);
+        return affinities.getFirst().pcpus();
+    }
+
+    private ApiException malformedCpuLayout() {
+        return new ApiException(
+                HttpStatus.BAD_GATEWAY, "VM_CONTROL_BAD_RESPONSE", "플랫폼의 CPU 배치 정보가 올바르지 않습니다.");
+    }
+
+    private List<Integer> exclusivePcpus(CpuLayout layout) {
+        if (layout.reservations() == null) {
+            return List.of();
+        }
+        return layout.reservations().stream().flatMap(item -> item.pcpus().stream()).distinct().sorted().toList();
+    }
+
+    private VmResourceView resourceView(
+            VmRecord record,
+            CpuLayout layout,
+            List<CpuLayout.VcpuAffinity> pinning,
+            List<Integer> exclusive,
+            Boolean hostPreparationRequired) {
+        VmTemplate template = templateCatalog.find(record.getTemplateId(), record.getTemplateVersion())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "TEMPLATE_NOT_FOUND", "존재하지 않는 템플릿입니다."));
+        boolean fixed = record.getGuestKind() == GuestKind.ZEPHYR;
+        int pcpuCount = layout.host().maxCpuId() + 1;
+        List<VmResourceView.PcpuStatus> statuses = new ArrayList<>();
+        for (int pcpu = 0; pcpu < pcpuCount; pcpu++) {
+            statuses.add(new VmResourceView.PcpuStatus(pcpu, null));
+        }
+        return new VmResourceView(
+                record.getVmId(), record.getVcpus(), record.getMemoryMib(), pcpuCount, pinning,
+                List.copyOf(layout.host().desiredDom0Pcpus()), exclusive, statuses,
+                new VmResourceView.ResourceLimits(
+                        fixed ? record.getVcpus() : 1,
+                        fixed ? record.getVcpus() : 4,
+                        fixed ? record.getMemoryMib() : template.minMemoryMib(),
+                        fixed ? record.getMemoryMib() : 1024,
+                        fixed ? 1 : 128),
+                clock.instant(),
+                hostPreparationRequired);
+    }
+
+    private static List<Integer> sortedUnique(List<Integer> values) {
+        return values.stream().distinct().sorted().toList();
+    }
+
+    private void validateCpuPolicyResponse(
+            CpuPolicyUpdate update,
+            String vmId,
+            String mode,
+            List<Integer> mask,
+            int previousRevision) {
+        // host_preparation_required may be false: since the platform scopes changes to affected VMs (1e41ea73),
+        // a guest-only placement change keeps this boot's dom0 preparation and the VM can start right away.
+        if (update == null || update.policy() == null
+                || update.policy().policyRevision() != previousRevision + 1
+                || update.policy().placements() == null) {
+            throw malformedCpuLayout();
+        }
+        CpuPolicyUpdate.CpuPlacement target = update.policy().placements().stream()
+                .filter(item -> vmId.equals(item.vmId())).findFirst().orElse(null);
+        if (target == null || !mode.equals(target.mode()) || !mask.equals(sortedUnique(target.pcpus()))) {
+            throw malformedCpuLayout();
+        }
+    }
+
     private static void validateResourceUpdateResponse(
             String vmId, int vcpus, int memoryMib, VmResourceUpdate result) {
         VmResources after = result == null ? null : result.after();
@@ -260,11 +477,17 @@ public class VmService {
     // it was already retired or removed with a platform tool, so the delete is complete and the row is retired too.
     public void destroy(String vmId) {
         VmRecord record = findRecord(vmId);
+        // retire() frees the name, so the event keeps the name the VM had.
+        String name = record.getName();
         boolean alreadyGone = underOperation(vmId, () -> {
             boolean gone = false;
             try {
                 vmControlPort.destroy(vmId);
             } catch (ApiException exception) {
+                // dom0-manager refuses a delete while the domain exists ("stop it before delete").
+                if (INVALID_VM_STATE.equals(exception.getCode())) {
+                    throw new ApiException(HttpStatus.CONFLICT, INVALID_VM_STATE, "실행 중인 VM은 정지한 뒤 삭제할 수 있습니다.");
+                }
                 if (!"VM_NOT_FOUND".equals(exception.getCode())) {
                     throw exception;
                 }
@@ -277,22 +500,40 @@ public class VmService {
             return gone;
         });
         if (alreadyGone) {
-            eventRecorder.vmDeleted(vmId, record.getName(), "platform");
+            eventRecorder.vmDeleted(vmId, name, "platform");
         } else {
-            eventRecorder.vmDeleted(vmId, record.getName());
+            eventRecorder.vmDeleted(vmId, name);
         }
         // Only after dom0-manager confirmed the delete. Failures are logged there and never fail the delete.
         inventoryCleaner.vmDeleted(vmId);
     }
 
     // Marks the VM busy so an overlapping on-demand state sync does not report this operation's
-    // intermediate states as detected changes.
+    // intermediate states as detected changes. Only one such operation runs per VM (see exclusively).
     private <T> T underOperation(String vmId, Supplier<T> operation) {
-        stateTracker.beginOperation(vmId);
+        return exclusively(vmId, () -> {
+            stateTracker.beginOperation(vmId);
+            try {
+                return operation.get();
+            } finally {
+                stateTracker.endOperation(vmId);
+            }
+        });
+    }
+
+    // QA 1-B2: a second create/start/stop/delete/resource/pinning/reboot request for a VM that already has one in
+    // flight (another tab or user) is refused at once instead of queueing behind it in dom0-manager, where it would
+    // wait silently and then run against whatever state the first one left (e.g. stop then delete).
+    // The set is per Spring instance, which is enough while the backend runs as a single instance.
+    private <T> T exclusively(String vmId, Supplier<T> operation) {
+        if (!inFlight.add(vmId)) {
+            throw new ApiException(HttpStatus.CONFLICT, "VM_OPERATION_IN_PROGRESS",
+                    "이 VM에 다른 작업이 진행 중입니다. 끝난 뒤 다시 시도하세요.");
+        }
         try {
             return operation.get();
         } finally {
-            stateTracker.endOperation(vmId);
+            inFlight.remove(vmId);
         }
     }
 
@@ -339,6 +580,21 @@ public class VmService {
             runtimeCache.put(record.getVmId(), runtime);
         }
         return Vm.of(record, runtime);
+    }
+
+    /**
+     * 장애 주입 강제 종료. dom0-manager kill 로 도메인만 없애고 등록·의도(running)는 남겨 복구 워커가 다시 띄우게 한다.
+     * 사용자 정지가 아니므로 stateTracker.changedByUser 로 기록하지 않는다 — 꺼짐은 다음 상태 동기화가 장애로 감지한다.
+     */
+    public DomainKill kill(String vmId) {
+        VmRecord record = findRecord(vmId);
+        VmState state = vmControlPort.find(vmId).map(VmRuntime::state).orElse(VmState.STOPPED);
+        if (state != VmState.RUNNING) {
+            throw new ApiException(HttpStatus.CONFLICT, "INVALID_VM_STATE", "실행 중인 VM만 강제 종료할 수 있습니다.");
+        }
+        vmControlPort.kill(vmId);
+        eventRecorder.faultInjected(vmId, record.getName(), "force_kill");
+        return new DomainKill(UUID.randomUUID().toString(), vmId, clock.instant());
     }
 
     private VmRecord findRecord(String vmId) {

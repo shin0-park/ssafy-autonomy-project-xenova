@@ -259,7 +259,7 @@ static struct state_slot copies[2];
 static char in_topic[XM_TOPIC_MAX],out_topic[XM_TOPIC_MAX];
 static struct k_thread map_thread,link_thread;
 K_THREAD_STACK_DEFINE(map_stack,8192);
-K_THREAD_STACK_DEFINE(link_stack,8192);
+K_THREAD_STACK_DEFINE(link_stack,12288);
 K_MUTEX_DEFINE(input_context_lock);
 K_MUTEX_DEFINE(applied_lock);
 struct guest_clock_slot {
@@ -292,7 +292,8 @@ static xenova_drive_AutoInputPreflight auto_preflight;
 static uint8_t preflight_wire[768],preflight_candidate[768];
 static size_t preflight_wire_size;
 static uint64_t preflight_expires_guest,preflight_floor_guest;
-static atomic_t preflight_active;
+enum preflight_state {PREFLIGHT_EMPTY,PREFLIGHT_ACTIVE,PREFLIGHT_WITHDRAWN};
+static atomic_t preflight_state;
 static atomic_t preflight_probe_requested;
 static uint64_t preflight_last_probe;
 /* Legacy Episode urgency is independent of an A1 report notification. */
@@ -304,7 +305,7 @@ static bool probe_send_due(bool scheduled,bool urgent,bool report,bool manual,bo
  return manual||!report_profile||xpf_elapsed(now,previous);
 }
 static void preflight_withdraw(void){
- if(atomic_cas(&preflight_active,1,0))atomic_set(&preflight_probe_requested,1);
+ if(atomic_cas(&preflight_state,PREFLIGHT_ACTIVE,PREFLIGHT_WITHDRAWN))atomic_set(&preflight_probe_requested,1);
 }
 static xenova_drive_OperationStatus current_operation;
 static bool operation_available;
@@ -552,14 +553,18 @@ int dl_direction_get(bool manual,xenova_drive_DirectionGateWitness *out,uint64_t
     now-vehicle.pi_sample_us+vehicle.clock_error_us>lp_selected_config.pose_age_us)return -EXDEV;
  return 0;
 }
+/* Caller holds input_context_lock. */
+static bool mission_current(uint64_t now){
+ uint64_t guest=clock_us();
+ return guest&&guest<=current_clock.expires_guest&&context_available&&clock_available&&mission_available&&
+  current_mission.control_generation==control_generation&&current_mission.issued_pi_us<=now&&
+  bytes_hex(current_mission.owner_vm.bytes,16,active_vm,true)&&
+  (current_mission.kind!=2||now<current_mission.mission_deadline_pi_us);
+}
 int dl_mission_get(xenova_drive_MissionGrant *out,uint64_t now){
  if(!out)return -EINVAL;
  if(k_mutex_lock(&input_context_lock,K_NO_WAIT))return -EBUSY;
- uint64_t guest=clock_us();
- int rc=!guest||guest>current_clock.expires_guest||!context_available||!clock_available||!mission_available||
-  current_mission.control_generation!=control_generation||current_mission.issued_pi_us>now||
-  !bytes_hex(current_mission.owner_vm.bytes,16,active_vm,true)||
-  (current_mission.kind==2&&now>=current_mission.mission_deadline_pi_us)?-EAGAIN:0;
+ int rc=mission_current(now)?0:-EAGAIN;
  if(!rc)*out=current_mission;
  k_mutex_unlock(&input_context_lock);return rc;
 }
@@ -602,11 +607,16 @@ int dl_budget_submit(const xenova_drive_MissionBudgetRequest *request,const uint
  }
  k_mutex_unlock(&input_context_lock);return rc;
 }
-int dl_budget_take(xenova_drive_MissionBudgetRequest *request,xenova_drive_MissionBudgetReply *reply){
- if(!request||!reply)return -EINVAL;
+int dl_budget_take(xenova_drive_MissionBudgetReply *reply,xenova_drive_MissionGrant *grant,uint64_t now){
+ if(!reply||!grant)return -EINVAL;
  if(k_mutex_lock(&input_context_lock,K_NO_WAIT))return -EBUSY;
  int rc=budget_pending&&budget_reply_available?0:-EAGAIN;
- if(!rc){*request=budget_request;*reply=budget_reply;budget_pending=budget_send_pending=budget_reply_available=false;}
+ if(!rc){
+  *reply=budget_reply;
+  if(mission_current(now))*grant=current_mission;
+  else memset(grant,0,sizeof(*grant));
+  budget_pending=budget_send_pending=budget_reply_available=false;
+ }
  k_mutex_unlock(&input_context_lock);return rc;
 }
 void dl_snapshot_request(void){atomic_set(&snapshot_requested,1);}
@@ -638,8 +648,9 @@ static int preflight_report_rejected(unsigned stage,int result,const xenova_driv
 #endif
  return result;
 }
-int dl_auto_preflight_set(const xenova_drive_AutoInputPreflight *p){
- if(!p||dw_auto_preflight_validate(p)||!engine)return -EINVAL;
+int dl_auto_preflight_set(const xenova_drive_AutoInputPreflight *p,const struct de_input_check *checked_input){
+ if(!p||!checked_input||dw_auto_preflight_validate(p)||!engine||p->vehicle_sequence!=checked_input->vehicle.sequence||
+    p->valid_until_pi_us>checked_input->valid_until_pi_us)return -EINVAL;
  struct dl_clock mapping;uint64_t now,guest=clock_us();int rc=dl_clock_get(&mapping,&now);
  if(rc)return rc;
  if(!mapping.acknowledged||!mapping.confirmed_guest_us||!guest||p->checked_guest_us>guest||p->checked_guest_us<mapping.confirmed_guest_us||
@@ -651,18 +662,22 @@ int dl_auto_preflight_set(const xenova_drive_AutoInputPreflight *p){
  if(checked>INT64_MAX-100000||p->valid_until_pi_us>checked+100000)return preflight_report_rejected(2,-ESTALE,p,0);
  struct dw_handle handle;const struct dw_snapshot *map;
  enum dw_result detail=dw_acquire(&engine->maps,&handle,&map);if(detail)return detail==DW_BUSY?-EBUSY:-ESTALE;
- uint64_t world_end=0,scene_end=0;dw_vehicle vehicle;dw_pose pose;
- unsigned stage=3;
- detail=dw_snapshot_time(map,now,lp_selected_config.live_age_us,&world_end);
- if(!detail){stage=4;detail=dw_scene_time(&engine->maps,&map->world,now,&scene_end,NULL);}
- if(!detail){stage=5;if(!dw_preflight_source_matches(&p->source,&map->world))detail=DW_SOURCE;}
- if(!detail){stage=6;detail=dw_current_pose(&map->world,&engine->odometry,now,lp_selected_config.pose_age_us,&pose,&vehicle);}
- if(!detail){stage=8;if(!(vehicle.has_measured_steering_rad||vehicle.has_estimated_steering_rad)||
-    !vehicle.has_steering_error_rad||vehicle.steering_error_rad<0)detail=DW_SOURCE;}
- if(!detail){stage=9;if(vehicle.sequence!=p->vehicle_sequence||vehicle.pi_sample_us>INT64_MAX-lp_selected_config.pose_age_us)detail=DW_SOURCE;}
- if(!detail){stage=10;uint64_t vehicle_end=vehicle.pi_sample_us+lp_selected_config.pose_age_us;
-  if(vehicle.clock_error_us>=vehicle_end||p->valid_until_pi_us>vehicle_end-vehicle.clock_error_us||
-     p->valid_until_pi_us>world_end||p->valid_until_pi_us>scene_end)detail=DW_TIME;}
+ unsigned stage=5;
+ if(handle.generation!=checked_input->map_generation||!dw_preflight_source_matches(&p->source,&map->world))detail=DW_SOURCE;
+ if(!detail){stage=3;detail=dw_source_valid(&engine->maps,handle);}
+ if(!detail){stage=4;detail=dw_scene_generation(&engine->maps,checked_input->scene_generation,now,NULL);}
+ if(!detail){
+  dw_vehicle vehicle;
+  const dw_vehicle *checked_vehicle=&checked_input->vehicle;
+  stage=9;detail=dw_vehicle_latest(&engine->odometry,&vehicle);
+  /* A newer identical stationary pose does not invalidate the original report. */
+  if(!detail&&(vehicle.sequence<p->vehicle_sequence||vehicle.quality!=checked_vehicle->quality||
+     strcmp(vehicle.odom_epoch,checked_vehicle->odom_epoch)||strcmp(vehicle.pi_session,checked_vehicle->pi_session)||
+     strcmp(vehicle.device_session,checked_vehicle->device_session)||
+     (vehicle.sequence!=p->vehicle_sequence&&(vehicle.velocity_mps!=0||checked_vehicle->velocity_mps!=0||
+      vehicle.odom_pose.x!=checked_vehicle->odom_pose.x||vehicle.odom_pose.y!=checked_vehicle->odom_pose.y||
+      vehicle.odom_pose.yaw!=checked_vehicle->odom_pose.yaw))))detail=DW_SOURCE;
+ }
  (void)dw_release(&engine->maps,handle);
  if(detail)return preflight_report_rejected(stage,detail==DW_BUSY?-EBUSY:-ESTALE,p,detail);
  if(k_mutex_lock(&input_context_lock,K_NO_WAIT))return -EBUSY;
@@ -673,7 +688,7 @@ int dl_auto_preflight_set(const xenova_drive_AutoInputPreflight *p){
  pb_ostream_t stream=pb_ostream_from_buffer(preflight_candidate,sizeof(preflight_candidate));
  if(!rc&&!pb_encode(&stream,xenova_drive_AutoInputPreflight_fields,p)){rc=-EMSGSIZE;stage=12;}
  if(!rc&&p->checked_guest_us<=preflight_floor_guest){
-  stage=13;rc=atomic_get(&preflight_active)&&p->checked_guest_us==preflight_floor_guest&&stream.bytes_written==preflight_wire_size&&
+  stage=13;rc=atomic_get(&preflight_state)==PREFLIGHT_ACTIVE&&p->checked_guest_us==preflight_floor_guest&&stream.bytes_written==preflight_wire_size&&
      !memcmp(preflight_candidate,preflight_wire,preflight_wire_size)?0:-ESTALE;
  }else if(!rc){
   /* Original Pi end converted using that exact confirmed clock; probes never refresh it. */
@@ -681,7 +696,7 @@ int dl_auto_preflight_set(const xenova_drive_AutoInputPreflight *p){
      (mapping.upper<0&&(uint64_t)(-(mapping.upper+1))+1>INT64_MAX-p->valid_until_pi_us)){rc=-ERANGE;stage=14;}
   else{preflight_expires_guest=(uint64_t)((int64_t)p->valid_until_pi_us-mapping.upper);
    auto_preflight=*p;preflight_floor_guest=p->checked_guest_us;preflight_wire_size=stream.bytes_written;
-   memcpy(preflight_wire,preflight_candidate,preflight_wire_size);atomic_set(&preflight_active,1);
+   memcpy(preflight_wire,preflight_candidate,preflight_wire_size);atomic_set(&preflight_state,PREFLIGHT_ACTIVE);
    atomic_set(&preflight_probe_requested,1);}
  }
  k_mutex_unlock(&input_context_lock);return preflight_report_rejected(stage,rc,p,0);
@@ -1180,7 +1195,7 @@ static void state_step(void){
      if(pending){uint64_t bounded=MIN(retry,lp_selected_config.pose_age_us/4);retry=bounded>2000?bounded:2000;}
      /* A new report never replaces an unanswered original probe/P4 receipt.
       * Keep legacy phase urgency; the new report trigger cannot borrow it. */
-     bool report_profile=operation_available||atomic_get(&preflight_active)||report_urgent;
+     bool report_profile=operation_available||atomic_get(&preflight_state)!=PREFLIGHT_EMPTY||report_urgent;
      bool send=probe_send_due(scheduled,urgent,report_urgent,role,report_profile,
       sent_at,slot->sent,retry,preflight_last_probe)&&slot->sequence<INT64_MAX;
      bool defer_report=false;
@@ -1195,17 +1210,24 @@ static void state_step(void){
       /* Codec knowledge does not install the route status/State/apply consumer. */
       if(!role){p->has_supported_state_features=true;
        p->supported_state_features=DW_STATE_FEATURES|DW_TASK_REFERENCE|DW_EPISODE|DW_OPERATION;
+       p->has_supports_proximity_facts=true;p->supports_proximity_facts=true;
+       p->has_auto_input_preflight_withdrawn=true;
        #if defined(CONFIG_XENOVA_DRIVE_ROUTE)
        if(dl_route_installed())p->supported_state_features|=DW_ROUTE_STATE;
        #endif
       }
-      if(!role&&atomic_get(&preflight_active)){
-       bool live=context_available&&clock_available&&current_clock.acknowledged&&
-        sent_at<preflight_expires_guest&&
-        auto_preflight.control_generation==control_generation&&auto_preflight.clock_probe_sequence<p->sequence;
-       if(live&&sent_at>=auto_preflight.checked_guest_us){p->has_auto_input_preflight=true;p->auto_input_preflight=auto_preflight;}
-       else if(live)defer_report=true; /* A producer raced the pre-lock send timestamp. */
-       else atomic_set(&preflight_active,0);
+      if(!role){
+       if(atomic_get(&preflight_state)==PREFLIGHT_ACTIVE){
+        bool live=context_available&&clock_available&&current_clock.acknowledged&&
+         sent_at<preflight_expires_guest&&auto_preflight.control_generation==control_generation&&
+         auto_preflight.clock_probe_sequence<p->sequence;
+        if(live&&sent_at>=auto_preflight.checked_guest_us){p->has_auto_input_preflight=true;p->auto_input_preflight=auto_preflight;}
+        else if(live)defer_report=true; /* A producer raced the pre-lock send timestamp. */
+        else if(sent_at>=preflight_expires_guest)(void)atomic_cas(&preflight_state,PREFLIGHT_ACTIVE,PREFLIGHT_EMPTY);
+       }
+       if(atomic_get(&preflight_state)==PREFLIGHT_WITHDRAWN){
+        p->has_auto_input_preflight=false;p->auto_input_preflight_withdrawn=true;
+       }
       }
       p->has_receipt=slot->pending_valid&&sent_at<slot->pending.expires_guest;
       if(p->has_receipt)p->receipt=slot->receipt;
