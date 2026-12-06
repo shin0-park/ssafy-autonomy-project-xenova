@@ -299,6 +299,21 @@ PYTHONPATH="$ZEPHYR_TOOLS/python" \
 
 현재 선택한 게시본이 `RELEASE_ROOT`에 준비돼 있으면 아래 검증·선택 확정으로 이어간다. 새 게시본은 새 출력 경로를 사용한다. Linux의 준비 버전은 각 `recipe.json`, 현재 drive 출처는 실제 `BUILD_RECEIPT.json`과 검증한 새 template manifest를 따른다. network-starter.lock은 과거 Starter 재현용이다.
 
+<a id="linux-domu-config"></a>
+### Linux domU 설정 렌더링 확인
+
+Ubuntu와 Debian은 준비된 인스턴스 레코드를 공용 `xen_config.py`와 OS별 `xen.cfg.in`으로 렌더링한 뒤 기존 `xl create` 경로로 실행한다. 내부 디렉터리 ID와 VM UUID를 구분한다. 렌더러는 새 UUID·MAC을 발급하거나 인스턴스 디스크를 옮기지 않는다. Zephyr의 설정 생성은 별도 경로를 사용한다.
+
+저장소 루트에서 아래 예제로 cfg를 출력하고 테스트한다. 입력은 `instance`와 `instance_root`를 가진 내부 예제다.
+
+```sh
+python3 -B platform/guests/common/xen_config.py platform/guests/examples/ubuntu-cfg-spec.json
+python3 -B platform/guests/common/xen_config.py platform/guests/examples/debian-cfg-spec.json
+python3 -B -m unittest discover -s platform/tests -p test_xen_config.py -v
+```
+
+최종 패키지에서 `xen_config.py`와 Ubuntu·Debian 템플릿이 `xenova` 라이브러리 디렉터리에 설치됐는지 확인한다. 실제 이미지에서는 각 OS의 부팅·콘솔·디스크·네트워크와 같은 템플릿으로 만든 두 VM의 UUID·MAC·쓰기 디스크 분리를 따로 확인한다. [초기 템플릿 전환 기록](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/platform/domu-xl-config-v1.md)에는 당시 입력 조합과 검증 범위가 있다.
+
 ### Ubuntu·Debian 준비
 
 ```bash
@@ -1294,12 +1309,12 @@ MQTT·앱 준비는 Network Starter와 해당 앱의 별도 수락 근거로 기
 Diagnostics provider로 수집한다. 상단 관리 RAM은 기존 memory 봉투의 total/free를 조합한다.
 [정식 계약](../../platform/guests/zephyr/telemetry/contract/CONTRACT.md)과
 [소비 예제](../../platform/guests/zephyr/telemetry/contract/docs/CONSUMER_HANDOFF.md),
-[최종 후보·명령·실제 대역과 한계](../verification/recovery-scenario-closure-20261030.md)를 함께 확인한다.
+[최종 후보·명령·실제 대역과 한계](../verification/recovery.md#health)를 함께 확인한다.
 
 새 C 코드와 metadata는 firmware에 링크되며 새 target Python 의존성·daemon·unit은 없다.
 기존 템플릿 선택을 자동 변경하지 않는다. 부분 firmware 포장은 정규 전체 이미지·실보드 설치·
 Spring 저장/화면 수락과 구분한다. 스택 발행 계약은 유지하고 화면 적용은 보류한다.
 
-RAM 상단은 최근 유효 관측과 원 관측 시각을 표시한다. 독립 실행 조회 없이 같은 memory 봉투로 계산하며, 6초 원 lease·같은 표본의 오류/상충 보류·boot/publisher별 그래프 분리를 유지한다. 최신 계약·참조 도구는 `ram-recent-observation-contract-2.1-20261104.tar.gz`로 별도 제공한다. 이번 후속에는 링크되는 C/H·설정 변경이 없으므로 새 firmware 버전을 발급하거나 기존 `1.0.8` manifest를 수정하지 않는다. 자세한 변경·검증은 [최근 관측 후속](../verification/recovery-scenario-closure-20261030.md#ram-recent-observation-20261104)에 기록한다.
+RAM 상단은 최근 유효 관측과 원 관측 시각을 표시한다. 독립 실행 조회 없이 같은 memory 봉투로 계산하며, 6초 원 lease·같은 표본의 오류/상충 보류·boot/publisher별 그래프 분리를 유지한다. 최신 계약·참조 도구는 `ram-recent-observation-contract-2.1-20261104.tar.gz`로 별도 제공한다. 이번 후속에는 링크되는 C/H·설정 변경이 없으므로 새 firmware 버전을 발급하거나 기존 `1.0.8` manifest를 수정하지 않는다. 자세한 변경·검증은 [최근 관측 후속](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#ram-recent-observation-20261104)에 기록한다.
 
-2026-11-05에는 검증한 1.0.8 manifest(SHA256 47c8eaedb7032c93bbfb58e003d7bde4fd07b3de8506ccbed76912912b61649a)를 기본 lock·factory A/B·조립 예시에 함께 선택했다. 기존 Linux 선택은 1.0.4다. 실제 release root에 같은 불변 1.0.8 디렉터리를 공급한 뒤 resolve/조립 검사를 수행한다. 전체 이미지 빌드·보드 설치는 별도이며 [선택 검증](../verification/recovery-scenario-closure-20261030.md#image-default108-20261105)에 근거를 둔다.
+2026-11-05에는 검증한 1.0.8 manifest(SHA256 47c8eaedb7032c93bbfb58e003d7bde4fd07b3de8506ccbed76912912b61649a)를 기본 lock·factory A/B·조립 예시에 함께 선택했다. 기존 Linux 선택은 1.0.4다. 실제 release root에 같은 불변 1.0.8 디렉터리를 공급한 뒤 resolve/조립 검사를 수행한다. 전체 이미지 빌드·보드 설치는 별도이며 [선택 검증](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#image-default108-20261105)에 근거를 둔다.

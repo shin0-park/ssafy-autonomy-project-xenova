@@ -23,4 +23,4 @@
 - 시뮬레이터 영상은 합성 영상이다. 이를 실제 Jetson 영상·물리 카메라 수신 증거로 쓰지 않는다 (위 경계 그대로).
 - 패널이 보여 주는 것은 원본이다. 인지 결과(박스)를 그린 영상은 아직 송신 주체가 없다.
 - 프록시는 MJPEG 를 버퍼링하지 않아야 한다 (`proxy_buffering off`, 긴 `proxy_read_timeout`).
-- 실제 구성 근거: [검증 기록](../verification/sim-camera-263-20261103.md).
+- 실제 구성 근거: [검증 기록](../verification/vehicle.md#gateway).

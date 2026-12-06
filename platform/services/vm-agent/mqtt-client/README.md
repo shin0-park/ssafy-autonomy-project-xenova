@@ -118,7 +118,7 @@ client.subscribe(topics.app_events("vehicle"), on_mode)
 
 ## 하지 않는 것
 
-- Zephyr 주행 VM, ESP32: 펌웨어라 이 패키지를 쓰지 않는다. 같은 봉투 규칙을 펌웨어에서 구현한다 — Zephyr 는 [C 판 설계](../../../../docs/design/mqtt-c-client.md).
+- Zephyr 주행 VM, ESP32: 펌웨어라 이 패키지를 쓰지 않는다. 같은 봉투 규칙을 펌웨어에서 구현한다 — Zephyr 는 [Zephyr C 클라이언트](../../../apps/common/xenova-mqtt-c/README.md).
 - 브로커 계정·ACL: [브로커 구성](../../../deploy/mosquitto/README.md)에서 관리한다. 계정 이름은 토픽 안의 id(에이전트는 `vm_id`, 앱은 `app_id`)이고 `username`, `password` 인자로 넘긴다.
 - heartbeat 주기, 메트릭 수집, 서비스 등록: 에이전트 본체가 정한다.
 

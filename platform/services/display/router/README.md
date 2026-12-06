@@ -20,9 +20,9 @@ warm profile은 기존 `xenova_mqtt.lifecycle.parse`가 설치되어 있어야 �
 - 배포 시 Manager와 feed에 같은 `XENOVA_OBSERVATIONS_PATH`를 지정해 검증된 VM 상태를
   공유한다. feed의 공유 파일 누락·실패·3초 만료 시 별도 Xen 조회로 우회하지 않는다.
 
-[2026-11-05 실제 수신·단절/복귀·API/WS 검증 및 남은 배포 조건](../../../../docs/verification/display-253-warm-reports-20261105.md)을 참조한다.
+[2026-11-05 실제 수신·단절/복귀·API/WS 검증 및 남은 배포 조건](../../../../docs/verification/display.md#console)을 참조한다.
 
-이후 [정상 서비스 배포·재시작·실제 화면 소비·공유 상태 지연 측정](../../../../docs/verification/display-253-normal-deployment-20261105.md)을 진행했다.
+이후 [정상 서비스 배포·재시작·실제 화면 소비·공유 상태 지연 측정](../../../../docs/verification/display.md#console)을 진행했다.
 공유 파일을 사용하는 feed는 250ms마다 변경 여부만 확인하고 새 프레임일 때만 기존 검증기로 읽는다.
 변하지 않은 파일의 관측 시각을 갱신하지 않으므로 기존 3초 만료는 그대로 적용된다.
 일반 읽기 요청의 fork 옵션은 하위 플랫폼의 동시 읽기 지원을 검증한 설치에서만 사용한다.
@@ -35,7 +35,7 @@ warm profile은 기존 `xenova_mqtt.lifecycle.parse`가 설치되어 있어야 �
 주소는 휴대폰 접속·VM3 기본 설정·이미지 점검이 쓰므로 유지하고, 화면 이동 없이 같은 화면을 렌더링한다.
 모바일용 HDMI ACK나 세 번째 하드웨어 출력을 만들지 않는다.
 USB 접근·초기 인증 연결은 349, HDMI/휴대폰 실행 전환은 351 범위이며 이 UI 추가만으로
-완료된 것이 아니다. [구현·로컬 검증과 실물 확인 항목](../../../../docs/verification/display-350-mobile-20261103.md)을 참조한다.
+완료된 것이 아니다. [구현·로컬 검증과 실물 확인 항목](../../../../docs/verification/display.md#mobile)을 참조한다.
 
 ## Yocto 이미지의 네이티브 HDMI 실행
 
@@ -102,7 +102,7 @@ systemctl disable xenova-display.target
 
 2026-11-02 사용자 선택으로 추가한 Gateway 읽기를 2026-11-06 사용자 결정으로 **유일한 주행 상태 입력**으로 정리했다. 수집기는 기존 `GatewayClient.context()`만 1초마다 읽고 기존 상태/표시 API·WS에 반영한다. 예전 `xenova/v1/display/drive-state` MQTT 경로(발행자·ACL이 없어 항상 미확인이던 기존 기본값 `mqtt`)와 `XENOVA_DISPLAY_DRIVE_TRANSPORT`·`XENOVA_DISPLAY_CONTROL_SOURCE` 설정은 없앴다. 예전 환경 파일에 이 값이 남아 있으면 기동은 그대로 하고 경고 로그만 남긴 뒤 무시한다(`gateway` 값은 경고 없음). Agent·앱 MQTT는 유지한다. 조회 단절·만료는 미확인, 선택된 AUTO/MANUAL과 출력 허가는 구분하고 두 HDMI에 ‘모드 선택 · 구동 준비 중’을 표시한다. Gateway client 패키지·host boot id·socket이 없는 개발 PC에서도 수집기는 기동하며 주행 상태는 `unknown`이다(1초마다 재시도, 경고는 한 번).
 
-[연결·신선도·권한·동시 배포 계약](../../../../docs/contracts/display-gateway-read-v1.md), [환경 예시](deploy/board-kms/gateway-read.env.example), [로컬 및 보드 확인 결과](../../../../docs/verification/display-255-gateway-read-20261102.md)를 따른다. Gateway와 client 패키지·root 전용 UDS는 기존 제공 경로가 준비돼 있어야 한다. 이 기능은 Gateway를 자동 설치·기동하거나 차량 제어를 실행하지 않는다. Yocto 표시 패키지는 `xenova-gateway-client`에 의존한다.
+[연결·신선도·권한·동시 배포 계약](../../../../docs/contracts/display-gateway-read-v1.md), [환경 예시](deploy/board-kms/gateway-read.env.example), [로컬 및 보드 확인 결과](../../../../docs/verification/display.md#console)를 따른다. Gateway와 client 패키지·root 전용 UDS는 기존 제공 경로가 준비돼 있어야 한다. 이 기능은 Gateway를 자동 설치·기동하거나 차량 제어를 실행하지 않는다. Yocto 표시 패키지는 `xenova-gateway-client`에 의존한다.
 
 HDMI 렌더러와 외부 웹이 함께 사용할 읽기 전용 상태 피드와 로컬 화면 선택 정책이다. 3단계 전체/상세 웹 렌더러에 이어 4단계에서 X11 실행기·실제 픽셀 캡처·원격 시연 전송을 추가했다. 실보드 HDMI 검증과 이미지 준비는 남아 있다. 기존 MO-04 터미널을 열거나 콘솔 출력을 상태 분석용으로 가로채지 않는다.
 
@@ -140,13 +140,13 @@ python -m uvicorn xenova_display.main:create_app --factory --host 127.0.0.1 --po
 
 MQTT는 기본적으로 dom0 loopback 브로커를 사용한다. 게스트별 토픽 발행권은 브로커 계정/ACL로 제한해야 한다. 봉투의 `source_id` 검사만으로 발행자 인증을 대신하지 않는다. 실제 브로커 ACL이나 기존 메시지 계약은 변경하지 않는다.
 
-주행 상태는 MQTT로 받지 않는다. 기존 `xenova/v1/vehicle/control`도, 폐기된 `xenova/v1/display/drive-state`도 구독/해석하지 않는다([폐기된 규격](../../../../docs/contracts/display-drive-state-v1.md)).
+주행 상태는 MQTT로 받지 않는다. 기존 `xenova/v1/vehicle/control`도, 폐기된 `xenova/v1/display/drive-state`도 구독/해석하지 않는다([폐기된 규격](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/contracts/display-drive-state-v1.md)).
 
-사용자 확정 1차 영상 목표는 출력별 1280×720·5 FPS, 지연 p95 ≤500ms, JPEG 두 출력 합계 ≤8Mbps, 송신기+인코더 CPU 평균 ≤1코어다. 실보드 달성 여부는 미검증이며 10 FPS는 후속 개선이다. [목표 및 미결정 항목](../../../../docs/contracts/display-250-decisions.md)을 참고한다.
+사용자 확정 1차 영상 목표는 출력별 1280×720·5 FPS, 지연 p95 ≤500ms, JPEG 두 출력 합계 ≤8Mbps, 송신기+인코더 CPU 평균 ≤1코어다. 초기 두 HDMI의 실측 결과와 측정 조건은 [화면 검증 요약](../../../../docs/verification/display.md#hdmi)을 참고한다.
 
 ## 인터페이스
 
-253번 2단계에서 [UUID·앱 매핑 및 구독 수신 규칙](../../../../docs/contracts/display-source-bindings-v1.md)을 보완했다. [후보 설정](examples/integration-candidate-bindings.json)은 합성 UUID를 쓰며 기본 거부한다. 시험 시에만 `XENOVA_DISPLAY_ALLOW_CANDIDATE_BINDINGS=1`로 명시한다. 실제 배치 설정을 자동 교체하지 않는다. 토픽별 SUBACK/재접속 이후 새 보고를 확인하고, 구독 실패와 VM/앱 장애를 구분한다. [검증 결과](../../../../docs/verification/display-253-step2.md)는 실제 domU 연결 시험과 구분한다.
+253번 2단계에서 [UUID·앱 매핑 및 구독 수신 규칙](../../../../docs/contracts/display-source-bindings-v1.md)을 보완했다. [후보 설정](examples/integration-candidate-bindings.json)은 합성 UUID를 쓰며 기본 거부한다. 시험 시에만 `XENOVA_DISPLAY_ALLOW_CANDIDATE_BINDINGS=1`로 명시한다. 실제 배치 설정을 자동 교체하지 않는다. 토픽별 SUBACK/재접속 이후 새 보고를 확인하고, 구독 실패와 VM/앱 장애를 구분한다. [검증 결과](../../../../docs/verification/display.md#console)는 실제 domU 연결 시험과 구분한다.
 
 | 구간 | 엔드포인트 | 인증/데이터 |
 | --- | --- | --- |
@@ -188,7 +188,7 @@ export DISPLAY_FEED_BASE_URL=http://127.0.0.1:8082
 
 `pinned`는 등록 UUID가 필수다. 잘못된 UUID/조합은 400, 이전 epoch/revision은 409, 요청 형식 오류는 422다. 기본은 VM1 pinned다. follow_active에서도 신선하고 명시적인 active_vm_id만 따라가며, 확인된 새 값이 없으면 마지막 선택을 유지한다. 장애·AUTO/MANUAL 변화만으로 다른 VM을 고르지 않는다.
 
-254번 보완: `outputs[].reason`에 전체/상세 화면의 선택 이유를 제공한다. 상세 화면은 이를 표시하며, 표시 피드 자체가 끊기면 과거 선택임을 안내한다. follow_active의 대상은 등록된 주 구동·백업 VM으로 제한하며, Debian 인터랙션 VM을 활성 구동 대상으로 선택하지 않는다. Debian을 명시적으로 pinned하는 것은 가능하다. 앱 구독 경로·보고 신선도를 먼저 확인하므로 과거 `failed` 값만으로 현재 앱 오류를 표시하지 않는다. 보드 없는 상태 전이 검증과 미검증 범위는 [254 검증 기록](../../../../docs/verification/display-254-policy.md)에 정리했다.
+254번 보완: `outputs[].reason`에 전체/상세 화면의 선택 이유를 제공한다. 상세 화면은 이를 표시하며, 표시 피드 자체가 끊기면 과거 선택임을 안내한다. follow_active의 대상은 등록된 주 구동·백업 VM으로 제한하며, Debian 인터랙션 VM을 활성 구동 대상으로 선택하지 않는다. Debian을 명시적으로 pinned하는 것은 가능하다. 앱 구독 경로·보고 신선도를 먼저 확인하므로 과거 `failed` 값만으로 현재 앱 오류를 표시하지 않는다. 보드 없는 상태 전이 검증과 미검증 범위는 [254 검증 기록](../../../../docs/verification/display.md#console)에 정리했다.
 
 presentation의 `revision`은 선택 설정 버전, `render_revision`은 실행 ID/상태·내용의 해시다. 렌더러는 두 animation frame 이후 epoch/revision/render_revision을 ACK한다. 이전 내용의 ACK는 409이며, 출력별 ACK는 3초 동안 갱신되지 않으면 만료된다. 응답의 `renderer_ack.stage=dom_rendered`는 DOM 렌더 확인이며 물리 HDMI `ready`나 캡처 성공을 의미하지 않는다. 물리 `applied_revision`/장치 연결 상태는 4단계에서 추가한다.
 
@@ -196,11 +196,11 @@ presentation의 `revision`은 선택 설정 버전, `render_revision`은 실행 
 
 개발 Vite 프록시는 `VITE_DISPLAY_FEED_ORIGIN`(기본 127.0.0.1:8082)으로 `/api/v1/display`만 직접 연결한다. 새 HDMI 화면은 기존 refresh 로그인·개발용 VITE_SCREEN_PASSWORD나 Spring 서버에 의존하지 않는다.
 
-검증: `tests/probe_browser.cjs`는 Windows Chrome/Playwright + 기존 WSL/QEMU를 사용하는 별도 시험 도구다. 실제 Xen 조회와 합성 장애/주행 사례를 구분한다. 테스트 서버의 `/test/scenario` 경로는 `tests/preview_server.py`에만 존재하며 제품 앱에는 포함되지 않는다. [3단계 검증 기록](../../../../docs/verification/display-step3.md)을 참고한다.
+검증: `tests/probe_browser.cjs`는 Windows Chrome/Playwright + 기존 WSL/QEMU를 사용하는 별도 시험 도구다. 실제 Xen 조회와 합성 장애/주행 사례를 구분한다. 테스트 서버의 `/test/scenario` 경로는 `tests/preview_server.py`에만 존재하며 제품 앱에는 포함되지 않는다. [3단계 검증 기록](../../../../docs/verification/display.md#hdmi)을 참고한다.
 
 ## 4단계 X11 실행과 원격 시연
 
-실보드 환경 확인은 `python3 tools/probe_board_environment.py`로 JSON을 수집할 수 있다. 기존 X11 세션을 알고 있으면 `--display :0`처럼 지정한다. 이 도구는 패키지 설치·모드 변경·서비스/VM 조작·GUI 실행을 하지 않으며, 수집 성공을 물리 HDMI 통과로 보고하지 않는다. [250 결정 기록](../../../../docs/contracts/display-250-decisions.md)에 제어 발행자·보고 주기·보드 환경·성능 목표의 확정 상태를 기록한다.
+실보드 환경 확인은 `python3 tools/probe_board_environment.py`로 JSON을 수집할 수 있다. 기존 X11 세션을 알고 있으면 `--display :0`처럼 지정한다. 이 도구는 패키지 설치·모드 변경·서비스/VM 조작·GUI 실행을 하지 않으며, 수집 성공을 물리 HDMI 통과로 보고하지 않는다. 계측 조건과 시험 당시 판정은 [화면 검증 요약](../../../../docs/verification/display.md#hdmi)에 있다.
 
 현재 구현 백엔드는 **X11/XRandR + Chromium + FFmpeg x11grab/MJPEG**다. Wayland/Weston에서는 이 실행기를 그대로 사용할 수 없다. 실제 dom0에 Xorg 세션·창 관리자와 GPU 드라이버, `xrandr`, Chromium, FFmpeg의 x11grab 및 MJPEG 인코더, 한글 글꼴이 있어야 한다. Python 설치에는 `python -m pip install './platform/services/display/router[display]'`로 Playwright를 추가하고 타깃용 Chromium 경로를 지정한다. 실제 Yocto 이미지에 이 구성이 설치돼 있다고 가정하지 않는다.
 
@@ -228,7 +228,7 @@ python -m xenova_display.stream --host 127.0.0.1 --port 8083
 
 송신기는 runtime 상태가 6초 이상 지연되거나 매핑/renderer가 유효하지 않으면 해당 프레임을 제공하지 않는다. FFmpeg는 출력별 실제 X11 root 사각형을 읽으며 웹 URL/별도 headless 페이지를 캡처하지 않는다. JPEG는 출력별 최대 2MiB·최신 1장만 보관하며 느린 수신자를 위해 과거 프레임 큐를 쌓지 않는다. 인코더가 종료되면 해당 인코더만 재시도한다. 키오스크와 송신기 사이에는 프로세스 종료 의존성이 없다.
 
-실제 Capture는 프레임 생성·무효화 알림을 모든 대기 수신자에게 전달한다. 수신자는 새 프레임을 읽을 때마다 인증·출력 유효성을 재검사하고, 알림이 없어도 최대 0.5초마다 인증·종료·연결 상태를 다시 확인한다. 프레임별 대기열은 만들지 않으며 여러 수신자가 하나의 알림을 서로 소비하지 않는다. 기존 동기식 진단 수집기에는 주기 대기를 유지한다. [257 분리 계측·가속 후보 검증](../../../../docs/verification/display-257-native-jpeg-20261030.md)은 임시 라이브러리 시험과 제품 기본 경로를 구분한다.
+실제 Capture는 프레임 생성·무효화 알림을 모든 대기 수신자에게 전달한다. 수신자는 새 프레임을 읽을 때마다 인증·출력 유효성을 재검사하고, 알림이 없어도 최대 0.5초마다 인증·종료·연결 상태를 다시 확인한다. 프레임별 대기열은 만들지 않으며 여러 수신자가 하나의 알림을 서로 소비하지 않는다. 기존 동기식 진단 수집기에는 주기 대기를 유지한다. [257 분리 계측·가속 후보 검증](../../../../docs/verification/display.md#hdmi)은 임시 라이브러리 시험과 제품 기본 경로를 구분한다.
 
 시연 PC에서는 SSH 포워딩 등 프로젝트의 신뢰된 연결로 8083에 접근하고 `http://127.0.0.1:8083/demo`를 연다. 예를 들어 `ssh -N -L 8083:127.0.0.1:8083 <dom0 사용자>@<dom0 주소>`로 접속할 수 있다. 뷰어에서 시연 접속 키를 입력하면 1시간짜리 HttpOnly/SameSite=Strict 쿠키를 발급한다. HTTPS에서는 Secure다. 접속 키는 URL·번들·캡처 프레임에 넣지 않는다. 뷰어는 수신 JPEG만 canvas에 디코딩하며 VM 상태 JSON으로 화면을 재구성하지 않는다. 실제 디코드가 3초 이상 중단되거나 상태 조회가 실패하면 마지막 프레임임을 표시한다.
 
@@ -243,7 +243,7 @@ python -m xenova_display.stream --host 127.0.0.1 --port 8083
 
 사용자 systemd 템플릿은 [키오스크](deploy/xenova-display-kiosk.service), [송신기](deploy/xenova-display-stream.service)에 있다. 둘 다 같은 그래픽 사용자로 실행하고 환경 파일 권한을 0600으로 관리한다. `%h/.config/xenova/display.env`는 feed 키/XAUTHORITY, `stream.env`는 별도의 시연 키/XAUTHORITY를 제공한다. Python 가상환경·Chromium 경로는 실제 설치 경로로 맞춰야 한다. 이 템플릿은 실제 보드에 설치/활성화하지 않았다.
 
-시험 전용 `backend=virtual_x11`은 `--allow-virtual` 또는 `XENOVA_STREAM_ALLOW_VIRTUAL=1`을 명시해야 한다. `--test-no-sandbox`는 virtual backend에서만 허용한다. 이는 실제 HDMI 성공으로 기록되지 않는다. `tests/probe_display_runtime.py --execute --output <디렉터리>`로 기존 WSL/QEMU 환경에서 가상 두 화면 → 실제 캡처 → 원격 디코드 시험을 재현할 수 있다. [4단계 검증 기록](../../../../docs/verification/display-step4.md)을 참고한다.
+시험 전용 `backend=virtual_x11`은 `--allow-virtual` 또는 `XENOVA_STREAM_ALLOW_VIRTUAL=1`을 명시해야 한다. `--test-no-sandbox`는 virtual backend에서만 허용한다. 이는 실제 HDMI 성공으로 기록되지 않는다. `tests/probe_display_runtime.py --execute --output <디렉터리>`로 기존 WSL/QEMU 환경에서 가상 두 화면 → 실제 캡처 → 원격 디코드 시험을 재현할 수 있다. [4단계 검증 기록](../../../../docs/verification/display.md#hdmi)을 참고한다.
 
 ## 5단계 통합·연속 동작 검증
 
@@ -259,7 +259,7 @@ python -B tests/probe_display_runtime.py --execute --soak-seconds 600 \
 
 `evidence.json`은 수락 결과/복구 시간/측정 요약, `soak-samples.jsonl`은 5초 간격 원본이다. 연속 시험의 live는 창·HTTP 상태 채널·프레임 생성·원격 수신 상태이며 모든 VM/앱이 정상이라는 뜻이 아니다. 전체 시험 프로세스 트리 CPU/RSS에 수신 Chromium도 포함되고, RSS 합계에는 공유 페이지 중복이 있다. 색상 변화 지연은 동일 호스트에서 200ms 간격으로 확인한 값으로 실보드/원격망 성능을 대체하지 않는다.
 
-[5단계 결과](../../../../docs/verification/display-step5.md)와 [실보드 수락 절차](../../../../docs/verification/display-hardware-acceptance.md)에 가상 검증과 남은 물리 시험을 구분한다. systemd 프로세스 단위 재시작과 실제 HDMI 분리/재연결은 실보드 절차에서 확인한다.
+[5단계 결과](../../../../docs/verification/display.md#hdmi)와 [실보드 수락 절차](../../../../docs/verification/display.md#hdmi)에 가상 검증과 남은 물리 시험을 구분한다. systemd 프로세스 단위 재시작과 실제 HDMI 분리/재연결은 실보드 절차에서 확인한다.
 
 ## 관측의 한계
 
@@ -275,9 +275,9 @@ python -B tests/probe_display_runtime.py --execute --soak-seconds 600 \
 
 수집기 디렉터리에서 `python -m pytest`를 실행한다. Spring은 `backend`에서 `./mvnw -Dtest=DisplayIntegrationTest,ConsoleWebSocketIntegrationTest test`로 검증한다.
 
-예전 drive-state MQTT 시험용 `tests/probe_display_control.py`는 2026-11-06 경로 폐기와 함께 지웠다(기록: [250 후속 검증 결과](../../../../docs/verification/display-250-followup.md)). 주행 상태 → REST/WS·정책 연결은 `tests/test_gateway_drive.py`·`tests/test_display_integration.py`가 합성 Gateway 관측으로 시험한다.
+예전 drive-state MQTT 시험용 `tests/probe_display_control.py`는 2026-11-06 경로 폐기와 함께 지웠다(기록: [250 후속 검증 결과](../../../../docs/verification/display.md#console)). 주행 상태 → REST/WS·정책 연결은 `tests/test_gateway_drive.py`·`tests/test_display_integration.py`가 합성 Gateway 관측으로 시험한다.
 
-`tests/probe_qemu.py`는 기존 격리 실험실 전용이며 일반 테스트에서 자동 실행되지 않는다. `--execute --output <증거 파일>`이 필요하다. 시험 호스트에 amqtt 0.11.3/pexpect, 기존 ARM64 휠과 Java 21/Spring 컴파일 결과가 있어야 한다. 실제 dom0의 임시 디렉터리에 수집기를 올리고 실제 Debian은 메모리에서만 임시 보고기를 실행한다. 테스트 브로커는 호스트 loopback에 있고 SSH 포워딩을 사용하므로 제품 배포의 로컬 Mosquitto 토폴로지와 구별한다. 기존 VM/이미지/서비스·실행 도메인 ID를 바꾸지 않는다. 결과는 [검증 기록](../../../../docs/verification/display-step2.md)을 참고한다.
+`tests/probe_qemu.py`는 기존 격리 실험실 전용이며 일반 테스트에서 자동 실행되지 않는다. `--execute --output <증거 파일>`이 필요하다. 시험 호스트에 amqtt 0.11.3/pexpect, 기존 ARM64 휠과 Java 21/Spring 컴파일 결과가 있어야 한다. 실제 dom0의 임시 디렉터리에 수집기를 올리고 실제 Debian은 메모리에서만 임시 보고기를 실행한다. 테스트 브로커는 호스트 loopback에 있고 SSH 포워딩을 사용하므로 제품 배포의 로컬 Mosquitto 토폴로지와 구별한다. 기존 VM/이미지/서비스·실행 도메인 ID를 바꾸지 않는다. 결과는 [검증 기록](../../../../docs/verification/display.md#hdmi)을 참고한다.
 
 
 ## 전용 X11 절전 방지와 시연 인코딩

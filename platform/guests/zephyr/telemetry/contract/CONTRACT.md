@@ -648,7 +648,27 @@ Core begin/end는 기존처럼 allocation·I/O·로그 없이 경량으로 유�
 | 실제 앱 연결 | 계산 완료 hook·입력 처리·publish 결과, reporter만 생존하는 정체 시험 | 논리 계산 정확성·ECU 적용·미러링 구현 |
 | 성능 | 계측/발행 on-off, 동일 firmware/input 조건, 스레드 스캔 없이 jitter·누수 측정 | hard realtime/캐시·메모리 격리 보장 |
 
-필수 시험은 C-01~C-15로 Codex 인계서에 정리했다. 현재 포함된 Golden 결과는 **계약 파일 자체의 offline 검증**까지만 의미한다.
+### 14.1 발행자 필수 시험 C-01~C-15
+
+| ID | 시험 | 통과 기준 |
+|---|---|---|
+| C-01 | 실제 inventory·heap·net·진단값 | 같은 실행의 로컬 Core snapshot과 wire 값·단위·오류가 일치 |
+| C-02 | unsupported/not_registered/no_sample | null+사유. CPU/loop 없는 곳을 정상0으로 표시하지 않음 |
+| C-03 | reporter만 생존 | 실제 loop 완료 정체를 보고. app healthy 선언/완료 수 대행 증가 없음 |
+| C-04 | 부팅/오류 source ring overflow | 원 total·retained·capture 이전 loss·publisher loss를 구분 |
+| C-05 | 큰 payload·page | 4096byte 상한, JSON 중간 절단 없음, 누락 part는 incomplete |
+| C-06 | 64비트·음수·wrap | 2^53 이상 보존, negative jitter 보존, raw32 wrap 확대 위장 없음 |
+| C-07 | hist/no sample/saturation | 누적·근사 상한·표본 수 보존. 열린 버킷·포화에서 null |
+| C-08 | A/B 동시 발행 | 동일 논리 metric/seq에도 토픽·신원·ID·latest 값 독립 |
+| C-09 | guest reboot·publisher restart | 각각 boot/publisher ID 규칙 준수, 옛 메시지 current 재채택 방지 |
+| C-10 | broker 단절·재접속 | live backlog 폐기, 새 수집, event 역사 처리, bounded memory·재시도 |
+| C-11 | 인증/ACL 실패 | 잘못된 VM/command 쓰기 거절, credentials 유출·익명 fallback 없음 |
+| C-12 | UTC 없음·시간 동기화 변화 | null 유지/품질 반영, 서로 다른 clock domain 차분 금지 |
+| C-13 | MQTT 소유권·경쟁 | Core snapshot·event·MQTT buffer/정적 scratch race 없음 |
+| C-14 | graceful stop/reboot | broker 가용/불가 모두 종료 기한 준수, 현재 실행 제거·새 세션 구분 |
+| C-15 | 계측·발행 비용 | 같은 입력에서 off/on 비교, RAM/stack/jitter·손실·수신을 별도 보고 |
+
+포함된 Golden 결과는 **계약 파일의 오프라인 검증** 범위에 해당한다.
 
 ## 15. Golden Payload 사용
 

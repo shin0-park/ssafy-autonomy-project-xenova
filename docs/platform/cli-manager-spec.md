@@ -182,6 +182,7 @@ HTTP/WebSocket의 기존 DTO·상태 코드는 별도 계약이다. CLI 추가�
 | [`xenova-verify-artifacts`](#cmd-verify-artifacts) | 생성 cfg·Xen/QEMU 설치 내용 검사 |
 | [`xenova-telemetry-support evidence-list`](#cmd-telemetry-evidence) | Zephyr 과거 실행의 보존 진단 자료 조회 |
 | [`update_guest_ssh.py`](#cmd-update-guest-ssh) | 정지 Linux rootfs의 SSH service 정책 갱신 |
+| [`xenova-vm boot-domains`](#cmd-boot-domains) | 부팅 서비스의 dom0less 게스트 준비 |
 | [`xenova-vm cpu-host-prepare`](#cmd-cpu-host-prepare) | 설치/부팅 내부용 dom0 CPU 준비·원복 |
 | [`xenova-vm host-init`](#cmd-host-init) | 이번 부팅의 host barrier 초기화 |
 | [`xenova-vm host-quiesce`](#cmd-host-quiesce) | 전역 시작·복구 gate 닫기 |
@@ -417,6 +418,7 @@ Linux IPv4 생략은 기존 자동 예약이다. UUID가 생성 요청 키를 �
 | `--template-version VERSION` | 정확한 게시 버전 |
 | `--vcpus N / --memory-mib M` | 각각 선택, 생략만 카탈로그 기본값 사용. 명시값은 템플릿 범위의 정수 |
 | `--auto-ip` / `--ipv4 ADDRESS` | 상호 배타. 생략도 자동 할당 |
+| `--budget-ms MS` | 선택 호출 예산. 정수 1..86460000ms. Linux 생성은 [생성 정책](#creation-deadline)의 `call_ms` 상한을 함께 적용 |
 | `--execute / --json` | 계획 확인 후 실행 |
 
 **사용 조건**
@@ -1300,7 +1302,7 @@ VM 복구 성공으로 바꾸지 않는다. 수습한 terminal 기록의 재요�
 stopped 의도에서 수습 성공을 이유로 VM을 시작하지 않는다. 지원 근거가 없으면 원 기록과
 진단 사유를 보존해 플랫폼 담당자에게 전달한다. host reboot를 일반 해제 수단으로 쓰지 않는다.
 Worker의 final 결과 재확인·Coordinator 바인딩 종단 연결은
-[담당자 인수 요청](../requests/2026-10-27-recovery-health-ctrl.md#d03-worker)이다.
+[담당자 인수 요청](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/2026-10-27-recovery-health-ctrl.md#d03-worker)이다.
 Gateway의 정상 권위 원본은 별도 [로컬 진단·재확인](../../platform/services/gateway/README.md#권위-원본-진단과-재확인)을
 사용한다. 이는 Manager/Worker가 Authority를 쓰는 경로나 손상 backup의 자동 복원이 아니다.
 
@@ -3229,6 +3231,23 @@ stderr `[xenova-guest-ssh] ERROR: …`, 종료 1. host root·충돌 SSH 설정�
 
 이 절은 전체 VM의 시작/복구와 보드 전원에 영향을 줄 수 있다. 단일 시험 VM의 제어에는 2절을 사용한다. `host-resume`·`cpu-host-prepare`는 Manager 명령이며, 이 절의 나머지 운영 명령에는 `--json`을 붙이지 않는다.
 
+<a id="cmd-boot-domains"></a>
+### `xenova-vm boot-domains` — 부팅 내부 dom0less 게스트 준비
+
+`xenova-vm boot-domains`
+
+`xenova-xen-ready.service`가 최초 등록 이후 `check-xen`에 앞서 호출하는 내부 명령이다.
+커널 명령줄에 `xenova.dom0less=1`이 있으면 호스트 작업 잠금을 잡고 등록된 dom0less 게스트를 준비한다.
+잠금 대기와 준비에 45초의 공통 기한을 적용한다. 설정이 없으면 게스트 준비를 건너뛴다.
+
+대상 인자와 `--json`은 지원하지 않는다. 성공 시 명령 결과를 출력하지 않는다.
+명령이 실패하면 Xen 준비 서비스가 실패해 VM 자동 시작이 차단된다. 실행 결과는
+`journalctl -u xenova-xen-ready.service -b`에서 확인한다. 서비스 간 실행 순서는 [부팅 경계](management-boot-boundaries.md)를 참고한다.
+
+**Manager 매핑:** 서비스 내부 CLI 전용.
+
+[명령어 색인으로](#command-index)
+
 <a id="cmd-cpu-host-prepare"></a>
 ### `xenova-vm cpu-host-prepare` — 설치·부팅 내부 CPU 준비
 
@@ -3765,7 +3784,7 @@ host_boot_id와 lifecycle_generation은 해당 수락의 host·VM 수명 문맥�
 기한이 없으면 deadline/만료 여부는 null이며 새 기한을 발급하지 않는다. accepted는
 실제 종료 완료가 아니다. completion은 pending/failed/completed/superseded를 구분한다.
 `phase=uncertain`·수습 오류를 completion=pending이라는 이유만으로 자동 재시도 가능한 접수로
-바꾸지 않는다. FastAPI·Spring의 구조적 전달은 [연동 요청서](management-integration-request.md)의
+바꾸지 않는다. FastAPI·Spring의 구조적 전달은 [VM 관리 API 연동](management-api-integration.md)의
 별도 구현·수락 대상이다.
 
 내구 저장 직후 호출자가 종료돼도 원 key의 stop 재전달이 같은 operation/revision/deadline을
@@ -4101,7 +4120,7 @@ start·설정/자원/CPU·복구·legacy writer는 대상 보호를 존중한다
 실행 종료·상속 FD 부재 확인 후에만 기존 원 key 재개를 허용한다. 원 결과 조회 자체가
 자동 실행기는 아니다. gate/세대/의도/원 기록/검사 root 변경은 옛 검사 채택을 막는다.
 [실제 잠금 순서](management-boundaries.md#lifecycle의-대상-소유와-공통-잠금)와
-[후속 수락](../verification/recovery-scenario-closure-20261030.md#stage55-followup)을 참조한다.
+[후속 수락](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#stage55-followup)을 참조한다.
 
 purge는 RETIRED → PURGING → PURGED이며 완료 시 generation+1이다. 소유 inventory의 dev/inode/종류·단일 hardlink·symlink·Xen 연결·loop·mount·열린 프로세스를 확인하고 원본/타 VM/공유 자산을 보호한다. 중간 실패 후 같은 키로 잔여 자산을 판정하며 UUID tombstone·이력은 남긴다.
 
@@ -4267,12 +4286,18 @@ probe의 직접 Manager 호출은 기존대로 timeout_ms를 요구하며 CLI �
 stop 수락의 검색 예산과 원 stop의 물리 실행 deadline은 구별하며 검색 예산으로 원 기한을
 축소·연장하지 않는다. 개별 filesystem syscall을 선점하는 hard realtime 보장은 아니다.
 
-`budget_ms`는 `start/stop/reboot/destroy/get/list/intents/probe/execution-context/templates/operation/control-operation/recovery-operation/recovery-reconcile/operation-reconcile`의 선택 호출 인자다.
-정수 1..105000ms만 허용하며 bool은 거절한다. 상위 대기 후 남은 기간을 전달하는 용도이며
-원 spec/hash에 포함하지 않는다. 물리 실행 기한은 기존 90초와 전달 예산 중 짧은 값이다.
-기존 원 작업 재전달은 저장된 원 기한을 연장하지 않는다. 제한된 결과 재확인도 이번 호출의
-잔여 예산 안에서만 수행하며 새 create/reboot 권한을 만들지 않는다. 생략하면 기존 CLI와
-Worker 동작을 유지한다. 105000ms는 입력 상한이며 HTTP 대기시간 설정이 아니다.
+`budget_ms`는 다음 Manager action에 지정할 수 있는 선택 호출 인자다. 밀리초 단위 정수만 허용하며 Python의 `bool`은 거절한다.
+
+| 입력 범위(밀리초) | Manager action |
+| --- | --- |
+| `1..105000` | `start`, `stop`, `reboot`, `destroy`, `get`, `list`, `intents`, `registrations`, `recovery-intents`, `probe`, `execution-context`, `templates`, `operation`, `control-operation`, `recovery-operation`, `recovery-reconcile`, `operation-reconcile`, `provision`, `provisioning` |
+| `1..86460000` | `create`. Linux 생성에는 [생성 정책](#creation-deadline)의 `call_ms` 상한도 적용한다. |
+
+`recovery-intents`는 Python Manager에서 호출한다. 해당 CLI 명령이 있는 action은 `--budget-ms`를 사용한다.
+상위 대기 후 남은 호출 예산을 전달하며 원 spec/hash에 포함하지 않는다. `start/stop/reboot/destroy`의
+실행 기한은 기본 90초와 전달 예산 중 짧은 값이다. 기존 원 작업 재전달은 저장된 원 기한을
+연장하지 않는다. 제한된 결과 재확인도 이번 호출의 잔여 예산 안에서 수행하며 새 create/reboot
+권한을 만들지 않는다. 생략하면 기존 CLI와 Worker 동작을 유지한다. 입력 상한과 HTTP 대기시간은 별도로 적용한다.
 
 `Manager.fork()`는 동일 저장소·실행 잠금을 사용하는 독립 Python 요청 객체를 반환한다.
 실행 중인 원 객체의 이번 호출 `response_deadline`도 새 요청에 복사하지 않는다.
@@ -4290,7 +4315,7 @@ Linux create의 budget_ms는 [별도 유한 생성 정책](#creation-deadline)�
 전달한다. 상위 HTTP timeout을 취소로 간주하지 않는다. 새 슬롯 시도는 무대기이고
 수락 재검사 전에 이번 호출의 초기 잔여 예산을 확인한다.
 HTTP의 VM mutex·직렬화 분리는 아직 연결되지 않았다. 구체적인 담당 범위는
-[관리 요청 연동 요청서](management-integration-request.md)를 따른다.
+[VM 관리 API 연동](management-api-integration.md)를 따른다.
 
 <a id="read-concurrency"></a>
 #### 일반 조회의 동시 실행과 정합성
@@ -4328,7 +4353,7 @@ HTTP의 VM mutex·직렬화 분리는 아직 연결되지 않았다. 구체적�
 기존 `snapshot`은 마지막 성공/오류와 나이를 가진 파생 관측이다. 새 TTL cache·관측 daemon·DB는
 추가하지 않았다. 구성의 ipv4는 설정/예약 주소이고 app_readiness=unknown은 앱 준비 미확인이다.
 Xen 상태를 Agent 정상이나 장치 출력 허가로 승격하지 않는다. 제품 HTTP의 threadpool·직렬화·
-polling 및 응답 역전 연결은 [담당자 요청서](../requests/20261029-request-http-spring-ui.md#반복-조회와-제어-진행성-연결)의 별도 수락이다.
+polling 및 응답 역전 연결은 [담당자 요청서](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/20261029-request-http-spring-ui.md#반복-조회와-제어-진행성-연결)의 별도 수락이다.
 
 정상/오류는 [envelope](#contract-response)를 반환한다. Python에서는 dict의 ok/data/error를 확인하며 CLI 종료 코드는 별도로 적용하지 않는다. CLI delete/status/recover-once 별칭을 그대로 Python action으로 옮기지 않고 각각 retire/list/recover_once를 호출한다.
 
@@ -4425,7 +4450,7 @@ CPU_POLICY_INVALID/CPU_NOT_READY/CPU_APPLY_INCOMPLETE의 위 상태코드는 권
 ## 호출 경로별 시간 예산과 연동 상태
 
 이 절의 현재 구현 대조는2026-11-05 소스 기준이다. 이전 설치본의 대기·실패 측정은
-[측정 이력](../verification/platform-management-boundaries-history.md)에 보존하며 현재 연결 상태로 읽지 않는다.
+[측정 이력](../verification/platform.md#management)에 보존하며 현재 연결 상태로 읽지 않는다.
 Q는 threadpool·VM/resource mutex 대기, S는 SerializedManager 대기, L은 하위 잠금,
 E는 검증·실행, P는 필수 저장·반환, R은 기존 결과의 제한된 재확인이다.
 

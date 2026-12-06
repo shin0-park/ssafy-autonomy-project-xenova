@@ -14,6 +14,6 @@
 
 서비스는 시작 전 `--check`로 실제 두 출력의 native 라이브러리·X11 자원 생성/해제를 확인한다. FFmpeg 선택 시에는 실행 파일 버전을 확인한다. 기존 graphics에 의존하며 송신기만 중지해도 HDMI 서비스는 유지한다. 이 템플릿을 추가하는 것만으로 enable/설치하지 않는다. 실보드 비교 시험은 임시 디렉터리·transient unit으로 수행하고 종료 시 삭제한다. 상시 라이브러리 배치·unit enable·원격 접근 경로의 영구 허용은 별도 적용 작업이다.
 
-Kiosk supervisor는 geometry 관측·출력별 브라우저 검증·1초 상태 기록을 독립 작업으로 진행한다. 한쪽 Chromium 복귀가 느려도 다른 출력의 검증을 막지 않는다. renderer의 최근 검증 시각을 따로 확인하므로 파일 heartbeat만 갱신해 오래된 출력을 정상 처리하지 않는다. [최종 실보드 수신·지연·분리 검증과 제한](../../../../../../docs/verification/display-257-browser-acceptance-20261102.md)을 참고한다.
+Kiosk supervisor는 geometry 관측·출력별 브라우저 검증·1초 상태 기록을 독립 작업으로 진행한다. 한쪽 Chromium 복귀가 느려도 다른 출력의 검증을 막지 않는다. renderer의 최근 검증 시각을 따로 확인하므로 파일 heartbeat만 갱신해 오래된 출력을 정상 처리하지 않는다. [최종 실보드 수신·지연·분리 검증과 제한](../../../../../../docs/verification/display.md#hdmi)을 참고한다.
 
-라이브러리 출처와 해시는 [비교 검증 기록](../../../../../../docs/verification/display-257-native-jpeg-20261102.md)을 참조한다. 공식 Debian ARM64 패키지에서 추출한 라이브러리를 격리된 경로로 로드하며 시스템 패키지·ldconfig 설정을 교체하지 않는다. FFmpeg q=7과 TurboJPEG quality=85는 동일 척도가 아니며 동적 앱 영상은 별도 화질/부하 검증이 필요하다.
+라이브러리 출처와 해시는 [비교 검증 기록](../../../../../../docs/verification/display.md#hdmi)을 참조한다. 공식 Debian ARM64 패키지에서 추출한 라이브러리를 격리된 경로로 로드하며 시스템 패키지·ldconfig 설정을 교체하지 않는다. FFmpeg q=7과 TurboJPEG quality=85는 동일 척도가 아니며 동적 앱 영상은 별도 화질/부하 검증이 필요하다.

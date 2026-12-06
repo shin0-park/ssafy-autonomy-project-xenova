@@ -2,9 +2,9 @@
 
 Zephyr 자율·수동주행 앱이 쓰는 C판 `xenova_mqtt`입니다. Python [`xenova_mqtt`](../../../services/vm-agent/mqtt-client/README.md)와
 **같은 토픽·정책·봉투·검사·seq 규칙**을 따르고, 두 구현이 같은지는 공통 시험 벡터(`tests/vectors/`)로 확인합니다.
-설계: [docs/design/mqtt-c-client.md](../../../../docs/design/mqtt-c-client.md) · 계약: [MQTT 메시지 계약 v1](../../../../docs/contracts/mqtt-contract-v1.md)
+공통 메시지 형식과 오류 규칙은 [MQTT 메시지 계약 v1](../../../../docs/contracts/mqtt-contract-v1.md)에 있다. [초기 설계 이력](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/design/mqtt-c-client.md)은 구현 전 검토 기록이다.
 
-## 지금 들어 있는 것 (설계 S1 + S3 zephyr 포트)
+## C 코어와 Zephyr 포트
 
 | 파일 | 내용 | Python 대응 |
 | --- | --- | --- |
@@ -18,10 +18,10 @@ Zephyr 자율·수동주행 앱이 쓰는 C판 `xenova_mqtt`입니다. Python [`
 | `ports/zephyr/xm_zclient.c` | Zephyr `net/mqtt` 클라이언트: clean session·3.1.1, 재연결 1→10초, 연결마다 재구독, 수신 검사→seq→latest, QoS 1 PUBACK | `client.py` |
 | `zephyr/` | Zephyr 모듈 (`ZEPHYR_EXTRA_MODULES` 에 이 디렉터리, `CONFIG_XENOVA_MQTT=y`) | — |
 
-- 동적 메모리를 쓰지 않습니다. 실수는 고정소수점으로 씁니다 (Zephyr printf 실수 미지원 대비, 설계 §6 D6).
-- 디코드 결과는 받은 버퍼를 가리키는 span입니다. 함수 안의 파서 상태가 정적이라 **한 스레드에서만** 부릅니다 (설계 §5).
+- 동적 메모리를 쓰지 않습니다. Zephyr의 기본 printf 설정에서도 같은 wire 값을 만들 수 있도록 실수는 고정소수점으로 직렬화합니다.
+- 디코드 결과는 받은 버퍼를 가리키는 span입니다. 함수 안의 파서 상태가 정적이라 **한 스레드에서만** 부릅니다 (호출자가 수신 버퍼의 수명을 유지합니다).
 - libm 을 쓰지 않습니다 (Zephyr minimal libc).
-- 아직 없는 것: posix 포트(libmosquitto, 설계 S2)와 vchan 포트. zephyr 포트는 `native_sim`(호스트 소켓)에서 브로커 접속·발행·구독을 확인했고([수동주행 Zephyr 앱](../../manual/zephyr/README.md)), `xenvm` 은 빌드까지 확인했습니다.
+- 아직 없는 것: POSIX(libmosquitto)와 vchan 전송 포트. zephyr 포트는 `native_sim`(호스트 소켓)에서 브로커 접속·발행·구독을 확인했고([수동주행 Zephyr 앱](../../manual/zephyr/README.md)), `xenvm` 은 빌드까지 확인했습니다.
 
 ## 시험
 

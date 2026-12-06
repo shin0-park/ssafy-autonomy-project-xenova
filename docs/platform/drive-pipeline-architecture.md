@@ -5,7 +5,7 @@
 **작성일:** 2026-10-28  
 **개정일:** 2026-10-29  
 **대상:** Jetson 인지·지도·영상, Raspberry Pi/Xen/Zephyr A·B 자율·수동 앱, dom0 Gateway·복구 연계, ESP32 구동·피드백  
-**목적:** 구현 담당자들이 같은 책임·데이터·실행·실패·수락 기준으로 작업할 수 있도록, 지금까지의 대화에서 채택한 방향을 하나로 고정한다.
+**목적:** 구성요소별 책임, 데이터 계약, 실행 및 실패 처리, 수락 기준을 정의한다.
 
 **1.1 개정:** MANUAL의 과거 입력 복원과 현재 입력 인계를 구분하고, 모드 전환·동일 MANUAL A/B 승계의 중립·재조작 정책을 확정했다. 보존 지도 재전송과 관측 위장 재생을 구분하고 발행 빈도의 단위를 명확히 했다. 문서 revision은 MQTT wire schema 버전과 별도로 관리한다.
 
@@ -22,7 +22,7 @@
 
 2026-11-01 제공 상태: [Gateway 제공자 계약](../contracts/gateway-provider-v1.md)에서 실제 Worker용 UDS/client,
 drive-state-1 공통 codec·적용/전환, 명시 feedback-1 serial 연결을 제공한다.
-[로컬 시험](../verification/recovery-scenario-closure-20261030.md#gateway-provider)은 테스트 stateful adapter·가상 장치와 실제 전송 경계의 수락이다.
+[로컬 시험](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#gateway-provider)은 테스트 stateful adapter·가상 장치와 실제 전송 경계의 수락이다.
 실제 planner·ESP32 firmware·물리 정지·차량 연속성은 이 설계의 공동 수락으로 남는다. 본문을 구현 이력으로 대체하지 않는다.
 
 ---
@@ -61,9 +61,9 @@ drive-state-1 공통 codec·적용/전환, 명시 feedback-1 serial 연결을 �
 
 | 표기 | 의미 |
 |---|---|
-| **대화 확정** | 사용자의 최신 선택 또는 대화에서 채택한 구조. 이번 설계의 기준이다 |
+| **설계 확정** | 구현과 수락의 기준으로 확정한 구조 |
 | **통합 상세안** | 채택한 구조를 구현 가능한 책임·동작으로 구체화한 설계 제안. 아직 존재하지 않는 API·wire 필드·정책은 구현 전 공동 확정한다 |
-| **기존 근거** | 첨부 보고서 또는 대화에서 특정 후보의 소스를 확인한 내용. 새 구조의 검증 결과로 확대하지 않는다 |
+| **기존 근거** | 프로젝트 보고서와 소스에서 확인한 특정 후보의 구현·검증 범위 |
 | **실측·합의 필요** | 장비·성능·실패 모델에 따라 달라지는 항목. 확인 없이 기본값을 만들어 넣지 않는다 |
 
 본문의 신규 타입·상태·모듈 이름은 **논리 설계 이름**이다. 기존 공개 MQTT enum이나 `.proto` field number를 이미 확정했다는 뜻이 아니다. 특히 기존 strict parser가 받지 못하는 필드를 생산자만 추가하지 않는다.
@@ -72,25 +72,25 @@ drive-state-1 공통 codec·적용/전환, 명시 feedback-1 serial 연결을 �
 
 | ID | 결정 | 상태 |
 |---|---|---|
-| AD-01 | Jetson이 센서 처리·공간 누적·국소 지도 구축·갱신·도로 모델 유지를 담당한다 | 대화 확정 |
-| AD-02 | Pi의 자율주행 앱은 필요한 영역의 국소 지도 snapshot을 받아 유효성을 확인하고, 주행 경로·우회·복귀·속도·조향을 결정한다. 센서 이력으로 지도를 다시 구축하지 않는다 | 대화 확정 |
-| AD-03 | 대칭 Zephyr VM A/B는 같은 펌웨어를 사용하며, 각 VM 안에서 자율 제어와 수동 제어가 별개의 앱으로 동작한다. 두 앱의 실행 구조와 자원·오류 처리 경계는 [9절](#s09)에서 정의한다 | 대화 채택 구조 / 격리 구현은 상세안 |
-| AD-04 | Pi의 기존 netfront–dom0 네트워크, Pi broker, dom0 Gateway–ESP32 USB 시리얼을 유지한다 | 대화 확정 |
-| AD-05 | Jetson에 MQTT broker를 추가한다. 지도·인지·Jetson 상태·지도 작성용 차량 이동량을 이 broker로 주고받는다 | 대화 확정 |
-| AD-06 | MQTT bridge를 사용하지 않는다. Spring 등 소비자가 필요한 broker에 직접 연결한다 | **사용자의 최신 확정** |
-| AD-07 | 지도는 Protocol Buffers + Zephyr 측 nanopb 기반의 바이너리, 크기가 제한된 무압축 전체 snapshot으로 보낸다. Pi에 전달할 국소 지도는 선택한 국소 영역의 완전한 지도 한 판이다 | 대화 채택 설계 |
-| AD-08 | Jetson은 누적 지도를 영구 저장하여 현재 국소 지도 범위 밖의 영역도 재방문 시 활용하고, 재부팅 후 복원한다. 새 관측으로 지도와 장애물 정보를 갱신한다. Pi는 필요한 영역의 지도·경로를 제한된 RAM에 유지하며, 주기 MQTT 원문을 계속 저장하지 않는다 | 대화 확정 |
-| AD-09 | 지도·제어·상세 진단의 client/socket·작업·버퍼를 분리한다. 토픽 이름만 나누는 것으로 끝내지 않는다 | 대화 채택 설계 |
-| AD-10 | Jetson 영상은 MQTT 밖의 HTTP GET 스트리밍으로 제공한다. MJPEG를 기본 방식으로 사용한다 | 대화 채택 설계 |
+| AD-01 | Jetson이 센서 처리·공간 누적·국소 지도 구축·갱신·도로 모델 유지를 담당한다 | 설계 확정 |
+| AD-02 | Pi의 자율주행 앱은 필요한 영역의 국소 지도 snapshot을 받아 유효성을 확인하고, 주행 경로·우회·복귀·속도·조향을 결정한다. 센서 이력으로 지도를 다시 구축하지 않는다 | 설계 확정 |
+| AD-03 | 대칭 Zephyr VM A/B는 같은 펌웨어를 사용하며, 각 VM 안에서 자율 제어와 수동 제어가 별개의 앱으로 동작한다. 두 앱의 실행 구조와 자원·오류 처리 경계는 [9절](#s09)에서 정의한다 | 구조 확정 / 격리 구현은 상세안 |
+| AD-04 | Pi의 기존 netfront–dom0 네트워크, Pi broker, dom0 Gateway–ESP32 USB 시리얼을 유지한다 | 설계 확정 |
+| AD-05 | Jetson에 MQTT broker를 추가한다. 지도·인지·Jetson 상태·지도 작성용 차량 이동량을 이 broker로 주고받는다 | 설계 확정 |
+| AD-06 | MQTT bridge를 사용하지 않는다. Spring 등 소비자가 필요한 broker에 직접 연결한다 | 설계 확정 |
+| AD-07 | 지도는 Protocol Buffers + Zephyr 측 nanopb 기반의 바이너리, 크기가 제한된 무압축 전체 snapshot으로 보낸다. Pi에 전달할 국소 지도는 선택한 국소 영역의 완전한 지도 한 판이다 | 채택한 상세안 |
+| AD-08 | Jetson은 누적 지도를 영구 저장하여 현재 국소 지도 범위 밖의 영역도 재방문 시 활용하고, 재부팅 후 복원한다. 새 관측으로 지도와 장애물 정보를 갱신한다. Pi는 필요한 영역의 지도·경로를 제한된 RAM에 유지하며, 주기 MQTT 원문을 계속 저장하지 않는다 | 설계 확정 |
+| AD-09 | 지도·제어·상세 진단의 client/socket·작업·버퍼를 분리한다. 토픽 이름만 나누는 것으로 끝내지 않는다 | 채택한 상세안 |
+| AD-10 | Jetson 영상은 MQTT 밖의 HTTP GET 스트리밍으로 제공한다. MJPEG를 기본 방식으로 사용한다 | 채택한 상세안 |
 | AD-11 | 경로 계획은 State Lattice 계열의 사전 계산 운동 primitive·제한된 탐색, 추종은 RPP 원리를 참고한 경량 구현으로 설계한다 | 레퍼런스 기반 상세안 |
 | AD-12 | 주행 출력 권한은 Gateway, VM 복구는 Worker→하위 Manager, 장치 적용·명령 상실 보호는 ESP32가 맡는다 | 기존 책임 유지 |
-| AD-13 | Jetson이 중단되면 Pi에 남은 국소 지도를 이용해 안전 정지한 뒤 MANUAL로 전환한다. MANUAL·Pi 내부 차량 피드백은 Jetson 없이도 동작한다 | 대화 확정 |
-| AD-14 | dom0 장애 후 주행 지속, 물리 장치 passthrough, UART 이중화, vchan 전환, UDP 지도 전송은 이번 범위가 아니다 | 대화 확정 |
-| AD-15 | “처음부터 완성형”은 지원 환경 안에서 데이터·자원·실패·복구·검증 경계가 닫힌 제품을 뜻한다. 무제한 환경 지원이나 무검증 성능 보장을 뜻하지 않는다 | 사용자 요구의 설계 적용 |
+| AD-13 | Jetson이 중단되면 Pi에 남은 국소 지도를 이용해 안전 정지한 뒤 MANUAL로 전환한다. MANUAL·Pi 내부 차량 피드백은 Jetson 없이도 동작한다 | 설계 확정 |
+| AD-14 | dom0 장애 후 주행 지속, 물리 장치 passthrough, UART 이중화, vchan 전환, UDP 지도 전송은 이번 범위가 아니다 | 설계 확정 |
+| AD-15 | “처음부터 완성형”은 지원 환경 안에서 데이터·자원·실패·복구·검증 경계가 닫힌 제품을 뜻한다. 무제한 환경 지원이나 무검증 성능 보장을 뜻하지 않는다 | 제품 요구 반영 |
 
 ### 1.3 이전 제안과 충돌할 때 적용할 정리
 
-| 이전 대화의 제안 | 이 문서의 최종 처리 |
+| 초기 설계안 | 채택한 설계 |
 |---|---|
 | Pi의 A/B가 각각 원 센서로 국소 지도까지 구축 | **폐기.** Jetson이 지도 작성자이고 A/B는 지도 소비자다 |
 | broker 하나를 유지 | **변경.** Jetson·Pi에 하나씩 둔다. 다만 연결·처리·버퍼 분리 원칙은 그대로 유지한다 |
@@ -101,10 +101,12 @@ drive-state-1 공통 codec·적용/전환, 명시 feedback-1 serial 연결을 �
 | 수동 중에도 자율 전체 계산을 무조건 계속 수행 | **변경.** 입력·상태·예산이 충족될 때 실제 준비 계산을 수행한다 |
 | 두 앱이면 모든 오류에서 독립 재부팅 가능 | **변경.** 앱 재초기화로 해결할 문제는 해당 앱을 재초기화하고, VM 복구가 필요한 문제는 VM 단위로 복구한다 |
 
-이 표는 이전 자료를 조용히 덮어쓰는 대신, 최신 결정을 적용한 지점을 드러내기 위한 것이다. 과거 보고서의 당시 구현·실패·통과 기록은 보존한다. [U]
+아래 설계의 기준은 채택한 결정 [U]이며, 구현·실패·통과 기록은 각 보고서가 식별한 후보에 해당한다.
 
 <a id="s02"></a>
 ## 2. 운용 범위·하드웨어 전제·용어
+
+차량 탑재 코드의 실행 안내는 [Jetson 인지·지도](../../vehicle/Jetson/README.md)와 [ESP32 펌웨어](../../vehicle/ESP32/README.md)에 있다. Raspberry Pi의 Xen·Zephyr·Gateway 코드는 `platform/`에서 관리한다.
 
 ### 2.1 대상 주행 기능
 
@@ -365,7 +367,7 @@ Jetson은 누적 지도를 갱신·저장하면서 현재 차량 위치와 관�
 
 **바이너리를 Base64 JSON에 감싸거나 C 구조체 메모리를 그대로 전송하지 않는다.** 디버깅용 JSON 변환기는 만들 수 있지만 런타임의 병행 원본이나 기본 wire 경로로 사용하지 않는다.
 
-기존 Pi v1 JSON·v2 Telemetry 전체를 이번 작업에서 강제로 Protobuf로 바꾸는 것은 아니다. **바이너리 전환의 확정 범위는 새 지도 계약**이다. Jetson 상태·이동량도 같은 schema 계열로 정의하는 상세안을 권하지만, 새 소형 stream의 정확한 필드·코덱은 양측 계약으로 고정한다. 기존 소비자의 호환성을 조용히 바꾸지 않는다.
+**바이너리 전환의 확정 범위는 새 지도 계약**이다. Pi v1 JSON과 v2 Telemetry는 기존 형식을 유지한다. Jetson 상태·이동량도 같은 schema 계열로 정의하는 상세안을 권하지만, 새 소형 stream의 정확한 필드·코덱은 양측 계약으로 고정한다. 기존 소비자의 호환성을 조용히 바꾸지 않는다.
 
 ### 6.2 `WorldSnapshot` 논리 필드
 
@@ -1205,7 +1207,7 @@ Pi/dom0/Gateway가 사라지면 현재 장치 경로는 명령 상실에 따른 
 
 ### 15.1 수치의 상태
 
-| 항목 | 대화/기준선에서 다룬 값 | 이 문서에서의 의미 |
+| 항목 | 비교 기준값 | 적용 범위 |
 |---|---|---|
 | 기존 drive release | 20ms/50Hz | 기존 구현 기준. 새 planner의 처리 성능 보증이 아님 |
 | 기존 command/input/readiness | command 100ms, manual input 200ms, readiness 300ms, 준비/재개 3초, control 적용 1초 | 각 시간의 원천·수신·사용 의미를 보존. 신규 지도 TTL로 그대로 복사하지 않음 |
@@ -1216,7 +1218,7 @@ Pi/dom0/Gateway가 사라지면 현재 장치 경로는 명령 상실에 따른 
 | 기존 Zephyr 자원 프로필 | 관리 소스의 1 vCPU·16MiB 프로필 | 현재 구현의 프로필값이며 이 설계의 영구 RAM 상한은 아님. 앱·통신·계획·진단을 포함한 실제 예산으로 RAM 결정 |
 | 지도 예시 | 80×80, 총 3byte/cell, 10Hz | **계산 예시. 실제 해상도·영역·cell encoding·주기 확정값 아님** |
 
-기존 수치 근거는 대화에서 확인한 `4bbdef0c…` 및 첨부 D01 보고서다. 새 구조를 그 숫자에 맞춰 시험했거나 현 보드에서 적용 중임을 주장하지 않는다. [B1][P3]
+수치의 출처는 `4bbdef0c…` 기준선과 D01 검증 기록이다. 표의 수치는 해당 후보를 비교하는 데 사용한다. [B1][P3]
 
 Zephyr의 RAM은 앱 설계에 맞춰 정한다. RAM을 변경할 때는 Zephyr DTS·링커 메모리 영역, 펌웨어 manifest·자원 프로필 검증, Xen guest 설정·실제 할당이 일치해야 한다. 현재 코드에 16MiB를 요구하는 검증이 있다는 사실과 앞으로도 16MiB만 사용해야 한다는 설계 조건은 구분한다. 필요한 변경은 새 프로필/번들로 검증하며 기존 불변 번들을 덮어쓰거나 `xl`의 memory 값만 바꾸지 않는다. RAM 결정으로 UUID·CPU 배치·모드 권한을 변경하지 않는다.
 
@@ -1351,9 +1353,9 @@ Jetson 누적 지도의 SQLite 저장 검토와 Worker 복구 상태의 저장 �
 `platform/apps/drive/world/`, `planner/`, `zephyr/src/lattice_{app,input}.c`를 연결한다.
 이 문서 6~14·19절을 해당 구현의 수락 기준으로 사용한다. 아래 2026-10 기준선은
 당시 상태를 보존한 비교 자료다. 최신 코드·native/ARM·패키지·실물의 확인 수준은
-[현재 후속 기록](../verification/recovery-scenario-closure-20261030.md#history-driving-app)에서 구분한다.
+[현재 후속 기록](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#history-driving-app)에서 구분한다.
 
-설계 비교 기준은 **`4bbdef0cb1fa0f11366c7b284014dc9e2c0a9c8e`**와 첨부 보고서다. 현재 구현 범위는 [주행 모듈 설명](../../platform/apps/drive/README.md)과 [기반 검증의 후속 결과](../verification/zephyr-drive-foundation-20261029.md#후속-앱별-수명과-warm-준비-연결)를 함께 확인한다. 독립 계산·앱별 취소/join/재초기화와 명시적 warm 기반 프로필은 로컬/native·ARM으로 검증했다. 원 요청의 준비/조건부 권위 커밋과 세션 입력 소비는 [공통 계약 후속](../verification/zephyr-drive-foundation-20261029.md#후속-요청별-사전-준비와-조건부-권위-커밋)을 따른다. 새 planner·바이너리 지도·실제 상태 전송·입력 생산자·장치·설치본 수락은 별도다. 기반 프로필의 지원을 이 문서 전체의 구현 완료로 확대하지 않는다. D03 수습 상태도 최신 구현 보고와 소스로 대조한다.
+설계 비교 기준은 **`4bbdef0cb1fa0f11366c7b284014dc9e2c0a9c8e`**와 당시 프로젝트 검증 보고서다. 현재 구현 범위는 [주행 모듈 설명](../../platform/apps/drive/README.md)과 [기반 검증의 후속 결과](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/zephyr-drive-foundation-20261029.md#후속-앱별-수명과-warm-준비-연결)를 함께 확인한다. 독립 계산·앱별 취소/join/재초기화와 명시적 warm 기반 프로필은 로컬/native·ARM으로 검증했다. 원 요청의 준비/조건부 권위 커밋과 세션 입력 소비는 [공통 계약 후속](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/zephyr-drive-foundation-20261029.md#후속-요청별-사전-준비와-조건부-권위-커밋)을 따른다. 새 planner·바이너리 지도·실제 상태 전송·입력 생산자·장치·설치본 수락은 별도다. 기반 프로필의 지원을 이 문서 전체의 구현 완료로 확대하지 않는다. D03 수습 상태도 최신 구현 보고와 소스로 대조한다.
 
 | 영역 | 유지할 것 | 바꿀 것 또는 추가할 것 |
 |---|---|---|
@@ -1368,7 +1370,7 @@ Jetson 누적 지도의 SQLite 저장 검토와 Worker 복구 상태의 저장 �
 | Worker/Coordinator | 기존 감지/허가/원 기록/재합류·S01/S02/D03 보호 | 새 앱/Jetson 근거 중 필요한 최소 정보와 episode·재합류 연결 |
 | Spring/화면 | 기존 VM 관리와 control 표시 구분 | broker J 직접 구독, 실제 manual session·resume·stream 상태 표시 |
 
-첨부 D01 보고서는 기존 두 알고리즘을 유지하면서 건강/기한을 연결했다고 명시한다. 그 로컬/native/ARM 통과는 새 planner·binary map·독립 앱 실행의 검증이 아니다. [P3: 19~32, 64~87행]
+D01 검증 기록은 기존 두 알고리즘을 유지한 상태에서 건강 판정과 기한을 연결한 결과를 다룬다. 그 로컬/native/ARM 통과는 새 planner·binary map·독립 앱 실행의 검증이 아니다. [P3: 19~32, 64~87행]
 
 ### 17.2 공개 계약 개정 묶음
 
@@ -1625,12 +1627,12 @@ esp32/
 |---|---|---|
 | U | 본문 1~18절에 반영한 설계 검토 결정 | 역할 분담·두 broker·binary/full snapshot·저장 지도 재사용·HTTP GET·모드와 A/B 분리·Standby 대기 |
 | P0 | 별도 제공 자료 `XENOVA_MAIN_AND_FAILURE_SCENARIOS.md` 및 `README(2).md` | 모드/owner 분리, M01~M07·SC-001~056 회귀, 당시 common-drive의 실행·권한·재합류 한계. 현재 저장소 내 문서로 연결되지 않은 자료 |
-| P1 | [Recovery Worker 연동 요청](../requests/2026-10-27-recovery-health-ctrl.md), W01~W05 등 해당 요청 ID | 관측 유효성·행동 소유·원 작업·예산·회복·수락 경계 |
-| P2 | [관리 요청 연동 문서](management-integration-request.md) | pending·원 key·예산·read-only 조회·상위 담당자 인계 |
-| P3 | [건강 판정 구현·검증 기록](../verification/health-evidence-20261027.md) | 당시 D01 구현·직렬 계산 한계·회귀와 실보드 미수락·D02 보완 |
-| P4 | [영속성·트랜잭션 감사](../verification/persistence-transaction-audit-20261027.md) | 파일 저장·SQLite 비교 후보·외부 효과의 경계. Jetson 지도 저장 방식과 별도 판단 |
-| P5 | [Linux·Agent 연동 요청](../requests/2026-10-27-linux-health-agent.md), L01~L05 등 해당 요청 ID | OS/Agent/앱 진행·로컬 감독·수명·배포와 실제 건강 근거 |
-| P6 | [복구 저장소 마감 기록](../verification/recovery-store-closure-20261027.md), [관리 시간 예산 제공부 기록](../verification/management-budget-adapter-20261027.md) | 저장 실패·동일 사건·원 요청·하위 제공부 회귀의 보존 |
+| P1 | [Recovery Worker 연동 요청](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/2026-10-27-recovery-health-ctrl.md), W01~W05 등 해당 요청 ID | 관측 유효성·행동 소유·원 작업·예산·회복·수락 경계 |
+| P2 | [관리 요청 연동 문서](management-api-integration.md) | pending·원 key·예산·read-only 조회·상위 담당자 인계 |
+| P3 | [건강 판정 구현·검증 기록](../verification/recovery.md#health) | 당시 D01 구현·직렬 계산 한계·회귀와 실보드 미수락·D02 보완 |
+| P4 | [영속성·트랜잭션 감사](../verification/recovery.md#health) | 파일 저장·SQLite 비교 후보·외부 효과의 경계. Jetson 지도 저장 방식과 별도 판단 |
+| P5 | [Linux·Agent 연동 요청](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/2026-10-27-linux-health-agent.md), L01~L05 등 해당 요청 ID | OS/Agent/앱 진행·로컬 감독·수명·배포와 실제 건강 근거 |
+| P6 | [복구 저장소 마감 기록](../verification/recovery.md#health), [관리 시간 예산 제공부 기록](../verification/platform.md#management) | 저장 실패·동일 사건·원 요청·하위 제공부 회귀의 보존 |
 | P7 | 별도 제공 `E110_교보재신청서.xlsx`, `교보재신청(양식)` | 키트·encoder 모터·ESP32·센서 구성 참고. 현재 장비 기준은 2.2절을 사용 |
 
 **현재 소스를 대조할 경로**
@@ -1713,7 +1715,7 @@ Nav2 공식 구현은 Jazzy commit `d5d768b7b38a05e7cfd2b6c693b786b402161bed`의
 ### 22.3 이 기준본의 최종 해석
 
 2026-11-02 배포 연결은 [VM 공급 계약](../contracts/vm-provisioning-v1.md)과
-[같은 후보의 검증](../verification/recovery-scenario-closure-20261030.md#vm-provisioning-integration)에 둔다.
+[같은 후보의 검증](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#vm-provisioning-integration)에 둔다.
 실제 warm-lattice-lab ARM 번들이 공개 catalog와 A/B factory 입력으로 선택되고 UUID별 자격은
 등록 시점에 공급된다. 신호 선언·Store 게시·앱 계산·READY·출력/장치 적용은 계속 다른 사실이다.
 선택한 차량 수치는 시험 프로필이며 전체 이미지·실제 Xen/차량 수락을 의미하지 않는다.

@@ -31,17 +31,17 @@ MQTT의 payload 2.1 지원, 실제 보드 수락과 제품 소비자의 저장·
 |---|---|
 | 책임·권한·식별자·생명주기의 큰 그림 복습 | [개념적 아키텍처](conceptual-architecture.md) |
 | 플랫폼 구조와 요청의 수명 이해 | [관리 구조·수명주기](management-boundaries.md) |
-| 기본 다섯 기능·원 작업·수습의 현재 구현/비용/근거 대조 | [기능별 기준선](../verification/platform-management-baseline.md) |
+| 기본 다섯 기능·원 작업·수습의 현재 구현/비용/근거 대조 | [기능별 기준선](../verification/platform.md#management) |
 | 자원·필수 작업·전달의 건강 근거와 행동 책임 | [건강 판정 계약](../contracts/health-evidence-v1.md) |
 | VM 조회·생성·시작·정지·복구·Wi-Fi 사용 | [CLI·Manager 명세](cli-manager-spec.md) |
 | Xen 없이 등록·관리 의도 조회, 원 key 회수, status/진단 구분 | [조회 선택표](cli-manager-spec.md#usage)·[intents](cli-manager-spec.md#cmd-intents) |
-| pending·원 요청 조회·시간 예산의 제품 연동 담당 범위 | [FastAPI·Spring·화면 연동 요청서](management-integration-request.md) |
-| Linux·Agent의 자원·앱 진행·로컬 감독 연결 | [Linux·Agent 요청서](../requests/2026-10-27-linux-health-agent.md) |
-| Worker의 전달 분류·건강 판단·복구/재합류 연결 | [Worker 요청서](../requests/2026-10-27-recovery-health-ctrl.md) |
+| pending·원 요청 조회·시간 예산의 제품 연동 담당 범위 | [VM 관리 API 연동](management-api-integration.md) |
+| Linux·Agent의 자원·앱 진행·로컬 감독 연결 이력 | [당시 Linux·Agent 요청](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/2026-10-27-linux-health-agent.md) |
+| Worker의 전달 분류·건강 판단·복구·재합류 연결 이력 | [당시 Worker 요청](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/2026-10-27-recovery-health-ctrl.md) |
 | 외부 SSH 접속·최초 인증·SD 재설치 전 인증 상태 백업 | [Tailscale 사용법](cli-manager-spec.md#cmd-tailscale) |
 | MQTT 최초 계정 설정·접속 범위 | [MQTT 사용법](cli-manager-spec.md#cmd-mqtt-init) |
 | EC2에서 보드 MQTT·FastAPI 직접 접속 | [Tailnet 접속 설정](cli-manager-spec.md#cmd-tailscale-serve) |
-| 내부 모듈·Gateway 포장·설정 공급·교체와 7번 인수 | [배포 준비](deployment-readiness.md) |
+| 내부 모듈·Gateway 포장·설정 공급·교체와 7번 인수 | [배포 운영](deployment-operations.md) |
 | 이미지 제작·템플릿/seed·조립·검증·전달 | [빌드 가이드](build-guide.md) |
 | 부팅 서비스·자동 시작·부분 실패·종료 조사 | [부팅·종료 구조](management-boot-boundaries.md) |
 | 전용·공유 CPU 배치 운영 | [CPU 배치](cpu-layout.md) |
@@ -54,12 +54,12 @@ MQTT의 payload 2.1 지원, 실제 보드 수락과 제품 소비자의 저장·
 변경 명령의 필수 인자와 실행 조건은 각 명령 절을 먼저 확인한다.
 
 입력·필드·오류의 정식 정의는 CLI·Manager 명세에 둔다. 다른 문서는 개념과 절차를
-설명한다. HTTP·MQTT 제품 계약은 [contracts](../contracts/)에서 확인한다.
-특정 실행의 측정값·후보 해시·실패 및 검증 범위는
-[관리 경계 검증 이력](../verification/platform-management-boundaries-history.md)에 보존한다.
+설명한다. HTTP·MQTT와 구성요소 연동 규칙은 [VM 관리 API](../contracts/vm-api-contract-v1.md), [MQTT](../contracts/mqtt-contract-v1.md), [화면 연동](../contracts/display-pipeline-v1.md)에서 확인한다.
 
-Zephyr 초기화·종료와 부팅 표시의 후보별 시험·미검증 범위는
-[Zephyr 수명주기 검증](../verification/zephyr-lifecycle-20261025.md)과
-[부팅 표시 검증](../verification/boot-status-20261025.md)에 정리한다.
-계산·통신·Store 대기 분리의 후보별 시험과 실보드 미검증 범위는
-[대기 경계 검증](../verification/zephyr-wait-separation-20261026.md)에 정리한다.
+## 검증 결과
+
+- [화면·웹 콘솔](../verification/display.md)
+- [플랫폼 관리·이미지](../verification/platform.md)
+- [장애 대응·복구](../verification/recovery.md)
+- [Telemetry·실행 로그](../verification/telemetry.md)
+- [차량 통합](../verification/vehicle.md)

@@ -7,13 +7,13 @@ AUTO/MANUAL 계산 모드와 Active/Standby VM 선택은 서로 다른 축이다
 `warm-lattice-lab`은 기존 여섯 network context와 별도 DHCP 수신 handler를 함께 수용하도록
 `NET_MAX_CONN=7`을 사용하고 CMake에서 이 최소 관계를 검사한다. 연결 수는 앱 준비를 뜻하지 않는다.
 고정 SDK native/ARM·소유 시험 B의 1.0.9 근거와 기본 이미지 1.0.8의 구분은
-[보드 후속 검증](../../../docs/verification/recovery-scenario-closure-20261030.md#budget-board-observations-20261106)에 둔다.
+[보드 후속 검증](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#budget-board-observations-20261106)에 둔다.
 clock 수신 경계 1.0.10/1.0.11, 반복 제한 명령 1.0.12, 유한 차량 입력 진단 1.0.13의
 시험 이력을 보존한다. snapshot busy 보완은 기본형 1.0.14·선택 진단형 1.0.15로 ARM 빌드·
 불변 포장했다. 준비·발신 단계 계측은 같은 보호를 유지한 기본형 1.0.16·진단형 1.0.17로
 별도 빌드·포장했다. 계산 결과의 counter/uptime 경계 보완은 기본형 1.0.18·진단형 1.0.19로
 ARM 빌드·포장했다. 초기 설치·catalog의 기본 선택 변경은 아니며, 빌드·포장과 실보드 정상 진행
-수락은 [후속 기록](../../../docs/verification/recovery-scenario-closure-20261030.md#clock-retry-submit-20261106)에서 구분한다.
+수락은 [후속 기록](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#clock-retry-submit-20261106)에서 구분한다.
 입력 transport 진단 후보 1.0.28은 `lattice_input.c`의 `f52651d1…` 소스로 별도 ARM 빌드·
 불변 포장했다. 기존 1.0.22/1.0.23의 `a76a6b55…` 제공물과 구분하며 기본 선택은 바꾸지 않는다.
 실제 CPU·heap/pool·작업 완료 근거와 기능 준비의 관계는
@@ -84,7 +84,7 @@ root binding의 AUTO 모델은 `stateful`, MANUAL은 `stateless`다. Standby의 
 
 wire·좌표·시각·크기·생성 도구는 [drive-world-1](../../../docs/contracts/drive-world/README.md),
 설계·외부 원리 대응은 [주행 설계](../../../docs/platform/drive-pipeline-architecture.md#s22),
-실제 통과/실패·빌드·통합 수준은 [현재 보고](../../../docs/verification/recovery-scenario-closure-20261030.md#history-driving-app)를 따른다.
+실제 통과/실패·빌드·통합 수준은 [현재 보고](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#history-driving-app)를 따른다.
 프로필 수치·시험 지도·가상 장치는 운영값이나 실제 Jetson/ESP32 완성품이 아니다.
 
 아래의 기본 어댑터 설명은 기존 프로필의 제공 경계다. 신규 지도형 계산의 실제 제공 위치는 위와 같다.
@@ -186,7 +186,7 @@ v1 수신 소유자는 원 sample의 중복·역전을 latest 교체 전에 거�
 원 수신 시각을 갱신하지 않는다. 수락한 중립 근거는 최신 입력과 별도로 보존해 실제
 계산에 전달하고, 현재 manual 앱 instance·generation·session이 맞을 때만 사용한다.
 이 사본은 계산 진행·준비 완료·출력 허가를 만들지 않는다. 보완 근거와 로컬/제품 수락의
-구분은 [정합성 검토](../../../docs/verification/zephyr-drive-foundation-review-20261030.md)의 R02·R03을 따른다.
+구분은 [정합성 검토](../../../docs/verification/vehicle.md#runtime)의 R02·R03을 따른다.
 같은 MANUAL 승계에는 현재 유효한 누른 키를 처리할 수 있다. 새 session metadata가
 없는 keys-only 입력은 이 선택 계약의 증거가 아니다. 현재 Spring 생산 경로의 연동은
 담당자 작업으로 남아 있다. 기존 keys-only 사용 경로는 별도로 유지한다.
@@ -388,13 +388,13 @@ VM/boot/instance/message_id/실행/app/세대와 프레임을 연결한다. 펌�
 세션 내부 카운터이므로 전역 message_id 하나만으로 명령을 대조하지 않는다.
 
 native/ARM/실보드/이미지/차량 성능 수락을 구별한다. 특정 후보·실패·해시는
-[검증 기록](../../../docs/verification/common-drive-integration-20261026.md)에 둔다.
+[검증 기록](../../../docs/verification/recovery.md#drive)에 둔다.
 `run_lattice_pair.py`의 PTY 가상 차량도 probe를 해석한 뒤 실제 단조 시각으로 물리·encoder 상태를
 갱신하고 그 측정의 시각·값을 함께 보낸다. 한 read의 여러 probe에 같은 시각/새 순번을 붙이지 않으며,
 coarse clock에서 새 시각을 구별하지 못하면 가짜 표본을 만들지 않는다. [sampling 회귀](tests/test_virtual_vehicle_sampling.py)는
 실제 PTY에서 이 경계를 검사한다. 가상 장치의 계약 수락을 실제 ESP32·차량 측정으로 확대하지 않는다.
 독립 실행·원자료 회수·구성 분리의 로컬/ARM 수락과 남은 범위는
-[기반 검증 기록](../../../docs/verification/zephyr-drive-foundation-20261029.md)을 따른다.
+[기반 검증 기록](../../../docs/verification/vehicle.md#runtime)을 따른다.
 
 ### 입력 clock 진단의 명시 시험 빌드
 
@@ -459,7 +459,7 @@ state 소유자의 setup·poll·poll 간격과 다른 binary publish의 유한 m
 실제 `shell_print`/serial backend는 느린 콘솔에서 대기하거나 CPU를 쓸 수 있다.
 시험은 소유자 정리와 CPU4 복원 뒤 별도 console lease로 질의하며, 느린 sink의 무간섭을 보장하지 않는다.
 1.0.28 이후의 실보드 질의와 TX 회수 보완1.0.30·부하용1.0.31의 제공 수준은
-[최신 검증 기록](../../../docs/verification/recovery-scenario-closure-20261030.md#r65-pause-20261107)에 연결한다.
+[최신 검증 기록](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#r65-pause-20261107)에 연결한다.
 `xenova_clock` 질의·실제 점유 증거와 정상 READY·주행·입력 종료 뒤 전체 반환 수락은 구분한다.
 
 ### 조회 busy와 실제 입력 문맥 변경
@@ -524,7 +524,7 @@ R41 보드의 같은 소스 진단형23에서 원 실행에 맞는 AUTO 명령85
 실제 planner/tracker 결과가 발행 경계를 지난 근거이며, Gateway의 1초 적용 확인은
 `CONTROL_APPLY_UNCONFIRMED`로 끝났고 출력권은 차단됐다. PTY 주행·정상 복귀·메모리 반환까지
 통과한 결과는 아니다. 원 명령·기한·현재성·권한을 각각 구별한
-[실보드 후속 기록](../../../docs/verification/recovery-scenario-closure-20261030.md#clock-retry-submit-20261106)을 따른다.
+[실보드 후속 기록](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/verification/recovery-scenario-closure-20261030.md#clock-retry-submit-20261106)을 따른다.
 
 
 ### 선택 차로·양방향 추적과 원 clock 확인

@@ -926,7 +926,7 @@ ESP32 를 PC 에 연결하고 시리얼 모니터(또는 PuTTY)를 연다(단계
 
 **ToF** (엔코더·서보와 따로 해도 된다. 1\~6 은 책상에서 ESP32 USB 전원만으로 한다)
 
-앞·뒤 가운데에 하나씩 단다(2026-11-10 결정). 앞으로 갈 때는 앞 센서가, 뒤로 갈 때는 뒤 센서가 30 cm 안의 물체를 보면 멈춘다. 명세 §4.3 의 앞쪽 규칙을 뒤에도 같게 둔 것이다. 실제 펌웨어가 이 정지를 게이트웨이에 알리는 방법과 지도용 전송은 [ToF 요청서](../requests/2026-11-10-tof-vl53l0x-gateway-jetson.md)에서 정한다. 여기서는 부록 A(bench-4)로 배선과 멈춤을 확인한다.
+앞·뒤 가운데에 하나씩 단다(2026-11-10 결정). 앞으로 갈 때는 앞 센서가, 뒤로 갈 때는 뒤 센서가 30 cm 안의 물체를 보면 멈춘다. 명세 §4.3 의 앞쪽 규칙을 뒤에도 같게 둔 것이다. 실제 펌웨어가 이 정지를 게이트웨이에 알리는 방법과 지도용 전송은 [ToF 요청서](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/2026-11-10-tof-vl53l0x-gateway-jetson.md)에서 정한다. 여기서는 부록 A(bench-4)로 배선과 멈춤을 확인한다.
 
 준비: VL53L0X 기판 2개, 암-수 점퍼선 11개, 암-암 점퍼선 2개, 수-수 점퍼선 1개, 단계 D 의 브레드보드와 로직 분석기, 상자, 줄자, 두 사람
 
@@ -1029,7 +1029,7 @@ ESP32 에 제품 펌웨어([`vehicle/ESP32`](../../vehicle/ESP32/README.md))가 
 - 젯슨과 RPi4 사이는 랜선을 달지 않고 Wi-Fi 로 잇기로 했다(2026-11-13). 설계 문서는 이더넷 직결이라 플랫폼·젯슨 파트와 맞춰야 한다. 두 보드가 같은 공유기에 붙어야 하고, RPi4 의 MQTT 브로커가 Wi-Fi 주소에서도 열려 있어야 한다. 2026-11-13 과 2026-11-14 에는 127.0.0.1, 192.168.77.1(xenbr0), Tailscale 주소에서만 열려 있었다(플랫폼 파트에 요청함).
 - 게이트웨이 기본 `serial_profile` 은 `write-only` 라 적용 확인이 없다. 통합 시험은 `--serial-profile feedback-1`(엔코더를 쓰면 `feedback-2`)로 한다([게이트웨이 README](../../platform/services/gateway/README.md)).
 - 실제 펌웨어는 [gateway-provider-v1](../contracts/gateway-provider-v1.md)과 [virtual_esp32.py](../../platform/services/gateway/examples/virtual_esp32.py)의 프레임을 구현한다. 부록 A 스케치는 책상 시험용이라 이 단계에서 쓰지 않는다.
-- 실제 펌웨어의 근거리 정지 알림과 ToF 전송은 [ToF 요청서](../requests/2026-11-10-tof-vl53l0x-gateway-jetson.md) 회신대로 넣는다. 회신 전에는 게이트웨이가 근거리 정지를 알 수 없다.
+- 실제 펌웨어의 근거리 정지 알림과 ToF 전송은 [ToF 요청서](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/2026-11-10-tof-vl53l0x-gateway-jetson.md) 회신대로 넣는다. 회신 전에는 게이트웨이가 근거리 정지를 알 수 없다.
 - 게이트웨이가 포트를 열 때 ESP32 가 리셋되거나 다운로드 모드로 빠지지 않는지 본다. DevKitC 의 자동 리셋 회로가 DTR/RTS 에 반응한다.
 - 보드가 프로그램(게이트웨이·인지)을 돌리는 동안 RPi4·젯슨 5V 핀 전압을 단계 I 처럼 잰다. 4.9 V 아래로 떨어지면 9.2 에 적고 팀에 공유한다.
 - 시각 네 개를 따로 적는다: 명령 전송, ESP32 적용 응답, PWM 꺼짐(로직 분석기), 바퀴 정지. 와치독 300 ms 는 "명령 끊김 → 출력 안전" 시간으로 검증하고, 실제 정지 시간·거리는 따로 잰다(명세 §4.4).
@@ -1171,15 +1171,15 @@ ESP32 에 제품 펌웨어([`vehicle/ESP32`](../../vehicle/ESP32/README.md))가 
 | 카메라의 숙인 각을 재지 않았다(2026-11-15, 눈으로 0도쯤) | 젯슨의 카메라 보정으로 정한다. 숙이지 않으면 차 앞 약 28 cm 부터 바닥이 보인다 | 자율주행 전 |
 | ESP32 USB 를 뽑으면 서보가 끝까지 돌아감(2026-11-14). 서보는 UBEC 전원으로 켜져 있다 | USB 를 뽑기 전에 UBEC 스위치를 OFF 로 둔다. 원인은 확인하지 않았다 | 다음 통전 전 |
 | 젯슨–RPi4 연결을 Wi-Fi 로 함(2026-11-13). 설계 문서는 이더넷 직결이다 | 플랫폼·젯슨 파트와 확정한다. RPi4 의 MQTT 브로커가 Wi-Fi 주소에서 열려 있어야 한다(단계 M) | M |
-| 근거리 정지를 게이트웨이에 알리는 방법, 센서 고장 때 동작, 지도용 ToF 전송 | [ToF 요청서](../requests/2026-11-10-tof-vl53l0x-gateway-jetson.md) 회신 | M·N |
+| 근거리 정지를 게이트웨이에 알리는 방법, 센서 고장 때 동작, 지도용 ToF 전송 | [ToF 요청서](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/2026-11-10-tof-vl53l0x-gateway-jetson.md) 회신 | M·N |
 
 ## 11. 참고 문서
 
 저장소
 
 - [차량 제어 상세 명세](../design/vehicle-control-spec.md): §4.2 무장 조건, §4.3 ESP32 안전 규칙·정지 성능, §4.4 시간 측정, §7 전원·배치
-- [ESP32 요청서](../requests/20261029-request-esp32.md): DEC-02 실측 항목, 펌웨어 회신 항목
-- [ToF 요청서](../requests/2026-11-10-tof-vl53l0x-gateway-jetson.md): 근거리 정지 알림, 지도용 ToF 전송
+- [ESP32 요청서](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/20261029-request-esp32.md): DEC-02 실측 항목, 펌웨어 회신 항목
+- [ToF 요청서](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/requests/2026-11-10-tof-vl53l0x-gateway-jetson.md): 근거리 정지 알림, 지도용 ToF 전송
 - [RC카 시나리오](../scenario-rc-car.md): §4.2 장애 흐름, §6 시연 순서
 - [게이트웨이 README](../../platform/services/gateway/README.md), [gateway-provider-v1](../contracts/gateway-provider-v1.md)
 

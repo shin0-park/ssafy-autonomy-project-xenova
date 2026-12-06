@@ -4,7 +4,7 @@ Xenova(RPi4 + Xen) 위의 VM 들이 RC카를 나눠 맡고, **주행 중인 VM �
 VM 역할, 정상 흐름, 장애·복구 흐름, 화면, 데모 순서와 측정 지표를 이 문서에 맞춘다.
 
 > 상태: 초안 (2026-10-20, S15P31E110-45). 10/19 확정한 자율주행·수동주행·인터랙션 구성 기준(10/20 게스트·화면 반영)이며,
-> 옛 기획(Alpine 주행 제어·Debian 안전 감시·Ubuntu 인포테인먼트)과 [아키텍처 설계서](architecture.md)의 핫 스탠바이 안(주행 VM 2대 + 콕핏)을 대체한다.
+> 옛 기획(Alpine 주행 제어·Debian 안전 감시·Ubuntu 인포테인먼트)과 [초기 아키텍처 초안](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/architecture.md)의 핫 스탠바이 안(주행 VM 2대 + 콕핏)을 대체한다.
 > 토픽·메시지 형식은 [MQTT 메시지 계약 v1](contracts/mqtt-contract-v1.md)이 기준이고, 이 문서는 그 위의 흐름을 설명한다.
 
 ## 1. 한눈에
@@ -112,7 +112,7 @@ VM 역할, 정상 흐름, 장애·복구 흐름, 화면, 데모 순서와 측정
 
 ## 5. 화면
 
-> 2026-11-03 갱신: 10/20 의 "모니터 1 = 3분할, 모니터 2 = 고른 VM 상세" 는 폐기했다 (10-28 사용자 확정, 근거 [표시 파이프라인 계약](contracts/display-pipeline-v1.md) "2026-10-28 차량 HDMI 화면 변경").
+> 2026-11-03 갱신: 10/20 의 "모니터 1 = 3분할, 모니터 2 = 고른 VM 상세" 는 폐기했다 (10-28 사용자 확정, 근거 [당시 화면 변경 결정](https://lab.ssafy.com/s15-final/S15P31E110/-/blob/f703c97047cb92f53f5f4a7e27e340c3a8eb1743/docs/contracts/display-pipeline-v1.md)).
 > HDMI 두 출력은 차량 화면으로 고정한다. VM 별 상세·장애 주입은 관리 콘솔(웹)에서 본다.
 
 dom0 표시 서비스가 HDMI 두 출력을 차량 화면으로 고정해 내보낸다 (`screen=instrument|infotainment`).
@@ -200,6 +200,6 @@ dom0 표시 서비스가 HDMI 두 출력을 차량 화면으로 고정해 내보
 ## 관련 문서
 
 - [MQTT 메시지 계약 v1](contracts/mqtt-contract-v1.md) — 토픽·봉투·주행 모드·ACL
-- [아키텍처 설계서](architecture.md), [차량 제어 상세 명세](design/vehicle-control-spec.md) — 게이트웨이·ESP32 안전 규칙 상세 (VM 구성은 이 문서로 대체)
+- [주행 파이프라인 설계](platform/drive-pipeline-architecture.md) · [차량 제어 상세 명세](design/vehicle-control-spec.md) — 현재 VM 구성과 제어·장치 경계
 - [VM 관리 API 계약 v1](contracts/vm-api-contract-v1.md) — VM 상태·재시작
 - [Mosquitto 브로커](../platform/deploy/mosquitto/README.md) — 계정·권한

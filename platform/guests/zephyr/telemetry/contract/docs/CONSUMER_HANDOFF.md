@@ -18,8 +18,7 @@
 
 ## 앱 메모리와 스택 연결
 
-스택 snapshot의 MQTT 발행과 계약 검증은 유지한다. 사용자 결정으로 스택 화면 적용은 보류한다.
-아래 스택 표시 조건은 향후 연결 기준이며 이번 화면 구현 지시가 아니다.
+스택 snapshot의 MQTT 발행과 계약 검증은 유지한다. 스택 화면 적용은 보류 상태이며 아래 조건은 향후 연동 기준이다.
 
 새 후보는 기존 v2.1 metrics 토픽에 `family="app_memory"`를 제공한다.
 커널 힙이 0이어도 지도·경로·탐색용 정적 버퍼는 사용할 수 있다. 앱 메모리 화면은
@@ -142,7 +141,7 @@ CPU `thread_id`는 수명 ID이고 stack `row_id`는 snapshot 안의 행 번호�
 기존 AUTO의 정상 0·BUSY·네 region 근거는 `tests/emit.c`,
 `platform/tests/test_xenova_telemetry.py`, `platform/apps/drive/tests/test_engine.py`와
 `platform/apps/drive/tests/memory-native`의 실제 커널 수락에 연결된다.
-이번 MANUAL C codec 경계는 정상·BUSY/null·무효/만료 입력 보관·seq/time0·음수 원 시각·retained 읽기와
+MANUAL C codec의 검증 범위는 정상·BUSY/null·무효/만료 입력 보관·seq/time0·음수 원 시각·retained 읽기와
 U64 경계 17개 및 무효 변형 24개 fixture로 제공한다. 기존 AUTO 6개 assertion도 그대로 검사한다.
 codec fixture는 합성 소유 metadata이고, 실제 input/worker API의 native·ARM·보드 수락은 최종 후보 보고서와
 별도로 대조한다. 문서나 schema 통과만으로 소비자 제품 연결·설치 완료라고 하지 않는다.

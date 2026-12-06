@@ -5,17 +5,17 @@ Xenova는 Raspberry Pi 4에 오픈소스 하이퍼바이저 Xen을 브링업하�
 
 Yocto 기반 시스템 이미지부터 VM 템플릿과 배포, 가상머신의 생명주기·자원 관리, 상태 모니터링, 원격 관리 인터페이스까지 통합하여 멀티 OS 운영 환경을 제공합니다.
 
-![XENOVA_overview.png](docs\images\readme\XENOVA_overview.png)
+![XENOVA_overview.png](docs/images/readme/XENOVA_overview.png)
 
 또한 자율주행 RC카를 응용 사례로 활용하여, 서로 다른 OS와 VM에 분산된 기능의 격리·협력·장애 대응을 실증합니다. 주행 VM 장애 시 예비 VM으로의 제어권 전환, 인지 시스템 장애 시 주행 모드 전환, 장애 VM의 자동 복구와 재합류를 주요 검증 목표로 삼습니다.
 
 ## 목차
-[1. 시스템 구성 (System Overview)](#1-시스템-구성-system-overview)
+[1. 시스템 구성 (System Overview)](#1-시스템-구성-system-overview)  
 [- 1.1. 전체 시스템 구성도](#11-전체-시스템-구성도)  
 [- 1.2. 하드웨어 사양 및 역할](#12-하드웨어-사양-및-역할)  
 [- 1.3. 기술 스택](#13-기술-스택)  
 
-[2. 시스템 아키텍처 (Architecture)](#2-시스템-아키텍처-architecture) 
+[2. 시스템 아키텍처 (Architecture)](#2-시스템-아키텍처-architecture)  
 [- 2.1. 전체 소프트웨어 구조](#21-전체-소프트웨어-구조)  
 [- 2.2. Xen 및 멀티 OS 플랫폼](#22-xen-및-멀티-os-플랫폼)  
 [- 2.3. VM 관리 및 복구 계층](#23-vm-관리-및-복구-계층)  
@@ -40,15 +40,15 @@ Yocto 기반 시스템 이미지부터 VM 템플릿과 배포, 가상머신의 �
 [- 4.6. 장애 VM 복구 및 Standby 재합류](#46-장애-vm-복구-및-standby-재합류)  
 [- 4.7. 양쪽 Zephyr VM 사용 불가](#47-양쪽-zephyr-vm-사용-불가)   
 
-[5. 설치 및 사용 (Getting Started)]()
-[- 5.1 실행 환경 및 사전 준비]()  
-[- 5.2 빌드 및 배포]()  
-[- 5.3 실행 및 관리 방법]()  
-[- 5.4 상세 기술 문서]()  
+[5. 설치 및 사용 (Getting Started)](#5-설치-및-사용-getting-started)  
+[- 5.1 실행 환경 및 사전 준비](#51-실행-환경-및-사전-준비)  
+[- 5.2 빌드 및 배포](#52-빌드-및-배포)  
+[- 5.3 실행 및 관리 방법](#53-실행-및-관리-방법)  
+[- 5.4 상세 기술 문서](#54-상세-기술-문서)  
 
 ## 1. 시스템 구성 (System Overview)
 ### 1.1. 전체 시스템 구성도  
-![overview.png](docs\images\readme\overview.png)
+![overview.png](docs/images/readme/overview.png)
 Xenova는 **Xen 기반 멀티 OS 플랫폼**을 중심으로 이를 제어 및 시각화하는 **웹 서비스**와 이를 통해 구동되는 **차량 시스템**으로 구성됩니다.
 
 | | |
@@ -161,45 +161,45 @@ dom0의 Display Feed가 VM 및 차량 상태를 수집·정리하고, Debian Int
 | dom0 ↔ Interaction VM | 가상 네트워크, HTTP | 차량 화면 데이터 및 웹 콘텐츠 제공 |
 
 ## 3. 주요 기능 (Key Features)
-> 참고: [CLI 문서](docs\platform\cli-manager-spec.md)
+> 참고: [CLI 문서](docs/platform/cli-manager-spec.md)
 
 ### 3.1 멀티 OS 실행 및 VM 관리
 
 - Xen 기반 가상화 환경에서 Linux와 Zephyr RTOS를 독립적인 VM으로 실행하고, CLI 및 웹 관리 콘솔을 통해 가상머신을 관리합니다.
 
-![XENOVA_vmcontrol.png](docs\images\readme\XENOVA_vmcontrol.png)
-![XENOVA_console.png](docs\images\readme\XENOVA_console.png)
+![XENOVA_vmcontrol.png](docs/images/readme/XENOVA_vmcontrol.png)
+![XENOVA_console.png](docs/images/readme/XENOVA_console.png)
 
 - 템플릿 카탈로그를 기반으로 VM을 생성하며, 시작·정지·재부팅과 등록 자산의 보관·복원 기능을 제공합니다.
 
-![XENOVA_vmcreate.png](docs\images\readme\XENOVA_vmcreate.png)
+![XENOVA_vmcreate.png](docs/images/readme/XENOVA_vmcreate.png)
 
 ### 3.2 리소스 할당 및 제어
 
 - VM별 vCPU·메모리 자원 설정과 CPU 배치 정책을 제공합니다.
 - vCPU와 물리 CPU의 배치를 설정하고 실제 Xen 실행 상태와 대조할 수 있습니다.
 
-![XENOVA_vmdetail1.png](docs\images\readme\XENOVA_vmdetail1.png)
-![XENOVA_vmdetail2.png](docs\images\readme\XENOVA_vmdetail2.png)
+![XENOVA_vmdetail1.png](docs/images/readme/XENOVA_vmdetail1.png)
+![XENOVA_vmdetail2.png](docs/images/readme/XENOVA_vmdetail2.png)
 
 ### 3.3 상태 모니터링 및 진단
 
 - Xen 실행 상태와 게스트 OS·애플리케이션의 상태를 수집하여 VM별 운영 정보를 제공합니다.
 
-![XENOVA_overview.png](docs\images\readme\XENOVA_overview.png)
+![XENOVA_overview.png](docs/images/readme/XENOVA_overview.png)
 
 - CPU·메모리·네트워크 등의 자원 정보와 Agent·애플리케이션의 상태 보고를 구분하여 표시합니다.
 
-![XENOVA_cpu.png](docs\images\readme\XENOVA_cpu.png)
-![XENOVA_vmmemory.png](docs\images\readme\XENOVA_vmmemory.png)
-![XENOVA_network.png](docs\images\readme\XENOVA_network.png)
+![XENOVA_cpu.png](docs/images/readme/XENOVA_cpu.png)
+![XENOVA_vmmemory.png](docs/images/readme/XENOVA_vmmemory.png)
+![XENOVA_network.png](docs/images/readme/XENOVA_network.png)
 
 ### 3.4 장애 감지 및 자동 복구
 
 - Recovery Worker가 Xen 실행 상태와 게스트의 생존 신호를 감시하여 VM 장애를 판정합니다.
 - 비정상 종료와 사용자의 의도적인 정지를 구분하고, 복구 정책에 따라 재시작을 수행합니다.
 
-![XENOVA_timeline.png](docs\images\readme\XENOVA_timeline.png)
+![XENOVA_timeline.png](docs/images/readme/XENOVA_timeline.png)
 
 ### 3.5 주행 제어권 전환 및 모드 전환
 
@@ -207,7 +207,7 @@ dom0의 Display Feed가 VM 및 차량 상태를 수집·정리하고, Debian Int
 - 활성 VM에 장애가 발생하면 Gateway가 기존 제어권을 무효화하고 준비된 예비 VM으로 제어권을 전환합니다. 또한 환경 인지 기능의 장애는 VM 장애와 구분하여 AUTO/MANUAL 모드 전환으로 대응합니다.
 -  유효한 제어권이나 주행 입력이 확보되지 않으면 주행 명령을 차단하고 안전 정지 상태로 전환합니다.
 
-![XENOVA_timeline2.png](docs\images\readme\XENOVA_timeline2.png)
+![XENOVA_timeline2.png](docs/images/readme/XENOVA_timeline2.png)
 
 ### 3.6 웹 기반 관리 및 시각화
 
@@ -215,8 +215,8 @@ dom0의 Display Feed가 VM 및 차량 상태를 수집·정리하고, Debian Int
 - 별도의 차량 화면 시스템은 Debian Interaction VM이 제공하는 계기판·인포테인먼트 화면을 HDMI 모니터 또는 USB 연결 휴대폰에 표시합니다.
 - 관리 콘솔과 차량 디스플레이를 분리하여 운영·제어 기능과 차량 정보 표시 기능을 각각 제공합니다.
 
-![XENOVA-instrument.png](docs\images\readme\XENOVA-instrument.png)
-![XENOVA_infotainment.png](docs\images\readme\XENOVA_infotainment.png)
+![XENOVA-instrument.png](docs/images/readme/XENOVA-instrument.png)
+![XENOVA_infotainment.png](docs/images/readme/XENOVA_infotainment.png)
 
 ## 4. 장애 대응 시나리오 (Scenarios)
 
@@ -344,6 +344,6 @@ xenova-vm get <VM_UUID>
 | [VM 관리 API 계약](docs/contracts/vm-api-contract-v1.md) | 웹 백엔드와 dom0-manager 연동 |
 | [MQTT 메시지 계약](docs/contracts/mqtt-contract-v1.md) | VM·애플리케이션 간 메시지 구조 |
 | [Gateway](platform/services/gateway/README.md) | 주행 제어권 관리 및 명령 중재 |
-| [차량 화면 운영 가이드](docs/platform/display-operations-handoff.md) | HDMI·휴대폰 화면 출력 및 전환 |
+| [차량 화면 운영 가이드](docs/platform/display-operations.md) | HDMI·휴대폰 화면 출력 및 전환 |
 | [RC카 조립 가이드](docs/vehicle/assembly-guide.md) | 하드웨어 구성 및 연결 |
 
